@@ -683,6 +683,12 @@ snapshots pass through. Routine expert progress is collected for the requested
 interval; questions and terminal states return immediately. Cancellation reaches
 the MCP request. Expert state normalization is internal to validation.
 
+## MCP file downloads (experimental)
+
+The shared MCP transport implements an additive download-only backport of the initial `io.modelcontextprotocol/files` draft. It negotiates through optional `server/discover`, declares per-request download capabilities, consumes private result targets and streams verified files to `CLINE_DIR/mcp-downloads`. Model-facing results contain local file receipts; targets and bytes are removed before history/cache projection. Upload support is not advertised. The existing SDK protocol handshake is preserved.
+
+`DefaultMcpServerClientFactoryOptions.fileDownloads` accepts a host-controlled `directory` and explicit `allowedOrigins`. See [the complete policy and limits](../docs/sdk/mcp-files.mdx), including gateway requirements. Registered Selkie execution waits/cancellations are recognized by descriptor metadata and avoid the per-server call lock while using the shared verified-wait contract.
+
 ## MCP Apps (experimental)
 
 MCP Apps support is off by default.
