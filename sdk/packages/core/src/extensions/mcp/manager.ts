@@ -169,6 +169,28 @@ export class InMemoryMcpManager implements McpManager {
 	}
 
 	async callTool(request: McpToolCallRequest): Promise<McpToolCallResult> {
+		const current = this.requireServer(request.serverName);
+		const descriptor = current.toolCache?.find(
+			(tool) => tool.name === request.toolName,
+		);
+		// Registered browser wait/cancel tools must not hold or wait on the lock
+		// occupied by another foreground wait. The server owns mutation ordering.
+		const nonblocking =
+			descriptor?._meta?.["io.selkie/execution-wait"] === 1 ||
+			descriptor?._meta?.["io.selkie/execution-cancel"] === 1;
+		if (
+			nonblocking &&
+			current.status === "connected" &&
+			current.client &&
+			!current.registration.disabled
+		) {
+			current.updatedAt = nowMs();
+			return current.client.callTool({
+				name: request.toolName,
+				arguments: request.arguments,
+				context: request.context,
+			});
+		}
 		return this.runExclusive(request.serverName, async () => {
 			const state = this.requireServer(request.serverName);
 			const client = await this.ensureConnectedClient(state);

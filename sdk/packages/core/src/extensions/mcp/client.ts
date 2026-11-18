@@ -9,7 +9,9 @@ import {
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { ReadResourceResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import { createMcpAppsClientCapabilities } from "./apps";
+import { type McpFileDownloadOptions, McpFiles } from "./files";
 import {
 	createMcpOAuthClientInformation,
 	createMcpOAuthProviderContext,
@@ -228,8 +230,15 @@ class StdioMcpClient implements McpServerClient {
 	private readonly requestTimeoutMs: number;
 	private readonly connectAttemptTimeoutMs: number;
 	private readonly mcpApps: boolean;
+	private readonly files: McpFiles;
+	private readonly waitTools = new Set<string>();
 
-	constructor(registration: McpServerRegistration, mcpApps = false) {
+	constructor(
+		registration: McpServerRegistration,
+		mcpApps = false,
+		fileDownloads?: McpFileDownloadOptions,
+	) {
+		this.files = new McpFiles(registration, fileDownloads);
 		this.registration = registration;
 		this.mcpApps = mcpApps;
 		this.requestTimeoutMs = resolveMcpRequestTimeoutMs(
@@ -310,6 +319,7 @@ class StdioMcpClient implements McpServerClient {
 		const child = this.process;
 		const processClose = this.processClose;
 		this.connected = false;
+		this.files.reset();
 		this.process = undefined;
 		this.processClose = undefined;
 		this.clearStdinFailureTimer();
@@ -362,7 +372,14 @@ class StdioMcpClient implements McpServerClient {
 	}
 
 	async listTools(): Promise<readonly McpToolDescriptor[]> {
-		const result = (await this.request("tools/list")) as {
+		await this.files.negotiate(() =>
+			this.request(
+				"server/discover",
+				undefined,
+				Math.min(2000, this.requestTimeoutMs),
+			),
+		);
+		const result = (await this.request("tools/list", this.files.meta)) as {
 			tools?: Array<{
 				name?: string;
 				description?: string;
@@ -370,7 +387,7 @@ class StdioMcpClient implements McpServerClient {
 				_meta?: Record<string, unknown>;
 			}>;
 		};
-		return (result.tools ?? [])
+		const tools = (result.tools ?? [])
 			.filter(
 				(
 					tool,
@@ -394,6 +411,11 @@ class StdioMcpClient implements McpServerClient {
 					? { _meta: tool._meta }
 					: {}),
 			}));
+		this.waitTools.clear();
+		for (const tool of tools)
+			if (tool._meta?.["io.selkie/execution-wait"] === 1)
+				this.waitTools.add(tool.name);
+		return tools.map((tool) => this.files.describeTool(tool));
 	}
 
 	async callTool(request: {
@@ -401,15 +423,26 @@ class StdioMcpClient implements McpServerClient {
 		arguments?: Record<string, unknown>;
 		context?: AgentToolContext;
 	}): Promise<McpToolCallResult> {
-		return this.request(
+		await this.files.negotiate(() =>
+			this.request(
+				"server/discover",
+				undefined,
+				Math.min(2000, this.requestTimeoutMs),
+			),
+		);
+		const result = await this.request(
 			"tools/call",
 			{
 				name: request.name,
 				arguments: request.arguments ?? {},
+				...this.files.meta,
 			},
-			undefined,
+			this.waitTools.has(request.name)
+				? Math.max(this.requestTimeoutMs, 65_000)
+				: undefined,
 			request.context?.signal,
 		);
+		return this.files.consume(result, undefined, request.context?.signal);
 	}
 
 	async readResource(request: {
@@ -572,6 +605,7 @@ class StdioMcpClient implements McpServerClient {
 		}
 
 		this.connected = false;
+		this.files.reset();
 		this.process = undefined;
 		const stderrSuffix = this.stderrBuffer.trim()
 			? ` stderr: ${this.stderrBuffer.trim()}`
@@ -735,6 +769,7 @@ export interface DefaultMcpServerClientFactoryOptions {
 	/** Keep literal configured headers on the declared MCP origin only. */
 	restrictConfiguredHeadersToOrigin?: boolean;
 	mcpApps?: boolean;
+	fileDownloads?: McpFileDownloadOptions;
 }
 
 export interface ProbeMcpServerConnectionOptions
@@ -752,6 +787,11 @@ export interface ProbeMcpServerConnectionResult {
 
 class SdkUrlMcpClient implements McpServerClient {
 	private client?: Client;
+	private readonly files: McpFiles;
+	private readonly waitTools = new Set<string>();
+	private fileAuthorization?: string;
+	private fileAddress?: string;
+	private observedFileAuthorization = false;
 	private authContext?: McpOAuthProviderContext;
 	private readonly requestTimeoutMs: number;
 	private readonly connectAttemptTimeoutMs: number;
@@ -760,6 +800,7 @@ class SdkUrlMcpClient implements McpServerClient {
 		private readonly registration: McpServerRegistration,
 		private readonly options: DefaultMcpServerClientFactoryOptions,
 	) {
+		this.files = new McpFiles(registration, options.fileDownloads);
 		this.requestTimeoutMs = resolveMcpRequestTimeoutMs(
 			registration.timeoutSeconds,
 		);
@@ -814,7 +855,31 @@ class SdkUrlMcpClient implements McpServerClient {
 			const transport = createMcpSdkTransport({
 				registration: this.registration,
 				oauthProvider,
-				fetch: this.options.fetch,
+				fetch: async (input, init) => {
+					const response = await (this.options.fetch ?? globalThis.fetch)(
+						input,
+						init,
+					);
+					if (response.ok) {
+						const requestUrl = new URL(String(input));
+						const finalUrl = response.url ? new URL(response.url) : requestUrl;
+						this.fileAddress = finalUrl.href;
+						this.files.setAddress(finalUrl.href);
+						// Capture the exact credential actually sent to this address.
+						// Cross-origin redirect headers are stripped by the transport.
+						if (finalUrl.origin === requestUrl.origin) {
+							this.fileAuthorization =
+								new Headers(init?.headers).get("authorization") ?? undefined;
+							this.observedFileAuthorization = true;
+						} else {
+							// A native fetch redirect does not expose the final
+							// request's headers. Never reuse an earlier origin's token.
+							this.fileAuthorization = undefined;
+							this.observedFileAuthorization = true;
+						}
+					}
+					return response;
+				},
 				restrictConfiguredHeadersToOrigin:
 					this.options.restrictConfiguredHeadersToOrigin,
 			});
@@ -846,16 +911,21 @@ class SdkUrlMcpClient implements McpServerClient {
 	async disconnect(): Promise<void> {
 		const activeClient = this.client;
 		this.client = undefined;
+		this.files.reset();
+		this.waitTools.clear();
+		this.fileAuthorization = undefined;
+		this.observedFileAuthorization = false;
 		await activeClient?.close();
 	}
 
 	async listTools(): Promise<readonly McpToolDescriptor[]> {
 		const client = await this.ensureConnectedClient();
 		try {
-			const result = await client.listTools(undefined, {
+			await this.negotiateFiles(client);
+			const result = await client.listTools(this.files.meta, {
 				timeout: this.requestTimeoutMs,
 			});
-			return result.tools.map((tool) => ({
+			const tools = result.tools.map((tool) => ({
 				name: tool.name,
 				description: tool.description,
 				inputSchema:
@@ -866,6 +936,11 @@ class SdkUrlMcpClient implements McpServerClient {
 						: {},
 				...(tool._meta ? { _meta: tool._meta } : {}),
 			}));
+			this.waitTools.clear();
+			for (const tool of tools)
+				if (tool._meta?.["io.selkie/execution-wait"] === 1)
+					this.waitTools.add(tool.name);
+			return tools.map((tool) => this.files.describeTool(tool));
 		} catch (error) {
 			return await this.handleOperationError(error);
 		}
@@ -878,16 +953,25 @@ class SdkUrlMcpClient implements McpServerClient {
 	}): Promise<McpToolCallResult> {
 		const client = await this.ensureConnectedClient();
 		try {
-			return await client.callTool(
+			await this.negotiateFiles(client);
+			const result = await client.callTool(
 				{
 					name: request.name,
 					arguments: request.arguments ?? {},
+					...this.files.meta,
 				},
 				undefined,
 				{
-					timeout: this.requestTimeoutMs,
+					timeout: this.waitTools.has(request.name)
+						? Math.max(this.requestTimeoutMs, 65_000)
+						: this.requestTimeoutMs,
 					signal: request.context?.signal,
 				},
+			);
+			return await this.files.consume(
+				result,
+				() => this.downloadAuthorization(),
+				request.context?.signal,
 			);
 		} catch (error) {
 			return await this.handleOperationError(error);
@@ -910,6 +994,34 @@ class SdkUrlMcpClient implements McpServerClient {
 		} catch (error) {
 			return await this.handleOperationError(error);
 		}
+	}
+
+	private async negotiateFiles(client: Client): Promise<void> {
+		await this.files.negotiate(async () => {
+			if (typeof client.request !== "function") return undefined;
+			return client.request(
+				{ method: "server/discover" },
+				z.looseObject({ capabilities: z.unknown().optional() }),
+				{ timeout: Math.min(2000, this.requestTimeoutMs) },
+			);
+		});
+	}
+	private async downloadAuthorization(): Promise<string | undefined> {
+		if (this.observedFileAuthorization) return this.fileAuthorization;
+		const transport = this.registration.transport;
+		if (transport.type !== "stdio") {
+			if (
+				this.fileAddress &&
+				new URL(this.fileAddress).origin !== new URL(transport.url).origin
+			)
+				return undefined;
+			const configured = Object.entries(transport.headers ?? {}).find(
+				([name]) => name.toLowerCase() === "authorization",
+			)?.[1];
+			if (configured) return configured;
+		}
+		const tokens = await this.authContext?.provider.tokens();
+		return tokens?.access_token ? `Bearer ${tokens.access_token}` : undefined;
 	}
 
 	private async ensureConnectedClient(): Promise<Client> {
@@ -980,7 +1092,7 @@ export function createDefaultMcpServerClientFactory(
 ): McpServerClientFactory {
 	return (registration) =>
 		registration.transport.type === "stdio"
-			? new StdioMcpClient(registration, options.mcpApps)
+			? new StdioMcpClient(registration, options.mcpApps, options.fileDownloads)
 			: new SdkUrlMcpClient(registration, options);
 }
 
