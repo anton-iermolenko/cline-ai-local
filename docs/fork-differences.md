@@ -45,6 +45,8 @@ Command handoff applies to the native CLI/headless path. Visible VS Code termina
 | GitHub Releases publish a prebuilt Linux amd64 CLI archive, a matching VSIX, and SHA-256 checksums. The Homebrew tap installs the CLI archive. | [Build and install guide](../local/README.md), [release workflow](../.github/workflows/ai-local-github-release.yml) | `d9de6e3c6` |
 | Fork CI coverage on `local-main`, quiet-period gating and upstream-only coverage-service uploads | [Fork CI policy](../LOCAL_DEVELOPMENT.md#fork-github-actions) | `2fb15d1f9`, `4de4c3d2c`, `e1620a8b5` |
 
+The fork incorporates upstream CLI startup hardening, the one-shot CLI approval default, and VS Code commit search hardening. CI verifies the matching CLI and VSIX contain third-party notices. [CLI startup](https://github.com/cline/cline/pull/15781) · [One-shot CLI](https://github.com/cline/cline/pull/15644) · [VS Code Git search](https://github.com/cline/cline/pull/15378)
+
 Bootstrap rules, expert tools and notification hooks are opt-in setup material. Building the clients does not activate them, configure provider accounts, or install a user's credentials. Application/package identifiers and upstream authorship/license remain intact.
 
 ## Release validation

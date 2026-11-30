@@ -27,8 +27,10 @@
 		}
 	},
 	"files": [
-		"dist"
+		"dist",
+		"!dist/bundle-inputs.json"
 	],
+	"license": "Apache-2.0",
 	"scripts": {
 		"build": "bun run bun.mts && bun tsc -p tsconfig.build.json",
 		"typecheck": "bun tsc -p tsconfig.dev.json --noEmit",
