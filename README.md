@@ -35,6 +35,8 @@ It started with a [code-server logging recursion fix](https://github.com/cline/c
 
 ### Builds and upstream
 
+On Linux amd64, install the CLI with `brew install anton-iermolenko/repack/cline-ai-local`. Download the matching VSIX and install it using **Install from VSIX** in VS Code or code-server. [Cline / AI Local releases](https://github.com/anton-iermolenko/cline-ai-local/releases)
+
 CLI and extension builds share one committed SDK source and a **`year.month.release`** version, with source provenance, runtime fingerprints and artifact hashes. See [builds and releases](local/README.md), the [development workflow](LOCAL_DEVELOPMENT.md), and [branding assets](assets/branding/README.md).
 
 This fork continues integrating upstream Cline and preserves its authorship and license. The original README follows; its installation commands and product links describe **upstream Cline**, not this fork.
