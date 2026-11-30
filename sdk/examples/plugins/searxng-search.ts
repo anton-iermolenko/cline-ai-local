@@ -96,13 +96,13 @@ export function parseSearxngSettings(value: unknown): SearxngSettings {
 /** Reads trusted local settings on each call; changing a backend does not require editing plugin code. */
 export async function readSearxngSettings(): Promise<SearxngSettings> {
 	const path =
-		process.env.CLINE_SEARXNG_CONFIG ??
-		join(homedir(), ".cline", "searxng.json");
+		process.env.CLINE_SEARXNG_CONFIG?.trim() ||
+		join(process.env.CLINE_DIR?.trim() || join(homedir(), ".cline"), "searxng.json");
 	try {
 		return parseSearxngSettings(JSON.parse(await readFile(path, "utf8")));
 	} catch {
 		throw new Error(
-			"Configure the SearXNG plugin in ~/.cline/searxng.json (or CLINE_SEARXNG_CONFIG), including baseUrl, defaultEngines, language and safeSearch",
+			"SearXNG search requires a valid searxng.json with baseUrl. Set it in the Cline directory (default ~/.cline/searxng.json) or point CLINE_SEARXNG_CONFIG at the file.",
 		);
 	}
 }
@@ -248,18 +248,11 @@ export async function searchSearxng(
 
 const plugin = createWebProviderPlugin({
 	id: "searxng",
-	isConfigured: async () => {
-		try {
-			await readSearxngSettings();
-			return true;
-		} catch {
-			return false;
-		}
-	},
 	search: async (
 		input: WebSearchInput,
 		context: AgentToolContext,
 	): Promise<WebSearchResponse> => {
+		const settings = await readSearxngSettings();
 		if (input.recencyDays || input.country)
 			throw new Error(
 				"This SearXNG adapter does not support recencyDays or country; use language and precise query terms instead",
@@ -275,7 +268,7 @@ const plugin = createWebProviderPlugin({
 			: input.query;
 		return searchSearxng(
 			{ query, max_results: input.limit, language: input.language },
-			await readSearxngSettings(),
+			settings,
 			context.signal,
 		);
 	},

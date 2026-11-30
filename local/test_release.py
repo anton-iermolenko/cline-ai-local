@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,29 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_searxng_archive_is_repeatable_and_contains_only_release_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "local").mkdir()
+            for name in ("local/setup-searxng.py", "local/searxng.example.json", "LICENSE", "searxng.json"):
+                (root / name).write_text("fixture")
+
+            def build_plugin(_root, *args):
+                self.assertIn("Bun.Transpiler", args[2])
+                Path(args[-1]).write_text('import { createWebProviderPlugin } from "@cline/core";')
+
+            version = "2026.11.2.1"
+            with patch.object(release, "run", side_effect=build_plugin):
+                archive = release.package_searxng(root, root / "first", version, "2026.11.2", "fixture")
+                duplicate = release.package_searxng(root, root / "second", version, "2026.11.2", "fixture")
+            self.assertEqual(archive.read_bytes(), duplicate.read_bytes())
+            with tarfile.open(archive) as packaged:
+                self.assertEqual({Path(path).name for path in packaged.getnames()}, {
+                    "LICENSE", "searxng-search.js", "searxng.example.json", "setup-searxng.py", "source-provenance.json",
+                })
+                with packaged.extractfile(f"cline-searxng-{version}/source-provenance.json") as provenance:
+                    self.assertEqual(json.load(provenance)["compatibleClineVersion"], "2026.11.2")
+
     def test_failed_build_restores_manifests_readme_and_generated_banner(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

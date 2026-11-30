@@ -34,7 +34,18 @@ Artifacts:
 - CLI bundle: `apps/cli/dist/index.js`, with its copied plugin runtime; smoke-tested with Bun, matching the repository CLI runner.
 - Extension: `apps/vscode/dist/cline-ai-local-<version>.vsix`.
 - Build receipt: `apps/vscode/dist/release-artifacts.json`.
-- GitHub assets: `dist/ai-local-release/<version>/` contains the native CLI archive, matching VSIX and `SHA256SUMS`.
+- GitHub assets: `dist/ai-local-release/<version>/` contains the native CLI archive, matching VSIX, optional SearXNG plugin archive and `SHA256SUMS`.
+
+For a SearXNG-only release compatible with the current CLI, append a plugin
+revision to the fork version and build it from clean `local-main`:
+
+```sh
+python3 local/release.py searxng --plugin-version 2026.11.2.1
+```
+
+Test the archive with the CLI version recorded in its provenance, then push an
+annotated `searxng/<plugin-version>` tag. The fork's release workflow publishes
+the plugin archive and its SHA-256 for use in the tap.
 
 Matching `source-provenance.json` files accompany both clients and are included inside the VSIX. They record the fork version and source/tree identity, the latest common ancestor with upstream `origin/main`, original upstream manifest versions, build time and Core runtime fingerprint. Provenance contains no workstation paths or credentials. Build artifacts and dependencies remain untracked.
 
