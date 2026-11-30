@@ -49,12 +49,13 @@ Install the optional plugin for a Homebrew installation of Cline AI Local:
 
 ```sh
 brew install anton-iermolenko/repack/cline-searxng
-cline-searxng
+cline-searxng install-plugin
 ```
 
 Run setup as the user who runs Cline. It registers the packaged plugin and
-selects SearXNG when the search provider is unset. Use `cline-searxng --select`
-to switch an existing provider choice. The Brewfile `postinstall:` option can
+selects SearXNG when the search provider is unset. Use
+`cline-searxng install-plugin --select` to switch an existing provider choice.
+The Brewfile `postinstall:` option can
 run setup automatically on fresh hosts. If an earlier manual copy is present,
 move it out of the plugin directory before registering the packaged copy.
 
