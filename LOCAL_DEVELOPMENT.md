@@ -46,12 +46,16 @@ on the same branch or PR, restarting the wait for the new run. Manual and reusab
 test runs also respect this environment. Configure the environment in each fork;
 its timer is a repository setting, not stored in Git.
 
-Disable all publishing workflows (including `ext-vscode-ab-package` and any
+Disable all upstream publishing workflows (including `ext-vscode-ab-package` and any
 older `ui-publish` entry) and `ext-jb-test-integration` in the fork's GitHub
 Actions settings. Retain the upstream workflow files for future merges; disabling
 a workflow is a repository setting, not a source-code deletion. Recheck this
 policy when upstream adds or renames a workflow. Accessible issue/PR maintenance
 workflows remain enabled independently of CI.
+
+Keep the fork-specific **AI Local GitHub Release** workflow enabled on
+`anton-iermolenko/cline-ai-local`. It publishes CLI and VSIX assets to GitHub
+Releases when an annotated fork release tag is pushed.
 
 ## Native local model settings
 

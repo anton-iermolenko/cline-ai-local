@@ -34,6 +34,7 @@ Artifacts:
 - CLI bundle: `apps/cli/dist/index.js`, with its copied plugin runtime; smoke-tested with Bun, matching the repository CLI runner.
 - Extension: `apps/vscode/dist/cline-ai-local-<version>.vsix`.
 - Build receipt: `apps/vscode/dist/release-artifacts.json`.
+- GitHub assets: `dist/ai-local-release/<version>/` contains the native CLI archive, matching VSIX and `SHA256SUMS`.
 
 Matching `source-provenance.json` files accompany both clients and are included inside the VSIX. They record the fork version and source/tree identity, the latest common ancestor with upstream `origin/main`, original upstream manifest versions, build time and Core runtime fingerprint. Provenance contains no workstation paths or credentials. Build artifacts and dependencies remain untracked.
 
@@ -49,7 +50,16 @@ the version was tagged, records `developmentBuild: true` with the exact source
 commit and fresh artifact hashes, and leaves the existing tag untouched. Do not
 tag these testing iterations; increment the version for the next release.
 
-Tags and branches are only published when explicitly pushed. The CLI launcher remains `cline`.
+Push the integrated `local-main` branch and the annotated release tag to the fork. The fork's GitHub Actions release workflow rebuilds that source on Linux amd64, verifies both clients, and uploads the CLI archive, VSIX and SHA-256 checksums to GitHub Releases. The Linux amd64 CLI uses Bun's baseline x64 target. The archive includes the executable, version metadata, license and source provenance.
+
+Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
+
+```sh
+brew install anton-iermolenko/repack/cline-ai-local
+brew upgrade anton-iermolenko/repack/cline-ai-local
+```
+
+The launcher remains `cline`. Install or replace the matching extension with **Install from VSIX**.
 
 ## Verify and deploy
 

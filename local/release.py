@@ -7,20 +7,23 @@ import fcntl
 import hashlib
 import json
 import mmap
+import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = {"cli": "apps/cli/package.json", "extension": "apps/vscode/package.json"}
 README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/screenshots/local-model-settings.png")
 
 
-def run(root, *args):
-    subprocess.run(args, cwd=root, check=True)
+def run(root, *args, env=None):
+    subprocess.run(args, cwd=root, check=True, env=env)
 
 
 def git(root, *args):
@@ -138,6 +141,27 @@ def verify_artifacts(root, record, package, vsix):
     return receipt
 
 
+def package_release(root, record, package, vsix, arch):
+    version = record["forkVersion"]
+    platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
+    output = root / "dist/ai-local-release" / version
+    output.mkdir(parents=True, exist_ok=True)
+    cli_name = f"cline-ai-local-{version}-linux-{platform_name}"
+    cli_archive = output / (cli_name + ".tar.gz")
+    with tarfile.open(cli_archive, "w:gz") as archive:
+        for relative in ("bin/cline", "package.json", "source-provenance.json"):
+            archive.add(package / relative, arcname=cli_name + "/" + relative)
+        archive.add(root / "LICENSE", arcname=cli_name + "/LICENSE")
+    extension = output / vsix.name
+    shutil.copyfile(vsix, extension)
+    sums = []
+    for artifact in (cli_archive, extension):
+        with artifact.open("rb") as stream:
+            sums.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {artifact.name}\n")
+    (output / "SHA256SUMS").write_text("".join(sums))
+    return output
+
+
 def build(root, *, development=False):
     record = provenance(root, development=development)
     if development:
@@ -155,7 +179,8 @@ def build(root, *, development=False):
     with stamped_manifests(root, read_release(root)):
         run(root, "bun", "run", "build:sdk")
         run(root, "bun", "-F", "@cline/cli", "typecheck")
-        run(root, "bun", "apps/cli/script/build.ts", "--single", "--skip-install", "--skip-sdk-build")
+        run(root, "bun", "apps/cli/script/build.ts", "--single", "--skip-install", "--skip-sdk-build",
+            env={**os.environ, "CLINE_LINUX_X64_BASELINE": "1"})
         # Native compilation clears dist; build the Node bundle afterwards.
         run(root, "bun", "-F", "@cline/cli", "build")
         extension = root / "apps/vscode"
@@ -170,6 +195,8 @@ def build(root, *, development=False):
         receipt = verify_artifacts(root, record, package, vsix)
     if git(root, "status", "--porcelain"):
         raise ValueError("Build changed tracked source; review before deployment")
+    if not development:
+        print(f"GitHub release assets: {package_release(root, record, package, vsix, arch)}")
     print(json.dumps(receipt, indent=2))
 
 
