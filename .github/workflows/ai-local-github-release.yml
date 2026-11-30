@@ -1,0 +1,50 @@
+name: AI Local GitHub Release
+
+on:
+  push:
+    tags:
+      - 'fork/*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'anton-iermolenko/cline-ai-local'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+      - name: Verify release tag and source
+        id: version
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
+          test "$GITHUB_REF_NAME" = "fork/$version"
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git fetch --no-tags https://github.com/cline/cline.git +main:refs/remotes/origin/main
+          git switch -C local-main
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build and verify release
+        run: |
+          python3 -B -m unittest discover -s local -p test_release.py
+          bash local/build-wsl.sh
+      - name: Upload versioned CLI and VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd "dist/ai-local-release/$VERSION"
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Cline / AI Local $VERSION" \
+            --notes "Prebuilt Linux amd64 CLI, matching VS Code extension, and SHA-256 checksums." \
+            "cline-ai-local-$VERSION-linux-amd64.tar.gz" "cline-ai-local-$VERSION.vsix" SHA256SUMS
