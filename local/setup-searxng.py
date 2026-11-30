@@ -52,8 +52,10 @@ def select_provider(path, force):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog="cline-searxng", description=__doc__)
     parser.add_argument("plugin", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("command", nargs="?", choices=("install-plugin",),
+                        default="install-plugin", help="register the plugin for the current Cline user")
     parser.add_argument("--select", action="store_true", help="replace an existing search provider choice")
     args = parser.parse_args()
     cline_dir = configured_path("CLINE_DIR", Path.home() / ".cline")
@@ -73,7 +75,7 @@ def main():
             if not connection.is_file():
                 print(f"Create {connection} with your private SearXNG connection settings. Web search will fail until it is configured.")
         else:
-            print("Kept the current search provider. Use cline-searxng --select to select SearXNG.")
+            print("Kept the current search provider. Use cline-searxng install-plugin --select to select SearXNG.")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"cline-searxng: {error}\n")
 
