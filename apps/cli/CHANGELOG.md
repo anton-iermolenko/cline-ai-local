@@ -1,5 +1,11 @@
 # Cline CLI Changelog
 
+## AI Local 2026.11.3
+
+- The compiled CLI ignores launch-directory `.env` and `bunfig.toml` by default.
+- Eligible one-shot commands and piped prompts default to YOLO. An explicit mode or disabling tool auto-approval takes precedence.
+- Linux release archives include third-party dependency notices.
+
 ## AI Local 2026.10.3
 
 - Compaction summarizes complete chronological history windows, retaining user requirements, actions/results, code and documentation knowledge, corrections, and unfinished work. Capped notes are retained; bounded fallback passes and balanced adjacent reductions keep summary work within limits without repeatedly crushing the oldest note.

@@ -21,6 +21,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = {"cli": "apps/cli/package.json", "extension": "apps/vscode/package.json"}
+THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/screenshots/local-model-settings.png")
 
 
@@ -109,7 +110,11 @@ def verify_artifacts(root, record, package, vsix):
     actual = subprocess.check_output([str(package / "bin/cline"), "--version"], text=True).strip()
     if actual != expected or json.loads((package / "package.json").read_text())["version"] != expected:
         raise ValueError("Compiled CLI version does not match the fork release")
+    if not (package / THIRD_PARTY_NOTICES).read_bytes().strip():
+        raise ValueError("Compiled CLI third-party notices are empty")
     with zipfile.ZipFile(vsix) as archive:
+        if not archive.read("extension/dist/" + THIRD_PARTY_NOTICES).strip():
+            raise ValueError("Packaged extension third-party notices are empty")
         manifest = json.loads(archive.read("extension/package.json"))
         if any(manifest[k] != record[k] for k in ["displayName", "description"]):
             raise ValueError("Packaged extension branding does not match the release")
@@ -181,7 +186,7 @@ def package_release(root, record, package, vsix, arch):
     cli_name = f"cline-ai-local-{version}-linux-{platform_name}"
     cli_archive = output / (cli_name + ".tar.gz")
     with tarfile.open(cli_archive, "w:gz") as archive:
-        for relative in ("bin/cline", "package.json", "source-provenance.json"):
+        for relative in ("bin/cline", "package.json", "source-provenance.json", THIRD_PARTY_NOTICES):
             archive.add(package / relative, arcname=cli_name + "/" + relative)
         archive.add(root / "LICENSE", arcname=cli_name + "/LICENSE")
     extension = output / vsix.name
