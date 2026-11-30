@@ -4,13 +4,14 @@ on:
   push:
     tags:
       - 'fork/*'
+      - 'searxng/*'
 
 permissions:
   contents: write
 
 jobs:
   release:
-    if: github.repository == 'anton-iermolenko/cline-ai-local'
+    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(github.ref_name, 'fork/')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -37,7 +38,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s local -p test_release.py
           bash local/build-wsl.sh
-      - name: Upload versioned CLI and VSIX
+      - name: Upload versioned CLI, VSIX and SearXNG plugin
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -46,5 +47,35 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Cline / AI Local $VERSION" \
-            --notes "Prebuilt Linux amd64 CLI, matching VS Code extension, and SHA-256 checksums." \
-            "cline-ai-local-$VERSION-linux-amd64.tar.gz" "cline-ai-local-$VERSION.vsix" SHA256SUMS
+            --notes "Prebuilt Linux amd64 CLI, matching VS Code extension, optional SearXNG plugin, and SHA-256 checksums." \
+            "cline-ai-local-$VERSION-linux-amd64.tar.gz" "cline-ai-local-$VERSION.vsix" "cline-searxng-$VERSION.tar.gz" SHA256SUMS
+
+  searxng:
+    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(github.ref_name, 'searxng/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+      - name: Build and verify the plugin archive
+        run: |
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
+          git switch -C local-main
+          python3 -B -m unittest discover -s local -p test_release.py
+          python3 -B local/release.py searxng --plugin-version "${GITHUB_REF_NAME#searxng/}"
+      - name: Publish the plugin release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#searxng/}
+          cd "dist/ai-local-release/$version"
+          sha256sum "cline-searxng-$version.tar.gz" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Cline SearXNG $version" \
+            --notes "Optional SearXNG plugin for Cline AI Local. See the archive's source-provenance.json for its matching CLI version." \
+            "cline-searxng-$version.tar.gz" SHA256SUMS

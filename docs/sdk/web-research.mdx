@@ -45,7 +45,20 @@ next search call. Backend failures never automatically select a different provid
 
 ### SearXNG plugin
 
-Install the optional adapter from the source checkout:
+Install the optional plugin for a Homebrew installation of Cline AI Local:
+
+```sh
+brew install anton-iermolenko/repack/cline-searxng
+cline-searxng
+```
+
+Run setup as the user who runs Cline. It registers the packaged plugin and
+selects SearXNG when the search provider is unset. Use `cline-searxng --select`
+to switch an existing provider choice. The Brewfile `postinstall:` option can
+run setup automatically on fresh hosts. If an earlier manual copy is present,
+move it out of the plugin directory before registering the packaged copy.
+
+For development, install the plugin from the source checkout:
 
 ```sh
 cline plugin install ./sdk/examples/plugins/searxng-search.ts
@@ -68,9 +81,11 @@ SearXNG endpoint is allowed because it is explicitly configured by the host.
 Optional `headers` can hold connection authentication headers; they are never
 accepted from model tool arguments or forwarded to retrieved pages.
 
-The adapter registers `web_search` only when selected and configured. Missing or
-invalid connection settings register no search tool, and do not fall back to
-native search. SearXNG supports `query`, `limit`, `domains` and `language` from the
+The plugin registers `web_search` when SearXNG is selected and the tool is
+enabled. Every search reads the connection file. Searches fail with a setup
+error if it is missing or invalid, without trying another provider. Adding or
+repairing the file takes effect on the next search. SearXNG supports `query`,
+`limit`, `domains` and `language` from the
 shared schema; it rejects unsupported `country`/`recencyDays` filters rather than
 pretending to apply them. Engine and SafeSearch settings stay outside model input.
 

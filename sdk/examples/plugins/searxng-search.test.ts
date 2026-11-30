@@ -1,5 +1,11 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { parseSearxngSettings, searchSearxng } from "./searxng-search";
+import searxngPlugin, {
+	parseSearxngSettings,
+	searchSearxng,
+} from "./searxng-search";
 import { searchWeb } from "./web-search";
 
 describe("SearXNG provider adapter", () => {
@@ -9,6 +15,48 @@ describe("SearXNG provider adapter", () => {
 		language: "en",
 		safeSearch: 1 as const,
 	};
+	it("keeps the selected tool available and fails a search until configured", async () => {
+		const directory = await mkdtemp(join(tmpdir(), "cline-searxng-test-"));
+		const globalSettings = join(directory, "global-settings.json");
+		const connection = join(directory, "searxng.json");
+		const registerTool = vi.fn();
+		const transport = vi.fn<typeof fetch>();
+		vi.stubEnv("CLINE_GLOBAL_SETTINGS_PATH", globalSettings);
+		vi.stubEnv("CLINE_SEARXNG_CONFIG", connection);
+		vi.stubGlobal("fetch", transport);
+		try {
+			await writeFile(
+				globalSettings,
+				JSON.stringify({
+					webSearchProvider: "searxng",
+					tools: { web_search: { enabled: true } },
+				}),
+			);
+			const setup = searxngPlugin.setup!;
+			await setup({ registerTool } as Parameters<typeof setup>[0], {});
+			expect(registerTool).toHaveBeenCalledTimes(1);
+			const tool = registerTool.mock.calls[0]?.[0];
+			expect(tool.name).toBe("web_search");
+			await expect(tool.execute({ query: "documentation" }, {})).rejects.toThrow(
+				"SearXNG search requires a valid searxng.json",
+			);
+			await writeFile(connection, "{invalid");
+			await expect(tool.execute({ query: "documentation" }, {})).rejects.toThrow(
+				"SearXNG search requires a valid searxng.json",
+			);
+			expect(transport).not.toHaveBeenCalled();
+			await writeFile(connection, JSON.stringify(settings));
+			transport.mockResolvedValue(new Response('{"results":[]}'));
+			expect((await tool.execute({ query: "documentation" }, {})).provider).toBe(
+				"searxng",
+			);
+			expect(transport).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.unstubAllGlobals();
+			vi.unstubAllEnvs();
+			await rm(directory, { recursive: true, force: true });
+		}
+	});
 	it("uses trusted connection, engine and SafeSearch settings and a bounded response", async () => {
 		const transport = vi.fn<typeof fetch>().mockResolvedValue(
 			new Response(

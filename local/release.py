@@ -4,6 +4,7 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
+import gzip
 import hashlib
 import json
 import mmap
@@ -16,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = {"cli": "apps/cli/package.json", "extension": "apps/vscode/package.json"}
@@ -141,6 +143,36 @@ def verify_artifacts(root, record, package, vsix):
     return receipt
 
 
+def package_searxng(root, output, version, cli_version, source_commit):
+    name = f"cline-searxng-{version}"
+    output.mkdir(parents=True, exist_ok=True)
+    destination = output / f"{name}.tar.gz"
+    with TemporaryDirectory() as directory:
+        plugin = Path(directory) / "searxng-search.js"
+        # Preserve the @cline/core import so the packaged CLI supplies its own SDK.
+        run(root, "bun", "--eval", """
+const [input, output] = Bun.argv.slice(-2);
+const transpiler = new Bun.Transpiler({ loader: "ts", target: "node" });
+await Bun.write(output, transpiler.transformSync(await Bun.file(input).text()));
+""", "--", "sdk/examples/plugins/searxng-search.ts", str(plugin))
+        provenance_file = Path(directory) / "source-provenance.json"
+        provenance_file.write_text(json.dumps({
+            "pluginVersion": version,
+            "compatibleClineVersion": cli_version,
+            "sourceCommit": source_commit,
+        }, indent=2) + "\n", encoding="utf-8")
+        files = [plugin, root / "local/setup-searxng.py", root / "local/searxng.example.json",
+                 provenance_file, root / "LICENSE"]
+        with destination.open("wb") as stream, gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w") as archive:
+                for path in files:
+                    entry = tarfile.TarInfo(f"{name}/{path.name}")
+                    entry.size = path.stat().st_size
+                    with path.open("rb") as source:
+                        archive.addfile(entry, source)
+    return destination
+
+
 def package_release(root, record, package, vsix, arch):
     version = record["forkVersion"]
     platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
@@ -154,8 +186,9 @@ def package_release(root, record, package, vsix, arch):
         archive.add(root / "LICENSE", arcname=cli_name + "/LICENSE")
     extension = output / vsix.name
     shutil.copyfile(vsix, extension)
+    searxng = package_searxng(root, output, version, version, record["sourceCommit"])
     sums = []
-    for artifact in (cli_archive, extension):
+    for artifact in (cli_archive, extension, searxng):
         with artifact.open("rb") as stream:
             sums.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {artifact.name}\n")
     (output / "SHA256SUMS").write_text("".join(sums))
@@ -202,14 +235,23 @@ def build(root, *, development=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["check", "build"])
+    parser.add_argument("command", choices=["check", "build", "searxng"])
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
+    parser.add_argument("--plugin-version", help="SearXNG-only version, formed by appending a revision to the current fork version")
     args = parser.parse_args()
     lock_path = Path(git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "ai-local-build.lock"))
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.command == "check":
             print(json.dumps(provenance(ROOT, development=args.development), indent=2))
+        elif args.command == "searxng":
+            cli_version = read_release(ROOT)["version"]
+            if not args.plugin_version or not re.fullmatch(re.escape(cli_version) + r"\.[1-9]\d*", args.plugin_version):
+                parser.error(f"searxng requires --plugin-version {cli_version}.<revision>")
+            if git(ROOT, "branch", "--show-current") != "local-main" or git(ROOT, "status", "--porcelain"):
+                raise ValueError("Build releases from a clean, committed local-main checkout")
+            output = ROOT / "dist/ai-local-release" / args.plugin_version
+            print(package_searxng(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
         else:
             def interrupted(signum, _frame):
                 raise KeyboardInterrupt(f"Release interrupted by signal {signum}")

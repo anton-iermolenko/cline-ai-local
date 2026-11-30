@@ -1,0 +1,6 @@
+{
+  "baseUrl": "https://search.example.invalid/search",
+  "defaultEngines": ["google"],
+  "language": "en",
+  "safeSearch": 1
+}
