@@ -1,7 +1,7 @@
 import { fromProtobufModelOverrides } from "@shared/proto-conversions/models/modelOverrides"
 import { Mode } from "@shared/storage/types"
 import { type ProviderId } from "@/context/ExtensionStateContext"
-import { useProviderConfig } from "@/hooks/useProviderConfig"
+import { type ProviderConfigWritePatch, useProviderConfig } from "@/hooks/useProviderConfig"
 import { useProviderModelSelection } from "@/hooks/useProviderModelSelection"
 import { useProviderModels } from "@/hooks/useProviderModels"
 import { ApiKeyField } from "../common/ApiKeyField"
@@ -45,16 +45,21 @@ export const GenericProviderSettings = ({
 	isPopup,
 	currentMode,
 }: GenericProviderSettingsProps) => {
-	const { models, defaultModelId, isLoading, isStale, error } = useProviderModels(providerId)
+	const { models, defaultModelId, isLoading, isStale, error, refresh } = useProviderModels(providerId)
 	const { config, write, commitSelection } = useProviderConfig(providerId)
+	const isLocalInference = ["vllm", "llamacpp"].includes(providerId.toString())
+	const nativeConfig = config?.providerId === providerId ? config : undefined
 	const { committedSelection, selectedModel, commitModelSelection } = useProviderModelSelection(providerId, currentMode, {
 		models,
 		defaultModelId,
-		config,
+		config: isLocalInference ? nativeConfig : config,
 		commitSelection,
 	})
 
-	const isLocalInference = ["vllm", "llamacpp"].includes(providerId.toString())
+	const nativeModelIsActive = nativeConfig?.localInferenceModelId === selectedModel.modelId && Boolean(selectedModel.modelId)
+	// A catalog default has not activated a native profile. Leave the picker
+	// unselected so choosing even the only advertised model fires a change.
+	const pickerSelection = isLocalInference && !nativeModelIsActive ? { ...selectedModel, modelId: "" } : selectedModel
 
 	const handleModelSelect = (selection: ModelPickerSelection) => {
 		void commitModelSelection(selection).catch((err) =>
@@ -62,17 +67,22 @@ export const GenericProviderSettings = ({
 		)
 	}
 
+	const writeConnection = async (patch: Pick<ProviderConfigWritePatch, "apiKey" | "baseUrl">) => {
+		await write(patch)
+		if (isLocalInference) void refresh()
+	}
+
 	const { savedApiKeyMask, handleApiKeyChange } = useProviderApiKeyField({
 		apiKeyLength: config?.apiKeyLength,
 		providerName,
-		write,
+		write: writeConnection,
 	})
 	const handleBaseUrlChange = (value: string) => {
-		void write({ baseUrl: value }).catch((err) => console.error(`Failed to update ${providerName} base URL:`, err))
+		void writeConnection({ baseUrl: value }).catch((err) => console.error(`Failed to update ${providerName} base URL:`, err))
 	}
 	const handleBaseUrlClear = async () => {
 		try {
-			await write({ baseUrl: "" })
+			await writeConnection({ baseUrl: "" })
 		} catch (error) {
 			console.error(`Failed to clear ${providerName} base URL:`, error)
 			throw error
@@ -99,7 +109,7 @@ export const GenericProviderSettings = ({
 				/>
 			)}
 
-			{showModelOptions && (
+			{(showModelOptions || isLocalInference) && (
 				<>
 					<ModelPickerWithManualEntry
 						allowsCustomIds={allowsCustomIds}
@@ -108,14 +118,12 @@ export const GenericProviderSettings = ({
 						isStale={isStale}
 						models={models}
 						onSelect={handleModelSelect}
-						selectedModel={selectedModel}
+						selectedModel={pickerSelection}
 						selectedModelSuffix={
-							isLocalInference &&
-							config?.providerId === providerId &&
-							config.localInferenceModelId === selectedModel.modelId
-								? config.localInferenceProfile === "p1"
+							isLocalInference && nativeModelIsActive
+								? nativeConfig?.localInferenceProfile === "p1"
 									? " (P1)"
-									: config.localInferenceProfile === "p2"
+									: nativeConfig?.localInferenceProfile === "p2"
 										? " (P2)"
 										: ""
 								: ""
@@ -124,14 +132,14 @@ export const GenericProviderSettings = ({
 
 					{isLocalInference && (
 						<LocalInferenceSettingsForm
-							config={config?.providerId === providerId ? config : undefined}
-							selectedModelId={selectedModel.modelId}
+							config={nativeConfig}
+							selectedModelId={pickerSelection.modelId}
 							write={write}
 						/>
 					)}
 					{isLocalInference && (
 						<LocalModelCostSettings
-							disabled={!committedSelection || config?.providerId !== providerId}
+							disabled={!committedSelection || !nativeModelIsActive}
 							key={`${providerId}:${selectedModel.modelId}`}
 							modelInfo={selectedModel.modelInfo}
 							onSave={(overrides) => commitModelSelection({ modelId: selectedModel.modelId, overrides })}
