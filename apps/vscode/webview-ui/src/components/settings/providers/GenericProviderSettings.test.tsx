@@ -54,6 +54,103 @@ vi.mock("@vscode/webview-ui-toolkit/react", async (importOriginal) => {
 })
 
 describe("GenericProviderSettings", () => {
+	it.each([false, true])("commits the only advertised native model when showModelOptions is %s", async (showModelOptions) => {
+		const modelId = "qwen-27b-max-context"
+		const info = { supportsPromptCache: false, contextWindow: 153_600 }
+		const write = vi.fn(async () => undefined)
+		const commitSelection = vi.fn(async () => undefined)
+		vi.mocked(useProviderModels).mockReturnValue({
+			models: { [modelId]: info },
+			defaultModelId: modelId,
+			isLoading: false,
+			isStale: false,
+			error: undefined,
+			refresh: vi.fn(),
+			fingerprint: "fixture",
+		})
+		vi.mocked(useProviderConfig).mockReturnValue({ config: providerConfig({ providerId: "vllm" }), write, commitSelection })
+		const form = () => (
+			<GenericProviderSettings
+				allowsCustomIds
+				currentMode="act"
+				providerId="vllm"
+				providerName="vLLM"
+				showModelOptions={showModelOptions}
+			/>
+		)
+		const { rerender } = render(form())
+		const picker = screen.getByLabelText("Model")
+		expect(picker).toHaveValue("")
+		expect(screen.queryByLabelText("Custom model ID")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeDisabled()
+
+		fireEvent.change(picker, { target: { value: modelId } })
+		await waitFor(() => expect(commitSelection).toHaveBeenCalledExactlyOnceWith("act", { providerId: "vllm", modelId }))
+
+		vi.mocked(useProviderConfig).mockReturnValue({
+			config: providerConfig({
+				providerId: "vllm",
+				localInferenceModelId: modelId,
+				localInferenceJson: JSON.stringify({ serverDefaults: { contextWindow: 153_600 } }),
+				actSelection: { providerId: "vllm", modelId, modelInfo: toProtobufModelInfo(info) },
+			}),
+			write,
+			commitSelection,
+		})
+		rerender(form())
+		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()
+		expect(screen.getByLabelText("Maximum context size (tokens)")).toHaveValue(153_600)
+		expect(screen.getByLabelText("Estimated allocation of maximum context")).toBeInTheDocument()
+	})
+
+	it("refreshes native discovery after saving the key and URL", async () => {
+		let finishKeyWrite = () => {}
+		const write = vi
+			.fn(async () => undefined)
+			.mockImplementationOnce(
+				() =>
+					new Promise<undefined>((resolve) => {
+						finishKeyWrite = () => resolve(undefined)
+					}),
+			)
+		const refresh = vi.fn(async () => undefined)
+		vi.mocked(useProviderModels).mockReturnValue({
+			models: {},
+			defaultModelId: "",
+			isLoading: false,
+			isStale: false,
+			error: undefined,
+			refresh,
+			fingerprint: "fixture",
+		})
+		vi.mocked(useProviderConfig).mockReturnValue({
+			config: providerConfig({ providerId: "vllm", baseUrl: "http://localhost:8000/v1" }),
+			write,
+			commitSelection: vi.fn(),
+		})
+		render(
+			<GenericProviderSettings
+				allowsCustomIds
+				baseUrlField={{ label: "Server URL", placeholder: "Enter server URL" }}
+				currentMode="act"
+				providerId="vllm"
+				providerName="vLLM"
+				showModelOptions={false}
+			/>,
+		)
+		fireEvent.input(screen.getByPlaceholderText("Enter API Key..."), { target: { value: "fixture-key" } })
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ apiKey: "fixture-key" }))
+		expect(refresh).not.toHaveBeenCalled()
+		finishKeyWrite()
+		await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
+
+		const serverUrl = screen.getByLabelText("Text field") as HTMLInputElement
+		serverUrl.value = "http://localhost:8001/v1"
+		fireEvent.input(serverUrl)
+		await waitFor(() => expect(write).toHaveBeenCalledWith({ baseUrl: "http://localhost:8001/v1" }))
+		await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2))
+	})
+
 	it("shows editable native costs and commits them without losing other model overrides", async () => {
 		const commitSelection = vi.fn(async () => undefined)
 		const write = vi.fn(async () => undefined)

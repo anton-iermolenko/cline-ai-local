@@ -14,6 +14,8 @@ The initial audit reviewed all 61 non-merge commits in the local `origin/main..l
 
 The budget separates tools/instructions, summary allowance, raw recent history, normal output including thinking, counting margin/boundary and iteration space. It includes the preferred compaction target, minimum iteration reserve, hard compaction cap and maximum context. The allocation display contains planning estimates; supported native counters measure the actual prepared request. Context and output limits are restored into the running session, not just displayed in settings.
 
+VS Code discovers native models after connection settings are saved during setup. Choosing an advertised model activates its profile and displays its context budget when the server reports a context limit.
+
 ## Memory, evidence and execution
 
 | Change | Current implementation | Representative commits |
