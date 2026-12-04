@@ -1,5 +1,12 @@
 # Changelog
 
+## AI Local 2026.12.1
+
+### Fixed
+
+- VS Code commit-message generation now uses the selected vLLM or llama.cpp model profile, including discovered or explicit context limits, output limits and sampling controls. Commit generation disables reasoning without changing the saved profile.
+- Initial native-provider setup discovers models after saving connection settings and activates the first advertised model with its context budget.
+
 ## [4.1.26]
 
 ### Added

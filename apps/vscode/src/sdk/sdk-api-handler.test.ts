@@ -1,4 +1,5 @@
 import { CORE_BUILD_VERSION } from "@cline/core"
+import { createHandler } from "@cline/llms"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { version as extensionVersion } from "../../package.json"
 import { buildSdkProviderConfig } from "./sdk-api-handler"
@@ -6,6 +7,8 @@ import { buildSdkProviderConfig } from "./sdk-api-handler"
 const mocks = vi.hoisted(() => {
 	const providerSettingsManager = {
 		getProviderSettings: vi.fn(),
+		getProviderConfig: vi.fn(),
+		getLocalModelSettings: vi.fn(),
 	}
 	return {
 		getProviderSettingsManager: vi.fn(() => providerSettingsManager),
@@ -26,6 +29,84 @@ vi.mock("@shared/services/Logger", () => ({
 describe("buildSdkProviderConfig", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
+		mocks.providerSettingsManager.getProviderConfig.mockReset()
+		mocks.providerSettingsManager.getLocalModelSettings.mockReset()
+	})
+
+	it.each([
+		"vllm",
+		"llamacpp",
+	] as const)("sends commit completions with the selected %s profile and no thinking", async (provider) => {
+		const localInference = {
+			contextWindow: 150_000,
+			maxOutputTokens: 6_000,
+			topP: 0.85,
+			thinking: true,
+			reasoningEffort: "high",
+			thinkingBudgetTokens: 2_000,
+			inputTokenCounting: false,
+		}
+		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({ provider, baseUrl: "http://fixture/v1" })
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue({
+			providerId: provider,
+			modelId: "other-model",
+			timeoutMs: 45_000,
+			localInference: { contextWindow: 64_000, maxOutputTokens: 4_000 },
+		})
+		mocks.providerSettingsManager.getLocalModelSettings.mockReturnValue(localInference)
+		const config = buildSdkProviderConfig(
+			{ actModeApiProvider: provider, actModeApiModelId: "fixture", actModeReasoningEffort: "high" },
+			"act",
+			{ disableReasoning: true },
+		)
+		expect(mocks.providerSettingsManager.getLocalModelSettings).toHaveBeenCalledWith(provider, "fixture")
+		expect(config.localInference).toMatchObject({ contextWindow: 150_000, thinking: false, topP: 0.85 })
+		expect(config.timeoutMs).toBe(45_000)
+		expect(config.maxOutputTokens).toBe(6_000)
+		expect(config.thinkingBudgetTokens).toBeUndefined()
+		expect(config.reasoningEffort).toBeUndefined()
+		expect(localInference.thinking).toBe(true)
+		expect(localInference.thinkingBudgetTokens).toBe(2_000)
+
+		const fetch = vi.fn<typeof globalThis.fetch>()
+		fetch.mockResolvedValue(
+			new Response(
+				'data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":{"role":"assistant","content":"fix: preserve native settings"},"finish_reason":null}]}\n\n' +
+					'data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+				{ headers: { "Content-Type": "text/event-stream" } },
+			),
+		)
+		let text = ""
+		for await (const chunk of createHandler({ ...config, fetch }).createMessage("Generate a commit message", [
+			{ role: "user", content: "diff" },
+		])) {
+			if (chunk.type === "text") text += chunk.text
+			if (chunk.type === "done") expect(chunk.success).toBe(true)
+		}
+		expect(text).toBe("fix: preserve native settings")
+		const [input, init] = fetch.mock.calls[0]
+		const request = await new Request(input, init).json()
+		expect(request).toMatchObject({
+			model: "fixture",
+			max_tokens: 6_000,
+			top_p: 0.85,
+			chat_template_kwargs: { enable_thinking: false },
+		})
+	})
+
+	it.each(["vllm", "llamacpp"] as const)("uses discovered context defaults for standalone %s handlers", (provider) => {
+		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({ provider })
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue({
+			providerId: provider,
+			modelId: "fixture",
+			localInference: { serverDefaults: { contextWindow: 131_072 } },
+		})
+		const config = buildSdkProviderConfig({ planModeApiProvider: provider, planModeApiModelId: "fixture" }, "plan", {
+			disableReasoning: true,
+		})
+		expect(config.localInference?.contextWindow).toBe(131_072)
+		expect(config.modelInfo?.contextWindow).toBe(131_072)
+		expect(mocks.providerSettingsManager.getLocalModelSettings).toHaveBeenCalledWith(provider, "fixture")
 	})
 
 	it("uses shared Cline OAuth credentials for ClinePass direct handlers", () => {
