@@ -9,6 +9,7 @@
 
 import { CORE_BUILD_VERSION, SessionSource } from "@cline/core"
 import { type ApiHandler, createHandler, type ProviderConfig, resolveProviderRequestHeaders } from "@cline/llms"
+import { resolveLocalInferenceInputTokens, resolveLocalInferenceSettings } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import { ClineClient } from "@shared/cline"
 import { Logger } from "@shared/services/Logger"
@@ -131,8 +132,19 @@ export function buildSdkProviderConfig(
 	const vertexProviderConfig = providerId === "vertex" ? resolveVertexProviderConfig(configuration) : undefined
 	const sdkProviderId = toSdkProviderId(providerId)
 	const headers = resolveRequestHeaders(sdkProviderId, options?.client)
+	const nativeManager = ["vllm", "llamacpp"].includes(sdkProviderId) ? getProviderSettingsManager() : undefined
+	const nativeConfig = nativeManager?.getProviderConfig(sdkProviderId)
+	const nativeSettings = nativeManager
+		? resolveLocalInferenceSettings({
+				...(nativeConfig?.modelId === modelId ? nativeConfig?.localInference : {}),
+				...nativeManager.getLocalModelSettings(sdkProviderId, modelId ?? ""),
+			})
+		: undefined
 
 	const base: ProviderConfig = {
+		// Utility requests need the same native profile and discovered limits as
+		// chat. Legacy ApiConfiguration does not contain these settings.
+		...(nativeConfig ?? {}),
 		providerId: sdkProviderId,
 		modelId: modelId ?? "",
 		apiKey: apiKey ?? "",
@@ -150,12 +162,47 @@ export function buildSdkProviderConfig(
 		// ignore an explicit Request Timeout setting and load models with
 		// Ollama's 4096-token server default.
 		...(providerId === "ollama" ? resolveOllamaProviderConfig(configuration, modelId) : {}),
+		...(nativeSettings
+			? {
+					localInference: nativeSettings,
+					modelInfo: {
+						...nativeConfig?.knownModels?.[modelId ?? ""],
+						id: modelId ?? "",
+						contextWindow: nativeSettings.contextWindow,
+						maxTokens: nativeSettings.maxOutputTokens,
+						maxInputTokens: resolveLocalInferenceInputTokens({
+							...nativeSettings,
+							nativeCounting: nativeSettings.inputTokenCounting !== false,
+						}),
+					},
+					maxOutputTokens: nativeSettings.maxOutputTokens,
+					temperature: nativeSettings.temperature,
+					thinking: nativeSettings.thinking,
+					thinkingBudgetTokens: nativeSettings.thinkingBudgetTokens,
+				}
+			: {}),
 	}
 
 	if (options?.disableReasoning) {
 		// Explicitly turn reasoning off; do not send effort or budget.
-		return { ...base, thinking: false }
+		return {
+			...base,
+			thinking: false,
+			...(nativeSettings
+				? {
+						thinkingBudgetTokens: undefined,
+						reasoningEffort: undefined,
+						localInference: {
+							...nativeSettings,
+							thinking: false,
+							thinkingBudgetTokens: undefined,
+							reasoningEffort: undefined,
+						},
+					}
+				: {}),
+		}
 	}
+	if (nativeSettings) return base
 
 	if (reasoningEffort === "low" || reasoningEffort === "medium" || reasoningEffort === "high" || reasoningEffort === "xhigh") {
 		return { ...base, reasoningEffort }
