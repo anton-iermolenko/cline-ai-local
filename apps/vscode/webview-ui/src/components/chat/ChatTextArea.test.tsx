@@ -203,14 +203,19 @@ describe("ChatTextArea native profile label", () => {
 		mocks.model = "qwen-27b-max-context"
 		mocks.readProviderConfig.mockReset()
 	})
-	it("shows the current per-model profile", async () => {
+	it.each([
+		["p1", "P1"],
+		["p2", "C"],
+	])("shows the current per-model profile %s", async (profile, label) => {
 		mocks.readProviderConfig.mockResolvedValue({
 			providerId: "vllm",
 			localInferenceModelId: mocks.model,
-			localInferenceProfile: "p1",
+			localInferenceProfile: profile,
 		})
 		renderTextArea()
-		await waitFor(() => expect(screen.getByTitle("Open API Settings")).toHaveTextContent("vllm:qwen-27b-max-context (P1)"))
+		await waitFor(() =>
+			expect(screen.getByTitle("Open API Settings")).toHaveTextContent(`vllm:qwen-27b-max-context (${label})`),
+		)
 	})
 	it("does not attach another model's profile", async () => {
 		mocks.readProviderConfig.mockResolvedValue({
@@ -220,6 +225,6 @@ describe("ChatTextArea native profile label", () => {
 		})
 		renderTextArea()
 		await waitFor(() => expect(mocks.readProviderConfig).toHaveBeenCalled())
-		expect(screen.getByTitle("Open API Settings")).not.toHaveTextContent("(P2)")
+		expect(screen.getByTitle("Open API Settings")).not.toHaveTextContent("(C)")
 	})
 })

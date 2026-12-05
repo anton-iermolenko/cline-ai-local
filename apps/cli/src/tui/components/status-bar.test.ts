@@ -155,7 +155,7 @@ describe("native footer profile", () => {
 	it.each([
 		["default", "D"],
 		["p1", "P1"],
-		["p2", "P2"],
+		["p2", "C"],
 	] as const)("shows the selected %s slot beside the exact id", (profile, label) => {
 		expect(
 			resolveModelDisplayName({

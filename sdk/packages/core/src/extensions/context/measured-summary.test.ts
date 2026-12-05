@@ -180,7 +180,22 @@ describe("measured summary checkpoints", () => {
 	});
 	it("does not use assistant prefill, including on native vLLM", async () => {
 		const options = input();
-		options.providerConfig = { ...options.providerConfig, providerId: "vllm" };
+		const nativeConfig = {
+			...options.providerConfig,
+			providerId: "vllm",
+			localInference: {
+				profileId: "p2" as const,
+				contextWindow: 128192,
+				maxOutputTokens: 2400,
+				temperature: 0.11,
+				topP: 0.72,
+				topK: 9,
+				minP: 0.03,
+				presencePenalty: 0.2,
+				repeatPenalty: 1.04,
+			},
+		};
+		options.providerConfig = nativeConfig;
 		await runAgenticCompaction(options);
 		for (const [, messages] of mocks.generate.mock.calls) {
 			expect(messages).toHaveLength(1);
@@ -189,14 +204,14 @@ describe("measured summary checkpoints", () => {
 			expect(messages[0].content).not.toContain("<saved_summary>");
 		}
 		expect(mocks.configs.every((c) => !c.continueAssistantMessage)).toBe(true);
-		expect(mocks.configs[0].maxOutputTokens).toBe(3000);
+		expect(mocks.configs[0].maxOutputTokens).toBe(2400);
 		expect(mocks.configs[0].localInference).toMatchObject({
-			temperature: 0.7,
-			topP: 0.8,
-			topK: 20,
-			minP: 0,
-			presencePenalty: 1.5,
-			repeatPenalty: 1,
+			temperature: 0.11,
+			topP: 0.72,
+			topK: 9,
+			minP: 0.03,
+			presencePenalty: 0.2,
+			repeatPenalty: 1.04,
 			thinking: false,
 		});
 	});

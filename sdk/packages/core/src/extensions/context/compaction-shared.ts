@@ -966,8 +966,12 @@ export function resolveSummarizerConfig(options: {
 				thinking: false,
 			};
 		}
-		const summaryTokens =
-			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config);
+		const summaryTokens = Math.min(
+			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config),
+			config.localInference?.profileId === "p2"
+				? (config.localInference.maxOutputTokens ?? Infinity)
+				: Infinity,
+		);
 		const summaryInputTokens = config.localInference
 			? resolveLocalInferenceInputTokens({
 					contextWindow: config.localInference.contextWindow,

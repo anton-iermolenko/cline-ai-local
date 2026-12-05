@@ -124,7 +124,7 @@ export const GenericProviderSettings = ({
 								? nativeConfig?.localInferenceProfile === "p1"
 									? " (P1)"
 									: nativeConfig?.localInferenceProfile === "p2"
-										? " (P2)"
+										? " (C)"
 										: ""
 								: ""
 						}

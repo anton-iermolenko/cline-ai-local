@@ -93,7 +93,7 @@ export async function compactInteractiveMessages(input: {
 			telemetry: input.config.telemetry,
 			sessionId: input.sessionId,
 		},
-		{ mode: "manual" },
+		{ mode: "manual", providerSettingsManager: input.providerSettingsManager },
 	);
 	if (!compact) {
 		return { compacted: false, canonicalMessages: input.messages };

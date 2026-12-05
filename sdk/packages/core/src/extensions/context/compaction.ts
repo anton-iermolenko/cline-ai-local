@@ -1,4 +1,5 @@
 import {
+	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
 	type RequestInputTokenCount,
@@ -12,6 +13,8 @@ import {
 	resolveConnectionProviderConfig,
 	resolveKnownModelsFromConfig,
 } from "../../services/llms/handler-factory";
+import { localModelProfileConfig } from "../../services/providers/local-inference-discovery";
+import type { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import {
 	captureCompactionBudgetEmergency,
 	captureCompactionExecuted,
@@ -111,6 +114,11 @@ type BuiltinCompactionStrategyRunner = (
 	| undefined;
 
 export interface ContextCompactionPrepareTurnOptions {
+	/** The host's settings store; never infer another user's persistence directory. */
+	providerSettingsManager?: Pick<
+		ProviderSettingsManager,
+		"getLocalModelProfileConfig"
+	>;
 	mode?: CoreCompactionMode;
 	manualTargetRatio?: number;
 	/** Overrides layered over `config.compaction`. */
@@ -652,26 +660,55 @@ export function createContextCompactionPrepareTurn(
 		const beforeMessageCount = context.messages.length;
 		const startedAt = Date.now();
 
+		const connection = {
+			...resolveConnectionProviderConfig(config),
+			knownModels: resolveKnownModelsFromConfig({
+				...config,
+				systemPrompt: context.systemPrompt,
+				tools: [],
+				knownModels: context.model.info
+					? { [config.modelId]: context.model.info }
+					: undefined,
+			}),
+		};
+		const nativeSummarizer =
+			isLocal &&
+			strategy === "agentic" &&
+			effectiveMode !== "overflow_recovery" &&
+			!userCompaction.compact &&
+			!userCompaction.summarizer
+				? (options.providerSettingsManager?.getLocalModelProfileConfig(
+						connection,
+						COMPACTION_MODEL_PROFILE_ID,
+					) ??
+					localModelProfileConfig(
+						connection,
+						connection.localInference ?? {},
+						COMPACTION_MODEL_PROFILE_ID,
+					))
+				: undefined;
 		const builtinOptions = {
 			context: compactionContext,
 			// Resolved per turn from the live session config, with the same
 			// precedence as the main request, so the summarizer never sends
 			// credentials the host has since refreshed or replaced.
 			providerConfig: {
-				...resolveConnectionProviderConfig(config),
-				knownModels: resolveKnownModelsFromConfig({
-					...config,
-					systemPrompt: context.systemPrompt,
-					tools: [],
-					knownModels: context.model.info
-						? { [config.modelId]: context.model.info }
-						: undefined,
-				}),
+				...connection,
 				abortSignal: context.abortSignal,
 			},
-			compaction: isLocal
-				? { ...userCompaction, preserveRecentTokens: undefined }
-				: userCompaction,
+			compaction: {
+				...userCompaction,
+				...(isLocal ? { preserveRecentTokens: undefined } : {}),
+				...(nativeSummarizer
+					? {
+							summarizer: {
+								providerId: nativeSummarizer.providerId,
+								modelId: nativeSummarizer.modelId,
+								providerConfig: nativeSummarizer,
+							},
+						}
+					: {}),
+			},
 			estimateMessageTokens,
 			logger: config.logger,
 		};
@@ -1195,6 +1232,7 @@ export function createContextCompactionPrepareTurn(
  * compaction (if any).
  */
 export function createImportedHistoryCompactionPrepareTurn(input: {
+	providerSettingsManager?: ContextCompactionPrepareTurnOptions["providerSettingsManager"];
 	config: Parameters<typeof createContextCompactionPrepareTurn>[0];
 	/** Source tool id from the session's `importedFrom` metadata. */
 	importedFrom: string;
@@ -1203,6 +1241,7 @@ export function createImportedHistoryCompactionPrepareTurn(input: {
 	// Pass the live config through (not a copy) so the summary uses the
 	// credentials and model current on the resumed turn.
 	const summarize = createContextCompactionPrepareTurn(input.config, {
+		providerSettingsManager: input.providerSettingsManager,
 		mode: "manual",
 		compaction: { enabled: true, strategy: "agentic", preserveRecentTokens: 0 },
 	});

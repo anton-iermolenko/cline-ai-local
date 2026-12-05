@@ -59,15 +59,15 @@ Releases when an annotated fork release tag is pushed.
 
 ## Native local model settings
 
-vLLM and llama.cpp keep Default, Profile 1 and Profile 2 independently for each
+vLLM and llama.cpp keep Default, Profile 1 and Compaction (Non-Thinking) independently for each
 server/model. Configure profiles in VS Code. In CLI `/model`, each native model
-row shows `D P1 P2` with the selected profile in brackets. Tab cycles the
+row shows `D P1 C` with the selected profile in brackets. Tab cycles the
 highlighted model's profile, Enter applies it and Escape discards the draft.
 Use Shift+Tab to select the provider row. Other providers retain Tab for provider
 selection. A profile's first use copies that model's Default settings; a model
 needs a known maximum context size before a profile can be activated.
 
-CLI footers, model selectors and settings show model IDs. Native CLI and VS Code footers append the selected local slot as `(D)`, `(P1)` or `(P2)`. The profile belongs to the selected server/model; it is not inferred from the model name.
+CLI footers, model selectors and settings show model IDs. Native CLI and VS Code footers append the selected local slot as `(D)`, `(P1)` or `(C)`. C is the Compaction (Non-Thinking) profile, stored under the existing `p2` identifier. It is applied automatically for compaction without changing chat selection. Its thinking controls are locked off even when selected for chat. The profile belongs to the selected server/model; it is not inferred from the model name.
 
 Token cost estimates are editable in native provider settings, in USD per million
 tokens. Prices belong to the provider/model and apply across its three profiles.

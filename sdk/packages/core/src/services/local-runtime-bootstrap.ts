@@ -15,6 +15,7 @@ import type {
 	WorkspaceInfo,
 } from "@cline/shared";
 import {
+	applyLocalModelProfile,
 	buildClineSystemPrompt,
 	hasRuntimeConfigExtension,
 } from "@cline/shared";
@@ -281,6 +282,12 @@ function buildProviderConfig(
 		providerConfig.fetch = resolvedFetch;
 	}
 	if (["vllm", "llamacpp"].includes(config.providerId)) {
+		providerConfig.localInference = applyLocalModelProfile(
+			providerConfig.localInference ?? {},
+			nativeSettings?.profileId ??
+				providerConfig.localInference?.profileId ??
+				"default",
+		);
 		const local = providerConfig.localInference ?? {};
 		providerConfig.modelId = config.modelId;
 		providerConfig.maxOutputTokens = local.maxOutputTokens;

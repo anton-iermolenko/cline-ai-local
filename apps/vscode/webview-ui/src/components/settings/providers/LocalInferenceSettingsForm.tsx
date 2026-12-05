@@ -1,6 +1,9 @@
 import {
+	applyLocalModelProfile,
+	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+	LOCAL_MODEL_PROFILE_LABELS,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	type LocalModelBudget,
@@ -128,7 +131,8 @@ export function LocalInferenceSettingsForm({
 	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const profile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
-	const effective = resolveLocalInferenceSettings(settings)
+	const thinkingLocked = profile === COMPACTION_MODEL_PROFILE_ID
+	const effective = resolveLocalInferenceSettings(applyLocalModelProfile(settings, profile))
 	const editedFields = localInferenceUserOverrides(settings)
 	const active = (key: LocalInferenceOverrideField) =>
 		!(settings.disabledOverrides ?? []).includes(key) &&
@@ -153,6 +157,7 @@ export function LocalInferenceSettingsForm({
 		if (disabled || !config?.localInferenceModelId) return
 		setError(undefined)
 		try {
+			next = applyLocalModelProfile(next, profile)
 			resolveLocalModelBudget(next)
 			setSaving(true)
 			await write({
@@ -212,7 +217,7 @@ export function LocalInferenceSettingsForm({
 			<label key={key} style={{ display: "grid", gap: 4, alignContent: "start", minWidth: 0 }}>
 				<input
 					aria-label={label}
-					disabled={disabled}
+					disabled={disabled || (thinkingLocked && key === "thinkingBudgetTokens")}
 					onBlur={() => commitField(key)}
 					onChange={(event) => {
 						const text = event.target.value
@@ -248,7 +253,7 @@ export function LocalInferenceSettingsForm({
 		<label key={key} style={{ display: "grid", gap: 4 }}>
 			<select
 				aria-label={label}
-				disabled={disabled}
+				disabled={disabled || (thinkingLocked && key === "thinking")}
 				onChange={(event) => {
 					const next = mark(
 						{ ...settings, [key]: event.target.value === "" ? undefined : event.target.value === "true" },
@@ -274,12 +279,15 @@ export function LocalInferenceSettingsForm({
 	return (
 		<fieldset disabled={disabled} style={{ border: "none", padding: 0, marginTop: 16, minWidth: 0 }}>
 			<legend style={{ fontWeight: 600 }}>Model context & compaction</legend>
-			<div aria-label="Model profiles" role="group" style={{ display: "flex", gap: 8, margin: "8px 0 12px" }}>
+			<div
+				aria-label="Model profiles"
+				role="group"
+				style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0 12px" }}>
 				{(
 					[
 						["default", "Default"],
 						["p1", "Profile 1"],
-						["p2", "Profile 2"],
+						["p2", LOCAL_MODEL_PROFILE_LABELS.p2],
 					] as const
 				).map(([id, label]) => (
 					<button
@@ -289,7 +297,7 @@ export function LocalInferenceSettingsForm({
 						onClick={() => void activateProfile(id)}
 						onMouseDown={(event) => event.preventDefault()}
 						style={{
-							flex: 1,
+							flex: "1 1 100px",
 							padding: "6px 8px",
 							cursor: "pointer",
 							border: "1px solid var(--vscode-button-border, transparent)",
@@ -308,6 +316,12 @@ export function LocalInferenceSettingsForm({
 					</button>
 				))}
 			</div>
+			{thinkingLocked && (
+				<p style={hint}>
+					Thinking is always off in this profile. Compaction uses it automatically; you can also select it for normal
+					conversation.
+				</p>
+			)}
 			<p style={hint}>Grey italic: server/calculated defaults. Normal: your overrides. Clear a value to use its default.</p>
 			<div style={grid}>
 				{numeric("contextWindow", "Maximum context size (tokens)", effective.contextWindow)}
@@ -335,7 +349,7 @@ export function LocalInferenceSettingsForm({
 							<label style={{ display: "grid", gap: 4 }}>
 								<input
 									aria-label="Reasoning effort"
-									disabled={disabled}
+									disabled={disabled || thinkingLocked}
 									onBlur={() => commitField("reasoningEffort")}
 									onChange={(event) => {
 										const value = event.target.value

@@ -160,12 +160,16 @@ export {
 } from "./llms/ai-sdk-format";
 export * from "./llms/gateway";
 export {
-	type LocalModelProfileId,
-	LocalModelProfileIdSchema,
+	applyLocalModelProfile,
+	COMPACTION_MODEL_PROFILE_ID,
+	LOCAL_MODEL_PROFILE_LABELS,
+	LOCAL_MODEL_PROFILE_SHORT_LABELS,
 	type LocalInferenceEngine,
 	type LocalInferenceOverrideField,
 	type LocalInferenceSettings,
 	LocalInferenceSettingsSchema,
+	type LocalModelProfileId,
+	LocalModelProfileIdSchema,
 	localInferenceEngine,
 	localInferenceUrl,
 	localInferenceUserOverrides,
@@ -174,8 +178,8 @@ export {
 export {
 	COMPACTION_TRIGGER_RATIO,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
-	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_LOCAL_OUTPUT_TOKENS,
+	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	ESTIMATED_INSTRUCTION_TOKENS,
 	type LocalModelBudget,
 	resolveAutoCompactionTargetTokens,
