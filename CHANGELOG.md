@@ -1,5 +1,12 @@
 # Changelog
 
+## AI Local 2026.12.2
+
+### Changed
+
+- Profile 2 is now **Compaction (Non-Thinking)** for native vLLM and llama.cpp providers. Automatic and manual compaction use its saved sampling, context and output settings without switching the active chat profile. Existing Profile 2 sampling values are preserved.
+- The compaction profile remains selectable for normal conversations, with thinking locked off in settings and outgoing requests.
+
 ## AI Local 2026.12.1
 
 ### Fixed
