@@ -178,49 +178,8 @@ export async function summarizeMeasuredChunks(options: {
 	logger?: BasicLogger;
 }): Promise<string> {
 	const instruction = WINDOW_MEMORY_INSTRUCTION;
-	const native = ["vllm", "llamacpp"].includes(
-		options.providerConfig.providerId,
-	);
-	const base: ProviderConfig = native
-		? {
-				...options.providerConfig,
-				temperature: 0.7,
-				localInference: {
-					...options.providerConfig.localInference,
-					contextWindow:
-						options.providerConfig.localInference?.contextWindow ??
-						options.providerConfig.modelInfo?.contextWindow ??
-						options.providerConfig.knownModels?.[options.providerConfig.modelId]
-							?.contextWindow,
-					temperature: 0.7,
-					topP: 0.8,
-					topK: 20,
-					minP: 0,
-					presencePenalty: 1.5,
-					repeatPenalty: 1,
-					thinking: false,
-					reasoningEffort: "none",
-					thinkingBudgetTokens: 0,
-					disabledOverrides:
-						options.providerConfig.localInference?.disabledOverrides?.filter(
-							(field) =>
-								![
-									"temperature",
-									"topP",
-									"topK",
-									"minP",
-									"presencePenalty",
-									"repeatPenalty",
-									"thinking",
-									"reasoningEffort",
-									"thinkingBudgetTokens",
-									"maxOutputTokens",
-								].includes(field),
-						),
-				},
-			}
-		: options.providerConfig;
-	const cap = Math.max(1, Math.min(5000, base.maxOutputTokens ?? 5000));
+	const base = options.providerConfig;
+	const cap = Math.max(1, base.maxOutputTokens ?? 5000);
 	const configFor = (output: number) =>
 		resolveSummarizerConfig({
 			activeProviderConfig: base,

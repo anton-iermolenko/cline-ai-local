@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	type LocalInferenceEngine,
 	type LocalInferenceSettings,
@@ -105,6 +106,8 @@ export function normalizeLocalInferenceRequest(
 			] = budget;
 		}
 	}
+	if (settings.profileId === COMPACTION_MODEL_PROFILE_ID)
+		kwargs.enable_thinking = false;
 	if (Object.keys(kwargs).length) out.chat_template_kwargs = kwargs;
 	else delete out.chat_template_kwargs;
 	if (engine === "vllm" && Array.isArray(out.tools) && out.tools.length === 0) {

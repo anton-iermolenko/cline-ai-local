@@ -9,9 +9,11 @@ import {
 } from "node:fs";
 import { basename, dirname } from "node:path";
 import {
-	localInferenceEngine,
+	applyLocalModelProfile,
+	COMPACTION_MODEL_PROFILE_ID,
 	type LocalModelProfileId,
 	LocalModelProfileIdSchema,
+	localInferenceEngine,
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import { resolveProviderSettingsPath } from "@cline/shared/storage";
@@ -34,6 +36,7 @@ import { getLiveModelsCatalog } from "../llms/provider-defaults";
 import {
 	getLocalModelDefaults,
 	localInferenceModelInfo,
+	localModelProfileConfig,
 	localModelProfileKey,
 } from "../providers/local-inference-discovery";
 import {
@@ -143,6 +146,41 @@ function inferLegacyDataDir(filePath: string): string | undefined {
 	return dirname(settingsDir);
 }
 
+function normalizeLocalProfiles(
+	state: StoredProviderSettings,
+): StoredProviderSettings {
+	for (const [providerId, entry] of Object.entries(state.providers)) {
+		if (!localInferenceEngine(providerId)) continue;
+		for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
+			if (slots.p1) slots.p1 = applyLocalModelProfile(slots.p1, "p1");
+			if (slots.p2)
+				slots.p2 = applyLocalModelProfile(
+					slots.p2,
+					COMPACTION_MODEL_PROFILE_ID,
+				);
+		}
+		for (const [key, settings] of Object.entries(
+			entry.localModelProfiles ?? {},
+		)) {
+			entry.localModelProfiles![key] = applyLocalModelProfile(
+				settings,
+				"default",
+			);
+		}
+		if (entry.settings.model && entry.settings.localInference) {
+			const key = localModelProfileKey(
+				entry.settings.baseUrl,
+				entry.settings.model,
+			);
+			entry.settings.localInference = applyLocalModelProfile(
+				entry.settings.localInference,
+				entry.localModelProfileSlots?.[key]?.selected ?? "default",
+			);
+		}
+	}
+	return state;
+}
+
 export class ProviderSettingsManager {
 	private readonly filePath: string;
 	private readonly dataDir?: string;
@@ -183,6 +221,7 @@ export class ProviderSettingsManager {
 			const parsed = JSON.parse(raw) as unknown;
 			const result = StoredProviderSettingsSchema.safeParse(parsed);
 			if (result.success) {
+				normalizeLocalProfiles(result.data);
 				registerConfiguredProvidersFromSettings(result.data);
 				const clineAuth = result.data.providers["cline"]?.settings?.auth;
 				sdkDebug(
@@ -198,7 +237,9 @@ export class ProviderSettingsManager {
 	}
 
 	write(state: StoredProviderSettings): void {
-		const normalized = StoredProviderSettingsSchema.parse(state);
+		const normalized = normalizeLocalProfiles(
+			StoredProviderSettingsSchema.parse(state),
+		);
 		const dir = dirname(this.filePath);
 		if (!existsSync(dir)) {
 			mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -301,6 +342,10 @@ export class ProviderSettingsManager {
 						),
 						...validatedSettings.localInference,
 					});
+				validatedSettings.localInference = applyLocalModelProfile(
+					validatedSettings.localInference ?? {},
+					selected,
+				);
 				if (selected === "default")
 					localModelProfiles[key] = validatedSettings.localInference;
 				else slots[selected] = validatedSettings.localInference;
@@ -461,6 +506,62 @@ export class ProviderSettingsManager {
 				? slots[slots.selected]
 				: entry.localModelProfiles?.[key]) ??
 			getLocalModelDefaults(entry.settings.baseUrl, modelId, providerId)
+		);
+	}
+
+	/** Resolve or initialize a slot without selecting it for normal conversation. */
+	getLocalModelProfileConfig(
+		config: ProviderConfig,
+		profileId: LocalModelProfileId,
+	): ProviderConfig {
+		if (!localInferenceEngine(config.providerId)) return config;
+		const state = this.read();
+		const entry = state.providers[config.providerId];
+		const baseUrl = config.baseUrl ?? entry?.settings.baseUrl;
+		const key = localModelProfileKey(baseUrl, config.modelId);
+		const activeKey = entry?.settings.model
+			? localModelProfileKey(entry.settings.baseUrl, entry.settings.model)
+			: undefined;
+		const slots = entry?.localModelProfileSlots?.[key];
+		const defaults = getLocalModelDefaults(
+			baseUrl,
+			config.modelId,
+			config.providerId,
+		);
+		const defaultSettings =
+			(activeKey === key && (slots?.selected ?? "default") === "default"
+				? entry?.settings.localInference
+				: entry?.localModelProfiles?.[key]) ??
+			defaults ??
+			config.localInference ??
+			{};
+		const saved =
+			activeKey === key && (slots?.selected ?? "default") === profileId
+				? entry?.settings.localInference
+				: profileId === "default"
+					? defaultSettings
+					: slots?.[profileId];
+		const settings = applyLocalModelProfile(
+			structuredClone(saved ?? defaultSettings),
+			profileId,
+		);
+		if (entry && profileId !== "default" && !slots?.[profileId]) {
+			entry.localModelProfileSlots ??= {};
+			entry.localModelProfileSlots[key] = {
+				...slots,
+				selected: slots?.selected ?? "default",
+				[profileId]: settings,
+			};
+			this.write(state);
+		}
+		return localModelProfileConfig(
+			{ ...config, baseUrl },
+			{
+				...defaults,
+				...settings,
+				serverDefaults: defaults?.serverDefaults ?? settings.serverDefaults,
+			},
+			profileId,
 		);
 	}
 

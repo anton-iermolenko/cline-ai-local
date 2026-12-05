@@ -22,16 +22,26 @@ returns to its default. Clearing a budget keeps its previous number inactive in
 storage for recoverability, including across model switches. Sampling, penalties,
 normal-turn thinking and **Counting margin** are under **Advanced settings**.
 
-Each native provider/server/model has **Default**, **Profile 1** and **Profile 2**
-buttons. Existing settings become Default. First activation of P1 or P2 creates
-an independent copy of Default; later edits save to that slot. Switching models
-or server URLs restores the selected model's last active slot. The model picker
-adds **(P1)** or **(P2)** only after activation is saved; the actual model ID is
-unchanged. The CLI reads the same active settings from the shared settings file.
+Each native provider/server/model has **Default**, **Profile 1** and
+**Compaction (Non-Thinking)** buttons. The last profile retains the former Profile 2
+settings. First use copies Default independently; later edits save to that slot.
+Automatic, manual and imported-history compaction read this model's Compaction
+profile when they run, including its sampling, context and output limits. This
+does not switch the active chat profile. Thinking is locked off in storage and
+the request serializer, including when the profile is selected manually for chat.
+The native compactor no longer imposes a fixed sampling preset. The chat profile
+still controls retention targets and the total summary quota; each summarizer
+request is additionally bounded by the Compaction profile's output limit.
+
+Switching models or server URLs restores the selected model's last active slot.
+Compact profile labels are **D**, **P1** and **C**, where C means Compaction
+(Non-Thinking). The actual model ID is unchanged. The CLI and editor share these
+settings.
 
 Setting **Reasoning support** to **Unsupported** hides the thinking, thinking-budget
 and reasoning-effort controls. Their saved values remain intact, but native
-requests omit reasoning parameters while support is disabled. Tool-calling
+requests omit reasoning parameters while support is disabled. The Compaction
+profile still sends the non-thinking template flag. Tool-calling
 capability remains discovery metadata; it has no toggle in this form.
 
 Maximum context must be reported by discovery or entered by the user. A missing

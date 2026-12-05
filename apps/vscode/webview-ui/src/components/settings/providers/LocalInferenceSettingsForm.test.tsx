@@ -207,6 +207,37 @@ describe("native model controls", () => {
 })
 
 describe("model profile buttons", () => {
+	it("keeps Compaction (Non-Thinking) selectable, locks reasoning and preserves editable sampling", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		const saved = ProviderConfigResponse.create({
+			...config("A", {
+				...defaults,
+				temperature: 0.2,
+				thinking: true,
+				thinkingBudgetTokens: 2000,
+				reasoningEffort: "high",
+			}),
+			localInferenceProfile: "p2",
+		})
+		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+		expect(screen.getByRole("button", { name: "Compaction (Non-Thinking)" })).toHaveAttribute("aria-pressed", "true")
+		expect(screen.getByLabelText("Thinking")).toBeDisabled()
+		expect(screen.getByLabelText("Thinking")).toHaveValue("false")
+		expect(screen.getByLabelText("Thinking token budget")).toBeDisabled()
+		expect(screen.getByLabelText("Thinking token budget")).toHaveValue(0)
+		expect(screen.getByLabelText("Reasoning effort")).toBeDisabled()
+		expect(screen.getByLabelText("Reasoning effort")).toHaveValue("none")
+		fireEvent.change(screen.getByLabelText("Temperature"), { target: { value: "0.37" } })
+		fireEvent.blur(screen.getByLabelText("Temperature"))
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		expect(parse(write.mock.calls[0][0])).toMatchObject({
+			temperature: 0.37,
+			profileId: "p2",
+			thinking: false,
+			reasoningEffort: "none",
+			thinkingBudgetTokens: 0,
+		})
+	})
 	it("activates a saved slot only after acknowledgement and tags subsequent edits with its identity", async () => {
 		const write = vi.fn(async (_patch: unknown) => undefined)
 		const view = render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
@@ -234,7 +265,7 @@ describe("model profile buttons", () => {
 			throw new Error("Profile save failed")
 		})
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={write} />)
-		fireEvent.click(screen.getByRole("button", { name: "Profile 2" }))
+		fireEvent.click(screen.getByRole("button", { name: "Compaction (Non-Thinking)" }))
 		expect(await screen.findByRole("alert")).toHaveTextContent("Profile save failed")
 		expect(screen.getByRole("button", { name: "Default" })).toHaveAttribute("aria-pressed", "true")
 	})

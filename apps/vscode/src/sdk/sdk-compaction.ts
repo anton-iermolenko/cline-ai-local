@@ -20,6 +20,7 @@ import {
 } from "@cline/core"
 import type { Message as SdkMessage, ModelInfo as SdkModelInfo } from "@cline/llms"
 import { Logger } from "@/shared/services/Logger"
+import { getProviderSettingsManager } from "./provider-migration"
 
 // When the active model does not declare a context window, fall back to a
 // conservative input budget so manual compaction still has a target to shrink
@@ -92,7 +93,12 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 			telemetry: input.config.telemetry,
 			sessionId: input.sessionId,
 		},
-		{ mode: "manual" },
+		{
+			mode: "manual",
+			providerSettingsManager: ["vllm", "llamacpp"].includes(input.config.providerId)
+				? getProviderSettingsManager()
+				: undefined,
+		},
 	)
 	if (!compact) {
 		Logger.warn("[SdkCompaction] Compaction prepareTurn unavailable; skipping manual compaction")

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -175,6 +175,104 @@ describe("native local model profiles", () => {
 });
 
 describe("native per-model configuration slots", () => {
+	it("initializes compaction from Default, keeps it independent, and never selects it for chat", () => {
+		const store = manager();
+		store.saveProviderSettings({
+			provider: "vllm",
+			model: "A",
+			baseUrl: "http://fixture/v1",
+			localInference: {
+				contextWindow: 150000,
+				maxOutputTokens: 8000,
+				temperature: 0.4,
+				thinking: true,
+			},
+		});
+		store.saveProviderSettings(store.getProviderSettings("vllm"), {
+			localModelProfile: "p1",
+		});
+		store.saveProviderSettings({
+			...store.getProviderSettings("vllm"),
+			localInference: {
+				contextWindow: 100000,
+				maxOutputTokens: 6000,
+				temperature: 0.9,
+			},
+		});
+		const active = store.getProviderConfig("vllm")!;
+		const summary = store.getLocalModelProfileConfig(active, "p2");
+		expect(summary.localInference).toMatchObject({
+			contextWindow: 150000,
+			maxOutputTokens: 8000,
+			temperature: 0.4,
+			profileId: "p2",
+			thinking: false,
+		});
+		expect(store.getLocalModelProfileId("vllm")).toBe("p1");
+		expect(store.getProviderSettings("vllm")?.localInference?.temperature).toBe(
+			0.9,
+		);
+		const persisted = readFileSync(store.getFilePath(), "utf8");
+		store.getLocalModelProfileConfig(active, "p2");
+		expect(readFileSync(store.getFilePath(), "utf8")).toBe(persisted);
+		const otherServer = store.getLocalModelProfileConfig(
+			{
+				...active,
+				baseUrl: "http://other/v1",
+				localInference: {
+					contextWindow: 64000,
+					maxOutputTokens: 4000,
+					temperature: 0.12,
+				},
+			},
+			"p2",
+		);
+		expect(otherServer.localInference?.temperature).toBe(0.12);
+		expect(
+			store.getLocalModelProfileConfig(active, "p2").localInference
+				?.temperature,
+		).toBe(0.4);
+	});
+	it("preserves legacy P2 sampling but forces thinking off on read and save", () => {
+		const store = manager();
+		store.saveProviderSettings({
+			provider: "vllm",
+			model: "A",
+			baseUrl: "http://fixture/v1",
+			localInference: { contextWindow: 150000 },
+		});
+		store.saveProviderSettings(store.getProviderSettings("vllm"), {
+			localModelProfile: "p2",
+		});
+		const raw = JSON.parse(readFileSync(store.getFilePath(), "utf8"));
+		raw.providers.vllm.settings.localInference = {
+			contextWindow: 150000,
+			temperature: 0.17,
+			thinking: true,
+			thinkingBudgetTokens: 3000,
+			reasoningEffort: "high",
+		};
+		writeFileSync(store.getFilePath(), JSON.stringify(raw));
+		expect(store.getProviderConfig("vllm")?.localInference).toMatchObject({
+			temperature: 0.17,
+			profileId: "p2",
+			thinking: false,
+			reasoningEffort: "none",
+			thinkingBudgetTokens: 0,
+		});
+		store.saveProviderSettings({
+			...store.getProviderSettings("vllm"),
+			localInference: {
+				contextWindow: 150000,
+				thinking: true,
+				reasoningEffort: "high",
+			},
+		});
+		expect(
+			JSON.parse(readFileSync(store.getFilePath(), "utf8")).providers.vllm
+				.settings.localInference.thinking,
+		).toBe(false);
+	});
 	it.each([
 		"vllm",
 		"llamacpp",

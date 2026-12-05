@@ -1,11 +1,14 @@
 import type { ProviderSettingsManager } from "@cline/core";
-import type { LocalModelProfileId } from "@cline/shared";
+import {
+	LOCAL_MODEL_PROFILE_SHORT_LABELS,
+	type LocalModelProfileId,
+} from "@cline/shared";
 import type { Config } from "./types";
 
 export const LOCAL_MODEL_PROFILES = [
 	{ id: "default", label: "D" },
 	{ id: "p1", label: "P1" },
-	{ id: "p2", label: "P2" },
+	{ id: "p2", label: LOCAL_MODEL_PROFILE_SHORT_LABELS.p2 },
 ] as const;
 
 export function isNativeLocalProvider(providerId: string): boolean {

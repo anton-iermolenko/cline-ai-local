@@ -13,7 +13,7 @@
 
 - **See your context budget.** vLLM and llama.cpp settings distinguish server-reported defaults from your overrides. See how instructions, compaction, preserved recent history, output, safety margin, and new work share the total context.
 - **Count requests before sending.** Native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work.
-- **Switch saved model profiles.** Default, P1 and P2 settings are saved per provider, server and model. CLI and editor share profiles and show the selected model ID and profile.
+- **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
 - **Compaction for local models.** Whole-message batches preserve findings and decisions. Retries and gradual reductions accommodate models that miss requested lengths or overgeneralize below output limits. Measured budgets guide retention; full saved history remains available.
 - **Explore files and pages.** Search saved pages and read files in focused chunks. Compatible MCP file results stream directly to verified local files without sending their bytes through the model. Revisit relevant passages without filling context with entire documents, keeping long investigations manageable for local models.
 - **Run commands through completion.** Native/headless commands outlasting the foreground wait continue under the same PID. Command/wait pairs follow captured logs and results, reducing repeated work and abrupt stops. Registered Selkie browser execution waits use the same verified waiting contract.
@@ -22,10 +22,10 @@
 - **Restore sessions more reliably.** Resume, Undo, checkpoints and edited messages preserve compaction state. Code-server logging and transport fixes improve stability across long sessions and recovery.
 
 <p align="center">
-  <img src="assets/screenshots/local-model-settings.png" width="720" alt="Native model configuration showing Default, Profile 1 and Profile 2, editable context settings, and the complete context budget breakdown" />
+  <img src="assets/screenshots/local-model-settings.png" width="720" alt="Native model profiles, editable context settings, and the complete context budget breakdown" />
 </p>
 
-*Settings shown with example values. Grey italics indicate inherited defaults; regular text shows overrides. Allocation estimates are verified against prepared requests by supported native counters. [Screenshot details](assets/screenshots/README.md).*
+*Settings shown with example values. Profile 2 in this screenshot is now named Compaction (Non-Thinking). Grey italics indicate inherited defaults; regular text shows overrides. Allocation estimates are verified against prepared requests by supported native counters. [Screenshot details](assets/screenshots/README.md).*
 
 The [fork modification inventory](docs/fork-differences.md) links these features and supporting fixes to their implementation and integration history.
 

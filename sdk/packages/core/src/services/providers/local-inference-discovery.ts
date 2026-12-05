@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import type { ModelInfo, ProviderConfig } from "@cline/llms";
 import {
+	applyLocalModelProfile,
 	type LocalInferenceSettings,
 	LocalInferenceSettingsSchema,
+	type LocalModelProfileId,
 	localInferenceEngine,
 	localInferenceUrl,
 	resolveLocalInferenceInputTokens,
@@ -248,5 +250,39 @@ export function localInferenceModelInfo(
 		maxTokens: settings.maxOutputTokens,
 		capabilities: [...capabilities],
 		metadata: { ...previous?.metadata, localInference: settings },
+	};
+}
+
+/** Project a saved slot without changing the provider's active chat selection. */
+export function localModelProfileConfig(
+	config: ProviderConfig,
+	settings: LocalInferenceSettings,
+	profileId: LocalModelProfileId,
+): ProviderConfig {
+	const previous = config.modelInfo ?? config.knownModels?.[config.modelId];
+	const local = resolveLocalInferenceSettings(
+		applyLocalModelProfile(
+			{
+				...settings,
+				contextWindow:
+					settings.contextWindow ??
+					settings.serverDefaults?.contextWindow ??
+					previous?.contextWindow,
+			},
+			profileId,
+		),
+	);
+	const modelInfo = localInferenceModelInfo(config.modelId, local, previous);
+	return {
+		...config,
+		localInference: local,
+		modelInfo,
+		knownModels: { ...config.knownModels, [config.modelId]: modelInfo },
+		maxOutputTokens: local.maxOutputTokens,
+		maxInputTokens: modelInfo.maxInputTokens,
+		temperature: local.temperature,
+		thinking: local.thinking,
+		thinkingBudgetTokens: local.thinkingBudgetTokens,
+		reasoningEffort: undefined,
 	};
 }

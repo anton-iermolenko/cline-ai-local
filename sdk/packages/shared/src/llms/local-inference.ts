@@ -3,6 +3,20 @@ import { z } from "zod";
 export const DEFAULT_LOCAL_OUTPUT_TOKENS = 8_000;
 export const LocalModelProfileIdSchema = z.enum(["default", "p1", "p2"]);
 export type LocalModelProfileId = z.infer<typeof LocalModelProfileIdSchema>;
+export const COMPACTION_MODEL_PROFILE_ID = "p2" as const;
+export const LOCAL_MODEL_PROFILE_LABELS: Record<LocalModelProfileId, string> = {
+	default: "Default",
+	p1: "Profile 1",
+	p2: "Compaction (Non-Thinking)",
+};
+export const LOCAL_MODEL_PROFILE_SHORT_LABELS: Record<
+	LocalModelProfileId,
+	string
+> = {
+	default: "D",
+	p1: "P1",
+	p2: "C",
+};
 
 export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"supportsVision",
@@ -33,6 +47,8 @@ export type LocalInferenceOverrideField =
 /** Model controls only. Connection credentials belong to the provider. */
 export const LocalInferenceSettingsSchema = z
 	.object({
+		/** Runtime profile identity; storage assigns it from the selected slot. */
+		profileId: LocalModelProfileIdSchema.optional(),
 		/** Explicit user edits; absent only on profiles saved before provenance tracking. */
 		userOverrides: z
 			.array(z.enum(LOCAL_INFERENCE_OVERRIDE_FIELDS))
@@ -81,6 +97,30 @@ export const LocalInferenceSettingsSchema = z
 export type LocalInferenceSettings = z.infer<
 	typeof LocalInferenceSettingsSchema
 >;
+
+/** Compaction is also selectable for chat, but its reasoning policy is fixed. */
+export function applyLocalModelProfile(
+	settings: LocalInferenceSettings,
+	profileId: LocalModelProfileId,
+): LocalInferenceSettings {
+	if (profileId !== COMPACTION_MODEL_PROFILE_ID) {
+		const { profileId: _previousProfileId, ...rest } = settings;
+		return rest;
+	}
+	return {
+		...settings,
+		profileId,
+		thinking: false,
+		reasoningEffort: "none",
+		thinkingBudgetTokens: 0,
+		disabledOverrides: settings.disabledOverrides?.filter(
+			(field) =>
+				!["thinking", "reasoningEffort", "thinkingBudgetTokens"].includes(
+					field,
+				),
+		),
+	};
+}
 export type LocalInferenceEngine = "vllm" | "llama.cpp";
 export function localInferenceEngine(
 	provider: string,
@@ -149,5 +189,7 @@ export function resolveLocalInferenceSettings(
 	out.contextWindow ??= settings.serverDefaults?.contextWindow;
 	out.maxOutputTokens ??=
 		settings.serverDefaults?.maxOutputTokens ?? DEFAULT_LOCAL_OUTPUT_TOKENS;
-	return out;
+	return out.profileId === COMPACTION_MODEL_PROFILE_ID
+		? applyLocalModelProfile(out, COMPACTION_MODEL_PROFILE_ID)
+		: out;
 }

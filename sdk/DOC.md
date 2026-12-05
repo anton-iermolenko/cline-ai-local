@@ -832,3 +832,14 @@ guard and queue session rebuilds; CLI consumes the same stored active settings.
 Native profiles carry model-specific compaction policy so a prior model's global
 limits do not leak into a newly selected model. See the local-inference provider
 guide for UI and endpoint contracts.
+
+The `p2` slot is displayed as **Compaction (Non-Thinking)**. Automatic, manual
+and imported-history compaction receive the host's `ProviderSettingsManager` and
+resolve this slot at compaction time, preserving the active connection and chat
+selection. `getLocalModelProfileConfig` initializes a missing slot from the same
+server/model's Default settings without activating it. Native sampling comes from
+that slot, and summary requests respect its input and output limits. Overall
+retention and summary quotas still come from the chat profile. Legacy `p2` values
+are retained, while thinking is forced off on read, save and final serialization.
+SDK callers without a settings store use their supplied native controls with the
+same non-thinking policy. The slot remains manually selectable for ordinary chat.

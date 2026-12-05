@@ -1,3 +1,4 @@
+import { LOCAL_MODEL_PROFILE_SHORT_LABELS, type LocalModelProfileId, LocalModelProfileIdSchema } from "@cline/shared"
 import { mentionRegex, mentionRegexGlobal } from "@shared/context-mentions"
 import { StringRequest } from "@shared/proto/cline/common"
 import { FileSearchRequest, FileSearchType, RelativePathsRequest } from "@shared/proto/cline/file"
@@ -276,7 +277,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 		const [localModelProfile, setLocalModelProfile] = useState<{
 			providerId: string
 			modelId: string
-			profile: string
+			profile: LocalModelProfileId
 		}>()
 		useEffect(() => {
 			let cancelled = false
@@ -292,7 +293,9 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							setLocalModelProfile({
 								providerId: selectedProvider,
 								modelId: selectedModelId,
-								profile: config.localInferenceProfile ?? "default",
+								profile: LocalModelProfileIdSchema.catch("default").parse(
+									config.localInferenceProfile ?? "default",
+								),
 							})
 						}
 					})
@@ -1214,7 +1217,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 						localModelProfile?.providerId === selectedProvider && localModelProfile.modelId === selectedModelId
 							? localModelProfile.profile
 							: undefined
-					const suffix = profile ? ` (${profile === "p1" ? "P1" : profile === "p2" ? "P2" : "D"})` : ""
+					const suffix = profile ? ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile]})` : ""
 					return `${selectedProvider}:${selectedModelId}${suffix}`
 				}
 				case "openai":

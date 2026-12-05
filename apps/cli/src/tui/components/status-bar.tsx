@@ -1,4 +1,5 @@
 import type { AgentMode } from "@cline/core";
+import { LOCAL_MODEL_PROFILE_SHORT_LABELS } from "@cline/shared";
 import { useTerminalDimensions } from "@opentui/react";
 import {
 	shouldShowCliUsageCost,
@@ -106,7 +107,7 @@ export function resolveModelDisplayName(config: {
 	let displayName = config.modelId;
 	if (config.providerId === "vllm" || config.providerId === "llamacpp") {
 		const profile = config.localModelProfile;
-		displayName += ` (${profile === "p1" ? "P1" : profile === "p2" ? "P2" : "D"})`;
+		displayName += ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile ?? "default"]})`;
 	}
 	if (config.thinking && config.reasoningEffort) {
 		displayName = `${displayName} (${config.reasoningEffort})`;
