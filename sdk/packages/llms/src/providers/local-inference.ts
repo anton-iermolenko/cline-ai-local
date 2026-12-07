@@ -211,10 +211,27 @@ export async function countLocalInferenceRequest(
 		body: JSON.stringify(countBody),
 		signal,
 	});
-	if (!response.ok)
+	if (!response.ok) {
+		let detail = await response.text().catch(() => "");
+		try {
+			const error = JSON.parse(detail) as {
+				error?: string | { message?: unknown };
+				message?: unknown;
+				detail?: unknown;
+			};
+			const message =
+				typeof error.error === "string"
+					? error.error
+					: (error.error?.message ?? error.message ?? error.detail);
+			if (typeof message === "string") detail = message;
+		} catch {
+			// Proxies and older servers can return plain-text errors.
+		}
+		detail = detail.trim().slice(0, 1500);
 		throw new Error(
-			`Declared ${engine} input counter failed (HTTP ${response.status}); request was not sent`,
+			`Declared ${engine} input counter failed (HTTP ${response.status}); request was not sent${detail ? `: ${detail}` : ""}`,
 		);
+	}
 	const text = await response.text();
 	signal.throwIfAborted();
 	if (text.length > 16 * 1024 * 1024)

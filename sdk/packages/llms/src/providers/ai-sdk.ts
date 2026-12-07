@@ -2187,6 +2187,9 @@ function createAiSdkProvider(
 				...(request.reasoning?.enabled !== undefined
 					? { thinking: request.reasoning.enabled }
 					: {}),
+				...(request.reasoning?.effort !== undefined
+					? { reasoningEffort: request.reasoning.effort }
+					: {}),
 				...(request.reasoning?.budgetTokens !== undefined
 					? { thinkingBudgetTokens: request.reasoning.budgetTokens }
 					: {}),
@@ -2311,8 +2314,10 @@ function createAiSdkProvider(
 					},
 					context,
 				);
+				// Native codecs own reasoning controls. A toggle alone must not become
+				// the portable "medium" effort or a model-family-specific wire shape.
 				const composedProviderOptions = composeAiSdkProviderOptions(
-					request,
+					native ? { ...request, reasoning: undefined } : request,
 					context,
 					kind,
 				);
@@ -2466,10 +2471,12 @@ function createAiSdkProvider(
 					context,
 					messagesSystemPrompt,
 				);
-				const portableReasoning = reconcilePortableReasoning(
-					resolvePortableReasoning(request, { adapter: kind, context }),
-					providerOptions,
-				);
+				const portableReasoning = native
+					? undefined
+					: reconcilePortableReasoning(
+							resolvePortableReasoning(request, { adapter: kind, context }),
+							providerOptions,
+						);
 				// Reasoning is decided once above, after provider options are known.
 				const { reasoning: _configReasoning, ...requestConfig } =
 					provider.buildStreamConfig

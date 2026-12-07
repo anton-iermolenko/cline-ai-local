@@ -18,6 +18,8 @@ VS Code discovers native models after connection settings are saved during setup
 
 VS Code commit-message generation uses the selected native model profile and its discovered or explicit context/output limits and sampling controls. The standalone request disables reasoning without modifying the saved profile ([request adapter](../apps/vscode/src/sdk/sdk-api-handler.ts)).
 
+Native llama.cpp and vLLM reasoning controls preserve the server/template's default effort when thinking is enabled without an explicit effort; they do not inject the shared `medium` fallback. Explicit native efforts and budgets pass through the native codec, and counter failures surface the server's rejection message while stopping generation ([native transport](../sdk/packages/llms/src/providers/local-inference.ts)).
+
 ## Memory, evidence and execution
 
 | Change | Current implementation | Representative commits |
