@@ -114,7 +114,8 @@ Native providers declare their preflight counting APIs: vLLM uses `/tokenize`;
 llama.cpp uses `/v1/chat/completions/input_tokens` on versions exposing that
 full-chat endpoint. The same request codec handles inference and counting,
 including tools, template settings, reasoning history and image processing.
-A declared counter failure stops the request; it never silently uses estimates.
+A declared counter failure stops the request and includes the server's error
+message when available; it never silently uses estimates.
 A server-declared `input_token_counting: false` initializes a configuration
 without counting. These configurations retain Cline's conservative estimated
 budget and 90% compaction trigger, with **2,048 tokens per image**. Generic
@@ -125,6 +126,11 @@ context; measured compaction buffers are additional proactive headroom. The
 native setting for an exact thinking budget is `thinking_token_budget` on vLLM
 and `reasoning_budget_tokens` on llama.cpp. Model/template effort values can
 differ; leave unknown values at server default or configure supported values.
+Enabling thinking without setting an effort sends only the native thinking
+toggle, preserving the server/template's default effort. Explicit effort values
+are passed through by the native codec rather than replaced with generic
+reasoning defaults. Disabling thinking still sends the native off controls,
+including a zero thinking budget.
 
 The native path has no slow-response watchdog, continuous-usage request injection
 or notification delivery. Normal final input/output/cache usage remains intact.

@@ -1,3 +1,7 @@
+import type {
+	GatewayStreamRequest,
+	LocalInferenceSettings,
+} from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createGatewayApiHandler } from "./compat";
 import { createGateway } from "./gateway";
@@ -210,6 +214,54 @@ describe("native local inference", () => {
 		).rejects.toThrow(`HTTP ${status}`);
 		expect(delegate).toHaveBeenCalledTimes(1);
 	});
+	it.each([
+		"vllm",
+		"llama.cpp",
+	] as const)("includes the %s counter rejection without submitting inference", async (engine) => {
+		const message =
+			'reasoning_effort "medium" is not supported by the chat template';
+		const delegate = vi.fn(async () =>
+			Response.json(
+				{ error: { message, type: "invalid_request_error" } },
+				{ status: 400 },
+			),
+		) as unknown as typeof fetch;
+		const infer = createInputTokenCountFetch(
+			delegate,
+			options.baseUrl,
+			false,
+			() => {},
+			{ ...options, engine },
+		);
+		const error = await infer("http://server/mount/v1/chat/completions", {
+			method: "POST",
+			body: JSON.stringify(body),
+		}).catch((error: Error) => error);
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).message).toContain(
+			`Declared ${engine} input counter failed (HTTP 400); request was not sent`,
+		);
+		expect((error as Error).message).toContain(message);
+		expect(delegate).toHaveBeenCalledTimes(1);
+	});
+	it.each([
+		"vllm",
+		"llama.cpp",
+	] as const)("bounds plain-text %s counter errors", async (engine) => {
+		const delegate = vi.fn(
+			async () => new Response("x".repeat(5000), { status: 502 }),
+		) as unknown as typeof fetch;
+		await expect(
+			countLocalInferenceRequest(delegate, body, new Headers(), signal(), {
+				...options,
+				engine,
+			}),
+		).rejects.toEqual(
+			new Error(
+				`Declared ${engine} input counter failed (HTTP 502); request was not sent: ${"x".repeat(1500)}`,
+			),
+		);
+	});
 	it("rejects malformed counts and overflowing requests without generation", async () => {
 		const malformed = vi.fn(async () =>
 			response({ count: 2, tokens: [1], max_model_len: 100 }),
@@ -347,10 +399,178 @@ describe("native local inference", () => {
 	});
 });
 
-it.each([
+describe.each([
 	"vllm",
 	"llamacpp",
-] as const)("streams %s through the real serializer, preserves final usage and disables summary thinking", async (providerId) => {
+] as const)("%s native reasoning serialization", (providerId) => {
+	const cases: {
+		name: string;
+		profile?: Partial<LocalInferenceSettings>;
+		reasoning?: GatewayStreamRequest["reasoning"];
+		thinking?: boolean;
+		effort?: string;
+		budget?: number;
+	}[] = [
+		{ name: "leaves unset controls at server defaults" },
+		{
+			name: "enables thinking without inventing an effort",
+			reasoning: { enabled: true },
+			thinking: true,
+		},
+		{
+			name: "keeps a profile toggle without inventing an effort",
+			profile: { thinking: true },
+			thinking: true,
+		},
+		{
+			name: "keeps an exact budget without inventing an effort",
+			reasoning: { enabled: true, budgetTokens: 5 },
+			thinking: true,
+			budget: 5,
+		},
+		{
+			name: "preserves explicit request effort",
+			reasoning: { effort: "xhigh" },
+			effort: "xhigh",
+		},
+		{
+			name: "preserves explicit profile effort",
+			profile: { thinking: true, reasoningEffort: "high" },
+			reasoning: { enabled: true },
+			thinking: true,
+			effort: "high",
+		},
+		{
+			name: "lets request effort override the profile",
+			profile: { reasoningEffort: "low" },
+			reasoning: { effort: "xhigh" },
+			effort: "xhigh",
+		},
+		{
+			name: "disables thinking despite conflicting controls",
+			profile: { thinking: true, reasoningEffort: "high" },
+			reasoning: { enabled: false, effort: "high", budgetTokens: 5 },
+			thinking: false,
+			effort: "none",
+			budget: 0,
+		},
+		{
+			name: "keeps compaction thinking off",
+			profile: { profileId: "p2", thinking: true, reasoningEffort: "high" },
+			reasoning: { enabled: true },
+			thinking: false,
+			effort: "none",
+			budget: 0,
+		},
+		{
+			name: "omits unsupported reasoning",
+			profile: { supportsReasoning: false },
+			reasoning: { enabled: true, effort: "high" },
+		},
+	];
+	it.each(cases)("$name in the real count-only serializer", async ({
+		profile,
+		reasoning,
+		thinking,
+		effort,
+		budget,
+	}) => {
+		const calls: { url: string; body: Record<string, unknown> }[] = [];
+		const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request =
+				input instanceof Request ? input : new Request(input, init);
+			calls.push({
+				url: request.url,
+				body: (await request.json()) as Record<string, unknown>,
+			});
+			return request.url.endsWith("/tokenize")
+				? response(nativeCount(5))
+				: response({ input_tokens: 5, context_window: 100 });
+		}) as typeof fetch;
+		const gateway = createGateway({
+			fetch: fetcher,
+			providerConfigs: [
+				{
+					providerId,
+					baseUrl: "http://server/v1",
+					options: {
+						localInference: {
+							contextWindow: 100,
+							maxOutputTokens: 20,
+							compaction: { bufferTokens: 0 },
+							...profile,
+						},
+					},
+					models: [
+						{
+							id: "fixture",
+							contextWindow: 100,
+							maxOutputTokens: 20,
+							capabilities: ["reasoning"],
+						},
+					],
+				},
+			],
+		});
+		const events = [];
+		for await (const event of await gateway.stream({
+			providerId,
+			modelId: "fixture",
+			inputTokenCountOnly: true,
+			messages: [
+				{
+					id: "message",
+					createdAt: 0,
+					role: "user",
+					content: [{ type: "text", text: "hello" }],
+				},
+			],
+			reasoning,
+			maxTokens: 20,
+		}))
+			events.push(event);
+		expect(events).toContainEqual(
+			expect.objectContaining({ type: "input-token-count" }),
+		);
+		expect(calls).toHaveLength(1);
+		expect(calls[0].url).toBe(
+			providerId === "vllm"
+				? "http://server/tokenize"
+				: "http://server/v1/chat/completions/input_tokens",
+		);
+		const sent = calls[0].body;
+		const kwargs = sent.chat_template_kwargs ?? {};
+		if (thinking === undefined)
+			expect(kwargs).not.toHaveProperty("enable_thinking");
+		else expect(kwargs).toHaveProperty("enable_thinking", thinking);
+		if (effort === undefined) {
+			expect(sent).not.toHaveProperty("reasoning_effort");
+			expect(kwargs).not.toHaveProperty("reasoning_effort");
+		} else {
+			expect(kwargs).toHaveProperty("reasoning_effort", effort);
+			if (providerId === "llamacpp")
+				expect(sent).toHaveProperty("reasoning_effort", effort);
+		}
+		if (providerId === "llamacpp") {
+			if (budget === undefined)
+				expect(sent).not.toHaveProperty("reasoning_budget_tokens");
+			else expect(sent).toHaveProperty("reasoning_budget_tokens", budget);
+		}
+	});
+});
+
+it.each(
+	(["vllm", "llamacpp"] as const).flatMap((providerId) =>
+		[true, false].map((inputTokenCounting) => ({
+			providerId,
+			inputTokenCounting,
+		})),
+	),
+)("streams $providerId through the real serializer (counting: $inputTokenCounting), preserves final usage and disables summary thinking", async ({
+	providerId,
+	inputTokenCounting,
+}) => {
+	const localSettings = { ...settings, inputTokenCounting };
 	const calls: { url: string; body: Record<string, unknown> }[] = [];
 	const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const request = input instanceof Request ? input : new Request(input, init);
@@ -394,7 +614,7 @@ it.each([
 			{
 				providerId,
 				baseUrl: "http://server/v1",
-				options: { localInference: settings },
+				options: { localInference: localSettings },
 				models: [
 					{
 						id: "fixture",
@@ -434,23 +654,26 @@ it.each([
 	expect(events).toContainEqual(
 		expect.objectContaining({ type: "finish", reason: "stop" }),
 	);
-	expect(calls).toHaveLength(2);
-	expect(calls[0].body.messages).toEqual(calls[1].body.messages);
-	expect(calls[0].body.chat_template_kwargs).toEqual(
-		calls[1].body.chat_template_kwargs,
-	);
-	expect(calls[1].body).toMatchObject({
+	const chatIndex = inputTokenCounting ? 1 : 0;
+	expect(calls).toHaveLength(chatIndex + 1);
+	if (inputTokenCounting) {
+		expect(calls[0].body.messages).toEqual(calls[chatIndex].body.messages);
+		expect(calls[0].body.chat_template_kwargs).toEqual(
+			calls[chatIndex].body.chat_template_kwargs,
+		);
+	}
+	expect(calls[chatIndex].body).toMatchObject({
 		reasoning_effort: "none",
 		chat_template_kwargs: { enable_thinking: false, reasoning_effort: "none" },
 	});
 	expect(
-		calls[1].body[
+		calls[chatIndex].body[
 			providerId === "vllm"
 				? "thinking_token_budget"
 				: "reasoning_budget_tokens"
 		],
 	).toBe(0);
-	expect(calls[1].body.stream_options).not.toHaveProperty(
+	expect(calls[chatIndex].body.stream_options).not.toHaveProperty(
 		"continuous_usage_stats",
 	);
 	// Exercise the legacy ApiHandler bridge used by hosts as well as the AgentModel path.
@@ -459,7 +682,8 @@ it.each([
 		modelId: "fixture",
 		baseUrl: "http://server/v1",
 		fetch: fetcher,
-		localInference: settings,
+		localInference: localSettings,
+		thinking: true,
 		maxOutputTokens: 20,
 		modelInfo: { id: "fixture", contextWindow: 100, maxTokens: 20 },
 	});
@@ -471,8 +695,11 @@ it.each([
 	expect(chunks).toContainEqual(
 		expect.objectContaining({ type: "text", text: "hello" }),
 	);
-	expect(calls).toHaveLength(4);
-	expect(calls[3].body).toMatchObject({ top_k: 20 });
+	expect(calls).toHaveLength(2 * (chatIndex + 1));
+	const chatBody = calls[calls.length - 1].body;
+	expect(chatBody).toMatchObject({ top_k: 20 });
+	expect(chatBody).not.toHaveProperty("reasoning_effort");
+	expect(chatBody.chat_template_kwargs).toEqual({ enable_thinking: true });
 });
 
 it.each([
