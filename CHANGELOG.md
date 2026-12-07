@@ -1,5 +1,12 @@
 # Changelog
 
+## AI Local 2026.12.3
+
+### Fixed
+
+- Enabling thinking with the native llama.cpp or vLLM provider preserves the server/template's default reasoning effort instead of injecting `medium`, avoiding rejected requests on models such as Qwen4-35B-A3B. Explicit efforts, thinking budgets and thinking-off controls remain supported.
+- Native token-counting failures include the server's rejection message instead of showing only the HTTP status. A failed count still stops generation.
+
 ## AI Local 2026.12.2
 
 ### Changed
