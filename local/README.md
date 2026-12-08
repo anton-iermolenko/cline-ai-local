@@ -65,6 +65,8 @@ tag these testing iterations; increment the version for the next release.
 
 Push the integrated `local-main` branch and the annotated release tag to the fork. The fork's GitHub Actions release workflow rebuilds that source on Linux amd64, verifies both clients, and uploads the CLI archive, VSIX and SHA-256 checksums to GitHub Releases. The Linux amd64 CLI uses Bun's baseline x64 target. The archive includes the executable, version metadata, license and source provenance.
 
+If publication fails before a release is created, retry **AI Local GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication reads the tag annotation into a notes file so the GitHub CLI can use it with an explicit repository.
+
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 
 ```sh

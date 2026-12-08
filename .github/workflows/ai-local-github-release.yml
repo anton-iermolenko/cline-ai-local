@@ -1,6 +1,12 @@
 name: AI Local GitHub Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing annotated fork release tag to publish or retry'
+        required: true
+        type: string
   push:
     tags:
       - 'fork/*'
@@ -11,11 +17,14 @@ permissions:
 
 jobs:
   release:
-    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(github.ref_name, 'fork/')
+    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
     runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
+          ref: ${{ inputs.release_tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -28,8 +37,8 @@ jobs:
         id: version
         run: |
           version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
-          test "$GITHUB_REF_NAME" = "fork/$version"
-          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
+          test "$RELEASE_TAG" = "fork/$version"
+          test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
           git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
           git fetch --no-tags https://github.com/cline/cline.git +main:refs/remotes/origin/main
           git switch -C local-main
@@ -46,9 +55,11 @@ jobs:
         run: |
           cd "dist/ai-local-release/$VERSION"
           sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/ai-local-release-notes.md"
+          test -s "$RUNNER_TEMP/ai-local-release-notes.md"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Cline / AI Local $VERSION" \
-            --notes-from-tag \
+            --notes-file "$RUNNER_TEMP/ai-local-release-notes.md" \
             "cline-ai-local-$VERSION-linux-amd64.tar.gz" "cline-ai-local-$VERSION.vsix" "cline-searxng-$VERSION.tar.gz" SHA256SUMS
 
   searxng:
