@@ -151,18 +151,6 @@ function normalizeLocalProfiles(
 ): StoredProviderSettings {
 	for (const [providerId, entry] of Object.entries(state.providers)) {
 		if (!localInferenceEngine(providerId)) continue;
-		if (providerId === "qengine") {
-			entry.settings.localInference = {
-				...entry.settings.localInference,
-				inputTokenCounting: false,
-			};
-			for (const profile of Object.values(entry.localModelProfiles ?? {}))
-				profile.inputTokenCounting = false;
-			for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
-				for (const profile of [slots.p1, slots.p2])
-					if (profile) profile.inputTokenCounting = false;
-			}
-		}
 		for (const slots of Object.values(entry.localModelProfileSlots ?? {})) {
 			if (slots.p1) slots.p1 = applyLocalModelProfile(slots.p1, "p1");
 			if (slots.p2)

@@ -60,7 +60,9 @@ export function createInputTokenCountFetch(
 			const url = new URL(request.url);
 			if (
 				url.origin !== countUrl.origin ||
-				!url.pathname.endsWith("/chat/completions")
+				!url.pathname.endsWith(
+					native?.engine === "qengine" ? "/messages" : "/chat/completions",
+				)
 			)
 				throw new Error(
 					"Count-only transport refused an unexpected inference endpoint",
@@ -101,6 +103,49 @@ export function createInputTokenCountFetch(
 				);
 			const count = parseInputTokenCount(await response.json());
 			onMeasurement(count);
+			if (native?.engine === "qengine") {
+				const events = [
+					{
+						type: "message_start",
+						message: {
+							id: "input-token-count",
+							type: "message",
+							role: "assistant",
+							model: "count-only",
+							content: [],
+							stop_reason: null,
+							stop_sequence: null,
+							usage: { input_tokens: 0, output_tokens: 0 },
+						},
+					},
+					{
+						type: "content_block_start",
+						index: 0,
+						content_block: { type: "text", text: "" },
+					},
+					{
+						type: "content_block_delta",
+						index: 0,
+						delta: { type: "text_delta", text: "counted" },
+					},
+					{ type: "content_block_stop", index: 0 },
+					{
+						type: "message_delta",
+						delta: { stop_reason: "end_turn", stop_sequence: null },
+						usage: { output_tokens: 0 },
+					},
+					{ type: "message_stop" },
+				];
+				return new Response(
+					events
+						.map(
+							(event) =>
+								`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+						)
+						.join(""),
+					{ headers: { "Content-Type": "text/event-stream" } },
+				);
+			}
 			// Complete serialization without any inference, tools, or synthetic usage.
 			const chunk = {
 				id: "input-token-count",

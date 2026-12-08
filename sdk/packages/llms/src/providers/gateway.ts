@@ -386,7 +386,6 @@ export class DefaultGateway implements Gateway {
 			estimatedInputTokens:
 				resolved.model.metadata?.inputTokenCountUrl ||
 				(resolved.provider.metadata?.localInferenceEngine &&
-					resolved.provider.metadata.localInferenceEngine !== "qengine" &&
 					(
 						(providerRecord.config.options?.localInference ??
 							resolved.model.metadata?.localInference) as

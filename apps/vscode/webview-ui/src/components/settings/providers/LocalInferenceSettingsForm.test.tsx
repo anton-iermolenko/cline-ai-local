@@ -19,10 +19,10 @@ const config = (model = "A", value: Record<string, unknown> = defaults) =>
 	})
 const parse = (patch: unknown) => JSON.parse((patch as { localInferenceJson: string }).localInferenceJson)
 describe("native model controls", () => {
-	it("shows QEngine estimates and hides unsupported repeat penalty", () => {
-		const qengine = { ...config("A", { ...defaults, inputTokenCounting: false }), providerId: "qengine" }
+	it("shows QEngine native counting and hides unsupported repeat penalty", () => {
+		const qengine = { ...config("A", { ...defaults, inputTokenCounting: true }), providerId: "qengine" }
 		render(<LocalInferenceSettingsForm config={qengine} selectedModelId="A" write={vi.fn()} />)
-		expect(screen.getByText(/estimated; 2,048 tokens per image/)).toBeInTheDocument()
+		expect(screen.getByText(/native preflight; counting errors stop the request/)).toBeInTheDocument()
 		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
 	})

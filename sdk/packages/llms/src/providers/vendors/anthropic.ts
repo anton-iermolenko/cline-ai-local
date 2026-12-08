@@ -10,18 +10,28 @@ import {
 	createMiniMaxThinkingFetch,
 	miniMaxThinkingDisabledMiddleware,
 } from "./minimax-thinking";
+import { qengineReasoningReplayMiddleware } from "./qengine-reasoning";
 import type { ProviderFactoryResult } from "./types";
 
 export async function createAnthropicProviderModule(
 	config: GatewayResolvedProviderConfig,
 	context: GatewayProviderContext,
 ): Promise<ProviderFactoryResult> {
-	const apiKey = await resolveApiKey(config);
+	const resolvedApiKey = await resolveApiKey(config);
+	const apiKey =
+		resolvedApiKey ??
+		(context.provider.metadata?.apiKeyOptional ? "not-required" : undefined);
 	const isMiniMax = context.provider.id === "minimax";
 	const provider = createAnthropic({
 		apiKey,
 		baseURL: config.baseUrl,
-		headers: config.headers,
+		headers: {
+			...(context.provider.metadata?.localInferenceEngine === "qengine" &&
+			resolvedApiKey
+				? { Authorization: `Bearer ${resolvedApiKey}` }
+				: {}),
+			...config.headers,
+		},
 		fetch: isMiniMax ? createMiniMaxThinkingFetch(config.fetch) : config.fetch,
 		name: context.provider.id,
 	});
@@ -49,6 +59,11 @@ export async function createAnthropicProviderModule(
 		operations: {
 			language: (modelId) => {
 				const model = provider(modelId);
+				if (context.provider.metadata?.localInferenceEngine === "qengine")
+					return wrapLanguageModel({
+						model: model as LanguageModelV4,
+						middleware: qengineReasoningReplayMiddleware,
+					});
 				return isMiniMax
 					? wrapLanguageModel({
 							model: model as LanguageModelV4,

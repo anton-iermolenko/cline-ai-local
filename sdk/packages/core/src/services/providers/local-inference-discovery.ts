@@ -154,7 +154,7 @@ export async function discoverLocalInferenceModels(
 		if (typeof entry.id !== "string" || !entry.id) continue;
 		const settings = parseLocalModelDefaults(entry);
 		if (config.providerId === "qengine") {
-			settings.inputTokenCounting = false;
+			settings.inputTokenCounting ??= true;
 			settings.supportsTools ??= true;
 			if (Array.isArray(entry.input_modalities))
 				settings.supportsVision ??= entry.input_modalities.includes("image");
