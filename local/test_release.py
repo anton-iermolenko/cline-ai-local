@@ -1,6 +1,7 @@
 """Release failures must never leave fork versions in upstream source files."""
 import importlib.util
 import json
+import re
 from pathlib import Path
 import tarfile
 import tempfile
@@ -14,6 +15,17 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_fork_readme_images_are_packaged_rasters_with_retained_svg_sources(self):
+        root = Path(__file__).resolve().parent.parent
+        introduction = (root / "README.md").read_text().split("<!-- BEGIN UPSTREAM CLINE README -->")[0]
+        images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", introduction)
+        images += re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', introduction)
+        self.assertEqual(set(images), set(release.README_IMAGES))
+        for relative in images:
+            self.assertTrue(relative.endswith(".png"), relative)
+            self.assertEqual((root / relative).read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertTrue((root / relative).with_suffix(".svg").exists())
+
     def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
         root = Path(__file__).resolve().parent.parent
         original = json.loads((root / release.MANIFESTS["extension"]).read_text())
