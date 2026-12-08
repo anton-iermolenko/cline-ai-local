@@ -6,6 +6,24 @@ This is **lossy semantic compression of working context**. A summary cannot pres
 
 This guide describes the measured path used with native QEngine, vLLM and llama.cpp input counting, or a compatible configured counter. Agentic is the default strategy, but disabling counting or selecting Basic changes the algorithm. The balanced hierarchy described here is not a promise about every provider or compaction mode.
 
+## How the context budget is calculated
+
+![Context allocation and thresholds for an illustrative 100,000-token native model request.](../assets/docs/context-budget.svg)
+
+The diagram uses an example configuration, not live measurements. Its numbers follow the shared budget calculation:
+
+- **Input trigger:** context minus normal output, the native boundary token and the counting margin. Here: `100,000 - 10,000 - 1 - 128 = 89,871` tokens.
+- **Iteration reserve:** `ceil(context × 2 / 15)`, or 13,334 tokens here. This is a minimum amount of input growth to leave after compaction.
+- **Hard compaction cap:** input trigger minus iteration reserve: `89,871 - 13,334 = 76,537` tokens.
+- **Preferred checkpoint:** estimated instruction/tool overhead plus the historical-note allowance and recent suffix. At the 100K default anchor: `10,000 + 10,000 + 25,000 = 45,000` tokens, bounded by the hard cap unless explicitly configured within it.
+- **Growth after that checkpoint:** `89,871 - 45,000 = 44,871` tokens. This already includes the 13,334-token iteration reserve; the reserve is not a second allocation to add to the bar.
+
+The instruction allocation starts as a 10K preview estimate. Default summary and recent-history preferences scale continuously with context capacity; they are not selected by counting conversation pairs. Actual overhead and the latest protected instruction affect how much recent conversation can fit. Explicit configuration, provider limits and complete-exchange boundaries can change the resulting allocation.
+
+Native counting measures the final prepared request, including system text, tool definitions, messages and provider serialization. This verifies the estimate and enforces the live input allowance. Normal output includes reasoning, so thinking is not reserved a second time. The counting margin defaults to 128 tokens with native counting and 2,048 with estimation; configured overrides remain authoritative.
+
+The preferred checkpoint, hard cap and input trigger have different roles. An automatic semantic checkpoint can exceed the preference while remaining below the hard cap. Normal conversation can then consume the reserved growth room until the input trigger is reached. A strict manual target is enforced separately. See [the shared calculation](../sdk/packages/shared/src/llms/local-model-budget.ts) and [native provider controls](provider-config/local-inference.mdx).
+
 ## What remains in the model request
 
 The request combines three kinds of context:
@@ -14,7 +32,7 @@ The request combines three kinds of context:
 - **Historical notes.** These carry requests, constraints, observations, conclusions, uncertainties, useful identifiers and unfinished work from older windows. They remain chronological, with round spans and merge levels. Their total quota is configurable; neither the number of records nor their individual lengths is fixed.
 - **Protected and recent conversation.** The latest human instruction is retained verbatim, including when it falls before the recent suffix. Older human messages are summarized normally. The recent suffix retains whole messages and tool exchanges rather than splitting calls from their results. Provider serialization and other context policies still apply independently.
 
-There is also a small continuity brief inside the existing summary, identifying the notes as part of the same conversation and reminding the model to continue remaining work. Generated notes are not relabeled as a new human request. See the [context allocation screenshot](../assets/screenshots/local-model-settings.png) and [native provider settings](provider-config/local-inference.mdx) for the budget controls.
+There is also a small continuity brief inside the existing summary, identifying the notes as part of the same conversation and reminding the model to continue remaining work. Generated notes are not relabeled as a new human request. The [settings screenshot](../assets/screenshots/local-model-settings.png) shows the corresponding UI controls.
 
 ## Incremental windows, then balanced consolidation
 

@@ -45,6 +45,8 @@ Command handoff applies to the native CLI/headless path. Visible VS Code termina
 
 ## Optional workflow support and operational integration
 
+Fork VSIX packaging now uses the independent **`aiermolenko.klynt`** identity and `klynt` command/view namespaces; callbacks and walkthrough links follow the active identity. This permits separate installation from upstream Cline. VS Code extension storage remains identity-specific, while CLI/SDK state stays shared. See [release identity and migration](../local/README.md#release-identity).
+
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |
 | Portable global rule supplements, aligned with the shared non-YOLO Act prompt; proportionate planning, evidence, recovery and delivery guidance without duplicating default instructions | [Bootstrap kit](../bootstrap/README.md), [default coverage map](../bootstrap/rules/README.md), [Act prompt](../sdk/packages/shared/src/prompt/system/act.ts) | `5ade2b862`, `0d3bc31d8`, `a8d9e8209` |

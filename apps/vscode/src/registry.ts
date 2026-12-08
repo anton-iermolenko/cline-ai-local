@@ -1,4 +1,4 @@
-import { name, publisher, version } from "../package.json"
+import { contributes, name, publisher, version } from "../package.json"
 import { HostProvider } from "./hosts/host-provider"
 
 const prefix = name === "claude-dev" ? "cline" : name
@@ -6,8 +6,8 @@ const prefix = name === "claude-dev" ? "cline" : name
 /**
  * List of commands with the name of the extension they are registered under.
  * These should match the command IDs defined in package.json.
- * For Nightly build, the publish script has updated all the commands to use the extension name as prefix.
- * In production, all commands are registered under "cline" for consistency.
+ * Upstream releases use "cline"; fork and Nightly packaging namespace commands
+ * with the stamped extension name. The contributed IDs must match that prefix.
  */
 const ClineCommands = {
 	PlusButton: prefix + ".plusButtonClicked",
@@ -49,6 +49,8 @@ export const ExtensionRegistryInfo = {
 	name,
 	version,
 	publisher,
+	commandPrefix: prefix,
+	iconId: Object.keys(contributes.icons)[0] ?? "cline-icon",
 	commands: ClineCommands,
 	views: ClineViewIds,
 }
