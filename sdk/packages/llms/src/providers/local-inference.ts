@@ -59,6 +59,7 @@ export function normalizeLocalInferenceRequest(
 		frequencyPenalty: "frequency_penalty",
 		repeatPenalty: engine === "vllm" ? "repetition_penalty" : "repeat_penalty",
 	})) {
+		if (engine === "qengine" && key === "repeatPenalty") continue;
 		const value = settings[key as keyof LocalInferenceSettings];
 		if (value !== undefined && out[wire] === undefined) out[wire] = value;
 	}
@@ -71,6 +72,7 @@ export function normalizeLocalInferenceRequest(
 		// Keep stored controls recoverable without sending unsupported parameters.
 		delete out.reasoning_effort;
 		delete out.thinking_token_budget;
+		delete out.thinking_budget;
 		delete out.reasoning_budget_tokens;
 		delete kwargs.enable_thinking;
 		delete kwargs.reasoning_effort;
@@ -102,7 +104,11 @@ export function normalizeLocalInferenceRequest(
 					"Thinking budget must leave room within the total output allowance",
 				);
 			out[
-				engine === "vllm" ? "thinking_token_budget" : "reasoning_budget_tokens"
+				engine === "qengine"
+					? "thinking_budget"
+					: engine === "vllm"
+						? "thinking_token_budget"
+						: "reasoning_budget_tokens"
 			] = budget;
 		}
 	}
@@ -129,7 +135,11 @@ export function normalizeLocalInferenceRequest(
 export function nativeCountingEnabled(options: NativeCountOptions): boolean {
 	// Native providers declare their count API; an explicit server capability can
 	// describe a deployment without it. A failed declared API never changes this.
-	return options.settings.inputTokenCounting !== false;
+	// QEngine has no count endpoint matching its OpenAI chat template.
+	return (
+		options.engine !== "qengine" &&
+		options.settings.inputTokenCounting !== false
+	);
 }
 
 /** Native controls still apply when a deployment declares no counting API. */
@@ -167,6 +177,8 @@ export async function countLocalInferenceRequest(
 	signal: AbortSignal,
 	options: NativeCountOptions,
 ): Promise<RequestInputTokenCount> {
+	if (options.engine === "qengine")
+		throw new Error("QEngine has no OpenAI chat input counter");
 	signal = AbortSignal.any([
 		signal,
 		AbortSignal.timeout(options.timeoutMs ?? 900000),

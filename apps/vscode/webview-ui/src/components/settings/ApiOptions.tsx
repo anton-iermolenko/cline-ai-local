@@ -1,3 +1,4 @@
+import { isLocalHostingProvider } from "@cline/shared"
 import type { Mode } from "@shared/storage/types"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import Fuse from "fuse.js"
@@ -91,7 +92,7 @@ const ApiOptions = ({
 	initialModelTab,
 }: ApiOptionsProps) => {
 	// Use full context state for immediate save payload
-	const { apiConfiguration, remoteConfigSettings } = useExtensionState()
+	const { apiConfiguration, remoteConfigSettings, localOnlyProviders = true } = useExtensionState()
 
 	const selectedProvider =
 		(currentMode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider) || "anthropic"
@@ -125,10 +126,12 @@ const ApiOptions = ({
 		// Source the list from the live SDK provider catalog (same data the
 		// hub client uses) so user-configured/custom providers appear too,
 		// instead of a static hand-maintained list.
-		let providers = catalogProviderListings.map((provider) => ({
-			value: provider.id,
-			label: provider.name,
-		}))
+		let providers = catalogProviderListings
+			.filter((provider) => !localOnlyProviders || isLocalHostingProvider(provider.id))
+			.map((provider) => ({
+				value: provider.id,
+				label: provider.name,
+			}))
 		// Filter by platform
 		if (PLATFORM_CONFIG.type !== PlatformType.VSCODE) {
 			// Don't include VS Code LM API for non-VSCode platforms
@@ -142,7 +145,7 @@ const ApiOptions = ({
 		}
 
 		return providers
-	}, [catalogProviderListings, remoteConfigSettings])
+	}, [catalogProviderListings, remoteConfigSettings, localOnlyProviders])
 
 	const currentProviderLabel = useMemo(() => {
 		return providerOptions.find((option) => option.value === selectedProvider)?.label || selectedProvider

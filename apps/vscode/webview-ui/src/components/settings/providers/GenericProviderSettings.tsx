@@ -47,7 +47,7 @@ export const GenericProviderSettings = ({
 }: GenericProviderSettingsProps) => {
 	const { models, defaultModelId, isLoading, isStale, error, refresh } = useProviderModels(providerId)
 	const { config, write, commitSelection } = useProviderConfig(providerId)
-	const isLocalInference = ["vllm", "llamacpp"].includes(providerId.toString())
+	const isLocalInference = ["vllm", "llamacpp", "qengine"].includes(providerId.toString())
 	const nativeConfig = config?.providerId === providerId ? config : undefined
 	const { committedSelection, selectedModel, commitModelSelection } = useProviderModelSelection(providerId, currentMode, {
 		models,

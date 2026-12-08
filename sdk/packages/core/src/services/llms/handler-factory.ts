@@ -134,7 +134,9 @@ export function resolveKnownModelsFromConfig(
 	//    it wins over the generic limit.
 	const configuredContextWindow = readPositiveInteger(pc?.maxInputTokens);
 	const nativeInputAllowance =
-		config.providerId === "vllm" || config.providerId === "llamacpp";
+		config.providerId === "vllm" ||
+		config.providerId === "llamacpp" ||
+		config.providerId === "qengine";
 	const nativeContextWindow = nativeInputAllowance
 		? (readPositiveInteger(pc?.localInference?.contextWindow) ??
 			knownModels?.[config.modelId]?.contextWindow)

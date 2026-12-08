@@ -21,7 +21,7 @@ import {
 	type ProviderLocalCli,
 } from "../../../utils/local-cli";
 import open from "../../../utils/open";
-import { listLocalProviders } from "../../../utils/provider-catalog";
+import { listSelectableProviders } from "../../../utils/provider-catalog";
 import { useDialogPalette } from "../../hooks/use-theme";
 import {
 	getDefaultAwsRegion,
@@ -72,7 +72,7 @@ export function ProviderPickerContent(
 
 	useEffect(() => {
 		const manager = new ProviderSettingsManager();
-		listLocalProviders(manager)
+		listSelectableProviders(manager)
 			.then(({ providers: list }) => {
 				const providerItems = list.map((p) => ({
 					id: p.id,

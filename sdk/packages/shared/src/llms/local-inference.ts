@@ -121,15 +121,30 @@ export function applyLocalModelProfile(
 		),
 	};
 }
-export type LocalInferenceEngine = "vllm" | "llama.cpp";
+/** Provider-picker policy only; configured providers remain available at runtime. */
+export function isLocalHostingProvider(provider: string): boolean {
+	return [
+		"qengine",
+		"vllm",
+		"llamacpp",
+		"ollama",
+		"lmstudio",
+		"litellm",
+		"openai-compatible",
+		"openai",
+	].includes(provider);
+}
+export type LocalInferenceEngine = "vllm" | "llama.cpp" | "qengine";
 export function localInferenceEngine(
 	provider: string,
 ): LocalInferenceEngine | undefined {
-	return provider === "vllm"
-		? "vllm"
-		: provider === "llamacpp"
-			? "llama.cpp"
-			: undefined;
+	return provider === "qengine"
+		? "qengine"
+		: provider === "vllm"
+			? "vllm"
+			: provider === "llamacpp"
+				? "llama.cpp"
+				: undefined;
 }
 
 /** Retain reverse proxy mount paths when finding versionless native endpoints. */

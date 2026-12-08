@@ -1,12 +1,24 @@
 ---
-title: "vLLM and llama.cpp"
+title: "QEngine, vLLM and llama.cpp"
 description: "Native local providers, model settings and input counting shared by VS Code and CLI."
 ---
 
-Choose **vLLM** (`vllm`) or **llama.cpp** (`llamacpp`) and enter the server's
+Choose **QEngine** (`qengine`), **vLLM** (`vllm`) or **llama.cpp** (`llamacpp`) and enter the server's
 OpenAI-compatible base URL and optional API key. Model discovery runs when the
 connection changes. Both direct servers and a router preserving the selected
 provider's native API are supported. Provider selection is manual.
+
+QEngine defaults to `http://localhost:8080/v1`, discovers `/v1/models`, and uses
+OpenAI chat streaming with optional proxy credentials. Context/output limits and
+vision support come from server metadata. Thinking budgets use `thinking_budget`;
+repeat penalty is hidden because QEngine does not support it. Its OpenAI route
+has no matching preflight counter, so input budgets use conservative estimates.
+The Anthropic counter is not substituted for the OpenAI chat template. See the
+[QEngine API](https://github.com/bpx03/QEngine/blob/main/docs/api.md).
+
+**Local only** is enabled by default. Toggle it in VS Code **Settings → Features →
+Advanced** or CLI **Settings → General** (`/settings`) to show the full provider
+catalog. Existing provider configurations are preserved.
 
 Select a model in VS Code to activate its settings. A switch saves the outgoing
 model profile and restores the target's saved profile. On first selection,

@@ -95,7 +95,7 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 		},
 		{
 			mode: "manual",
-			providerSettingsManager: ["vllm", "llamacpp"].includes(input.config.providerId)
+			providerSettingsManager: ["vllm", "llamacpp", "qengine"].includes(input.config.providerId)
 				? getProviderSettingsManager()
 				: undefined,
 		},

@@ -282,7 +282,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 		useEffect(() => {
 			let cancelled = false
 			setLocalModelProfile(undefined)
-			if (selectedProvider === "vllm" || selectedProvider === "llamacpp") {
+			if (selectedProvider === "vllm" || selectedProvider === "llamacpp" || selectedProvider === "qengine") {
 				void ModelsServiceClient.readProviderConfig(StringRequest.create({ value: selectedProvider }))
 					.then((config) => {
 						if (
@@ -1212,7 +1212,8 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 						? `${selectedProvider}:${selectedModelId.replace(/^cline-pass\//, "")}`
 						: `cline:${selectedModelId}`
 				case "vllm":
-				case "llamacpp": {
+				case "llamacpp":
+				case "qengine": {
 					const profile =
 						localModelProfile?.providerId === selectedProvider && localModelProfile.modelId === selectedModelId
 							? localModelProfile.profile

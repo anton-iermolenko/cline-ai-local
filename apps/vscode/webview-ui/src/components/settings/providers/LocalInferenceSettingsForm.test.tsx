@@ -19,6 +19,13 @@ const config = (model = "A", value: Record<string, unknown> = defaults) =>
 	})
 const parse = (patch: unknown) => JSON.parse((patch as { localInferenceJson: string }).localInferenceJson)
 describe("native model controls", () => {
+	it("shows QEngine estimates and hides unsupported repeat penalty", () => {
+		const qengine = { ...config("A", { ...defaults, inputTokenCounting: false }), providerId: "qengine" }
+		render(<LocalInferenceSettingsForm config={qengine} selectedModelId="A" write={vi.fn()} />)
+		expect(screen.getByText(/estimated; 2,048 tokens per image/)).toBeInTheDocument()
+		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Reasoning effort")).toBeEnabled()
+	})
 	it("shows directly editable defaults, no override checkboxes and the complete allocation", () => {
 		render(<LocalInferenceSettingsForm config={config()} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.getByLabelText("Maximum context size (tokens)")).toBeEnabled()

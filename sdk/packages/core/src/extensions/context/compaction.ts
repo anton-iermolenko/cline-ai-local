@@ -287,7 +287,7 @@ export function createContextCompactionPrepareTurn(
 	const localSettings = config.providerConfig?.localInference
 		? resolveLocalInferenceSettings(config.providerConfig.localInference)
 		: undefined;
-	const isLocal = ["vllm", "llamacpp"].includes(
+	const isLocal = ["vllm", "llamacpp", "qengine"].includes(
 		config.providerId ?? config.providerConfig?.providerId ?? "",
 	);
 	if (isLocal && !localSettings?.contextWindow)
@@ -311,7 +311,7 @@ export function createContextCompactionPrepareTurn(
 		const countRequest =
 			context.countRequestInputTokens ??
 			(typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
-			!["vllm", "llamacpp"].includes(
+			!["vllm", "llamacpp", "qengine"].includes(
 				context.model.provider ?? config.providerId ?? "",
 			)
 				? async () => undefined

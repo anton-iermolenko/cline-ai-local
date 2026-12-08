@@ -771,6 +771,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		[
 			["vllm", "vLLM", "vllm"],
 			["llamacpp", "llama.cpp", "llama.cpp"],
+			["qengine", "QEngine", "qengine"],
 		] as const
 	).map(([id, name, engine]) => ({
 		id,

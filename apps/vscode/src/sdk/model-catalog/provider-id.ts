@@ -13,6 +13,7 @@ import type { KnownProviderId, ProviderId } from "./contracts"
 const KNOWN_API_PROVIDERS = {
 	vllm: true,
 	llamacpp: true,
+	qengine: true,
 	anthropic: true,
 	"claude-code": true,
 	openrouter: true,
