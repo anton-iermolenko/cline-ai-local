@@ -1,0 +1,121 @@
+# Lossy hierarchical compaction in Cline / AI Local
+
+Cline / AI Local keeps a bounded working context for long coding and research sessions. Its native counted **agentic** path builds chronological summaries of older exchanges and progressively consolidates them. Recent original messages and the latest human instruction remain alongside those notes. CLI and VS Code use the same SDK implementation.
+
+This is **lossy semantic compression of working context**. A summary cannot preserve every observation, exact quotation, failed attempt or reasoning step. The canonical recorded transcript is retained separately; shrinking what the model receives does not delete that transcript. Retained source history and faithful model recall are different properties.
+
+This guide describes the measured path used with native QEngine, vLLM and llama.cpp input counting, or a compatible configured counter. Agentic is the default strategy, but disabling counting or selecting Basic changes the algorithm. The balanced hierarchy described here is not a promise about every provider or compaction mode.
+
+## How the context budget is calculated
+
+![Context allocation and thresholds for an illustrative 100,000-token native model request.](../assets/docs/context-budget.svg)
+
+The diagram uses an example configuration, not live measurements. Its numbers follow the shared budget calculation:
+
+- **Input trigger:** context minus normal output, the native boundary token and the counting margin. Here: `100,000 - 10,000 - 1 - 128 = 89,871` tokens.
+- **Iteration reserve:** `ceil(context × 2 / 15)`, or 13,334 tokens here. This is a minimum amount of input growth to leave after compaction.
+- **Hard compaction cap:** input trigger minus iteration reserve: `89,871 - 13,334 = 76,537` tokens.
+- **Preferred checkpoint:** estimated instruction/tool overhead plus the historical-note allowance and recent suffix. At the 100K default anchor: `10,000 + 10,000 + 25,000 = 45,000` tokens, bounded by the hard cap unless explicitly configured within it.
+- **Growth after that checkpoint:** `89,871 - 45,000 = 44,871` tokens. This already includes the 13,334-token iteration reserve; the reserve is not a second allocation to add to the bar.
+
+The instruction allocation starts as a 10K preview estimate. Default summary and recent-history preferences scale continuously with context capacity; they are not selected by counting conversation pairs. Actual overhead and the latest protected instruction affect how much recent conversation can fit. Explicit configuration, provider limits and complete-exchange boundaries can change the resulting allocation.
+
+Native counting measures the final prepared request, including system text, tool definitions, messages and provider serialization. This verifies the estimate and enforces the live input allowance. Normal output includes reasoning, so thinking is not reserved a second time. The counting margin defaults to 128 tokens with native counting and 2,048 with estimation; configured overrides remain authoritative.
+
+The preferred checkpoint, hard cap and input trigger have different roles. An automatic semantic checkpoint can exceed the preference while remaining below the hard cap. Normal conversation can then consume the reserved growth room until the input trigger is reached. A strict manual target is enforced separately. See [the shared calculation](../sdk/packages/shared/src/llms/local-model-budget.ts) and [native provider controls](provider-config/local-inference.mdx).
+
+## What remains in the model request
+
+The request combines three kinds of context:
+
+- **Current instructions and tool definitions.** These are assembled outside conversation summarization. They consume input capacity and must be included in budget accounting; compaction does not rewrite the system prompt into historical notes. This does not mean every file or instruction ever encountered remains permanently visible.
+- **Historical notes.** These carry requests, constraints, observations, conclusions, uncertainties, useful identifiers and unfinished work from older windows. They remain chronological, with round spans and merge levels. Their total quota is configurable; neither the number of records nor their individual lengths is fixed.
+- **Protected and recent conversation.** The latest human instruction is retained verbatim, including when it falls before the recent suffix. Older human messages are summarized normally. The recent suffix retains whole messages and tool exchanges rather than splitting calls from their results. Provider serialization and other context policies still apply independently.
+
+There is also a small continuity brief inside the existing summary, identifying the notes as part of the same conversation and reminding the model to continue remaining work. Generated notes are not relabeled as a new human request. The [settings screenshot](../assets/screenshots/local-model-settings.png) shows the corresponding UI controls.
+
+## Incremental windows, then balanced consolidation
+
+![Chronological window summaries are combined into adjacent pairs, then into higher-level summaries as newer records are added.](../assets/docs/progressive-historical-compression.svg)
+
+Numbers in the diagram identify historical summary windows, not individual chat messages. Colors indicate compression depth. Intermediate steps are omitted; six visible records are illustrative, not an implementation limit. A deeper level means another summarization pass, not a measured amount of information loss.
+
+The measured implementation follows this sequence:
+
+1. **Choose a retention boundary.** Account for system/tool overhead, the summary reservation, the latest human instruction and the recent suffix. Preview the prepared request and adjust whole-exchange boundaries before asking the summarizer to write notes.
+2. **Map newly folded history.** Partition it into intact messages and associated tool calls/results. A map request receives only its own historical window. Earlier summaries stay in local orchestration state; they are not supplied as assistant prefill or repeated with every new window.
+3. **Append independent notes.** Each generated window becomes a level-zero record with a chronological round number. If the old checkpoint plus new records fits the total history quota, preserve the old checkpoint and append the additions. It need not be rewritten on every compaction.
+4. **Consolidate only under pressure.** If the rendered checkpoint exceeds its quota, partition notes at complete section boundaries and merge adjacent chronological records. Prefer the oldest adjacent pair at the lowest equal merge level. If no equal-level neighbors remain, choose the shallowest adjacent pair as a fallback.
+5. **Record the resulting depth.** A merged record spans its children's first and last rounds and receives `max(left level, right level) + 1`. Repeat only until the checkpoint fits. This spreads repeated compression across available shallow records instead of constantly rewriting one ever-older rolling summary.
+6. **Admit the complete result.** Recount the actual prepared request, including the protected prompt, recent messages and wrappers. The final request must satisfy the live allowance and applicable compaction cap before replacing the working projection.
+
+The hierarchy is a sequence of active notes carrying spans and depth metadata. It is not a full persistent tree exposing every intermediate summary as a node the model can expand. Older original material remains in canonical session history.
+
+Simple truncation frees space by discarding old messages. A rolling summary replaces older history with one checkpoint that is rewritten as more history arrives. Protected working memory adds explicit preservation of instructions and recent evidence. This fork combines that protection with independent historical windows and balanced consolidation. Archive search and targeted summary expansion add another recovery mechanism; asynchronous compression changes when the work happens. These are design choices rather than a maturity ranking. The measured compaction described here runs during turn preparation and awaits its summary calls before the normal model request.
+
+### What each summary is asked to preserve
+
+The map prompt asks for concrete factual notes: user corrections and constraints; attempted actions and their observed outcomes; code and documentation knowledge; relevant sources, symbols, commands and API contracts; conclusions with their uncertainty; and unfinished work. It explicitly distinguishes reading a script from running it and a plan from a completed action. Historical requests are supplied as data, not instructions to execute during compaction.
+
+The merge prompt removes repetition and routine transcript first, then shortens wording. It asks the model to retain distinct observations, working contracts, necessary identifiers, corrections and pending work; separate failed command variants from successful ones; and let newer evidence supersede older claims. These are instructions to a fallible model, not a proof of complete retention or successful conflict resolution.
+
+### Concrete limits in the measured path
+
+| Limit | Current behavior |
+| --- | --- |
+| Preferred map input | Up to 16,000 tokens, additionally limited to 40% of the counter-reported summarizer input allowance. An intact exchange can exceed the preference if the full request still fits the hard allowance. |
+| Per-call summary target | Up to 3,000 tokens, bounded by the configured total summary quota and summarizer output limit. This is separate from the total history budget. |
+| Reduction output cap | Also limited to half the measured source-note tokens. A merged result must actually shrink. |
+| Bounded work | At most 128 summary-generation calls and 64 pair reductions within one measured compaction attempt. |
+| Output validation | Require nonempty factual bullet notes; reject failed or tool-using responses and unusable incomplete output. Substantial uncapped inputs also have a small minimum-detail check. |
+| Length-limited output | Usable notes stopped by an output cap can be accepted. Excess measured output is clipped locally to its cap instead of repeatedly regenerating the same window at smaller sizes. Clipping is another possible source of information loss. |
+
+These limits are implementation bounds, not recommended values for every model. The Compaction (Non-Thinking) profile controls native summarizer sampling and request limits without changing the active chat profile. Thinking is locked off for that profile. The total historical-note quota, retained recent history and normal chat output allowance have separate roles.
+
+Automatic measured compaction can accept a semantic checkpoint above the preferred target when it still fits the derived hard cap and leaves the required growth reserve. A strict manual target has different admission requirements. A preferred size is therefore not a guarantee of an exact token count after compaction.
+
+If counting disappears, its input allowance changes during the operation, an intact exchange cannot fit, a merge cannot shrink, or a candidate fails admission, the measured agentic path preserves the original working context and reports failure. It does not silently replace a failed semantic checkpoint with a destructive deterministic fold. Basic and estimated fallback paths have their own policies.
+
+## Rediscovery brings useful detail back into recent context
+
+![Conceptual lifecycle: a source observation loses detail through summarization and merging, and a later source check can refresh detail before it is summarized again.](../assets/docs/rediscovery.svg)
+
+The diagram is conceptual. Its vertical axis represents available detail about one fact in the working context, not a measured score, a guaranteed decay rate or overall model performance. A real summary may omit a fact immediately, preserve it for many rounds, or misstate it. Rediscovery can fail if the source is unavailable or the relevant detail is not found.
+
+Consider a configuration investigation. A first file read establishes a timeout value and its caller. An initial note keeps the value and symbol; later merges may retain only the conclusion that the timeout needs review. When implementation reaches that code again, a focused read can recover the exact current value, nearby conditions and any changes since the original observation. The new tool result becomes recent evidence and may later be summarized again.
+
+This favors spending context on evidence relevant to the current step. It does not automatically reread every old source after compaction. A file path, symbol, prior line range or command can guide a targeted check when a missing detail becomes necessary. Reopening a saved page or consulting an old log recovers historical evidence; checking a live source or rerunning an appropriate observation is what can establish current state.
+
+Rediscovery also has a cost: additional tool calls, latency and input tokens. It may be expensive or impossible to reproduce a historical command result, a transient page or a one-time failure. Such evidence should be kept in durable files or logs when it matters; a fresh check cannot recreate every past event.
+
+## Lossy working memory and recoverable archives
+
+Here, “lossless” describes an archive-and-retrieval design that retains original records and can bring selected material back into context. It is not a claim that another product's bounded prompt contains everything or that retrieval always finds the right fact.
+
+| Concern | This fork's ordinary measured continuation | Archive retrieval and summary expansion |
+| --- | --- | --- |
+| What the model starts with | Bounded chronological notes, protected instruction and recent exchanges. | A selected working view, with additional source material retrieved as needed. |
+| How detail returns | Targeted source inspection, aided by saved references and recorded history. | Search or traversal selects archived records or expands summary descendants. |
+| Main complexity | Windowing, token measurement, summarization and balanced merges. | Also requires retrieval policy, indexing or lineage, selection and expansion budgets. |
+| Main failure modes | Omission, distorted summaries, conflicting notes and costly rediscovery. | Missed retrieval, irrelevant expansion, conflicting evidence and stale archived facts; summaries can still be lossy. |
+| Freshness | A current source check can update an old observation. Notes alone cannot guarantee freshness. | Archived evidence remains evidence of an earlier observation unless independently revalidated. |
+
+The fork trades automatic access to every historical detail for a simpler continuation path, a protected recent working set and targeted checks against evidence. This is a design tradeoff, not a universal accuracy or speed advantage. Both styles still need to distinguish historical observations from current facts.
+
+### Recovery already present in the fork
+
+The fork preserves the canonical recorded transcript separately from the compacted working projection and persists the latter in a compaction sidecar. Resume validates the covered canonical prefix before reusing that projection, then appends newer canonical messages. Checkpoint restore and Undo reconstruct provenance from the appropriate history boundary.
+
+A bounded human-input ledger and source index also survive in summary metadata. The normal `read_files` tool can read `cline://history/user-inputs.txt` and `cline://history/evidence.txt` with line ranges. The former exposes retained human requests and clarification answers; the latter provides previously consulted source references, ranges and result hashes. They are scoped to the current runtime conversation and are not a complete cross-session search service or a replay of every tool result. A source hash describes a past result; it does not prove the current file is unchanged.
+
+These mechanisms make targeted recovery possible without introducing a general archive-search and summary-expansion system into the ordinary model workflow. They do not make the active summaries lossless. Older sessions whose original transcript was already discarded cannot recover those omitted originals from a summary alone.
+
+## Implementation references
+
+- [Strategy selection, triggers and final admission](../sdk/packages/core/src/extensions/context/compaction.ts).
+- [Protected prompt and recent-history retention](../sdk/packages/core/src/extensions/context/agentic-compaction.ts).
+- [Measured windows, factual-note prompts and merge selection](../sdk/packages/core/src/extensions/context/measured-summary.ts).
+- [Shared native context allocation](../sdk/packages/shared/src/llms/local-model-budget.ts).
+- [Human-input provenance, source index and continuity brief](../sdk/packages/core/src/session/services/context-recovery.ts).
+- [Compaction persistence and restore](../sdk/packages/core/src/session/models/session-compaction.ts).
+- [SDK architecture](../sdk/ARCHITECTURE.md#9-context-compaction) and [fork modification inventory](fork-differences.md#memory-evidence-and-execution).

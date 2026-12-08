@@ -22,7 +22,11 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS = {"cli": "apps/cli/package.json", "extension": "apps/vscode/package.json"}
 THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
-README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/screenshots/local-model-settings.png")
+EXTENSION_NAME = "klynt"
+EXTENSION_PUBLISHER = "aiermolenko"
+EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
+README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/docs/context-budget.svg",
+                 "assets/docs/progressive-historical-compression.svg", "assets/docs/rediscovery.svg")
 
 
 def run(root, *args, env=None):
@@ -57,6 +61,7 @@ def provenance(root, *, development=False):
         "forkVersion": release["version"],
         "displayName": release["displayName"],
         "description": release["description"],
+        "extensionId": EXTENSION_ID,
         "sourceCommit": source,
         "sourceBranch": git(root, "branch", "--show-current"),
         "sourceTree": git(root, "rev-parse", "HEAD^{tree}"),
@@ -64,6 +69,45 @@ def provenance(root, *, development=False):
         "upstreamVersions": versions,
         "versions": {"cli": release["version"], "extension": release["version"], "core": versions["core"]},
     }
+
+
+def fork_extension_manifest(manifest, release):
+    """Namespace VS Code contributions without rewriting URLs or upstream source."""
+    old_name = manifest["name"]
+    old_prefix = "cline" if old_name == "claude-dev" else old_name
+
+    def rewrite(value, key=""):
+        if isinstance(value, dict):
+            return {rewrite(k): rewrite(v, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [rewrite(item, key) for item in value]
+        if not isinstance(value, str):
+            return value
+        if key == "when":
+            condition = re.sub(r"\b" + re.escape(old_prefix) + r"\.", EXTENSION_NAME + ".", value)
+            return condition.replace(old_name + ".", EXTENSION_NAME + ".")
+        for prefix in (old_name + ".", old_name + "-", old_prefix + "."):
+            if value.startswith(prefix):
+                return EXTENSION_NAME + value[len(prefix) - 1:]
+        return EXTENSION_NAME + "-icon" if value == "cline-icon" else value
+
+    result = rewrite(manifest)
+    result.update(name=EXTENSION_NAME, publisher=EXTENSION_PUBLISHER)
+    contributions = result.get("contributes", {})
+    for command in contributions.get("commands", []):
+        if command.get("category") == "Cline":
+            command["category"] = release["displayName"]
+    for container in contributions.get("viewsContainers", {}).get("activitybar", []):
+        container["title"] = release["displayName"]
+    return result
+
+
+def verify_extension_identity(manifest):
+    if manifest.get("name") != EXTENSION_NAME or manifest.get("publisher") != EXTENSION_PUBLISHER:
+        raise ValueError(f"Packaged extension must use {EXTENSION_ID}")
+    for command in manifest.get("contributes", {}).get("commands", []):
+        if not command["command"].startswith(EXTENSION_NAME + "."):
+            raise ValueError("Packaged extension command namespace is incorrect")
 
 
 @contextmanager
@@ -79,6 +123,8 @@ def stamped_manifests(root, release):
     try:
         for path in [root / p for p in MANIFESTS.values()]:
             manifest = json.loads(originals[path])
+            if path == root / MANIFESTS["extension"]:
+                manifest = fork_extension_manifest(manifest, release)
             for field in ["version", "displayName", "description"]:
                 manifest[field] = release[field]
             if release.get("repository"):
@@ -118,8 +164,9 @@ def verify_artifacts(root, record, package, vsix):
         manifest = json.loads(archive.read("extension/package.json"))
         if any(manifest[k] != record[k] for k in ["displayName", "description"]):
             raise ValueError("Packaged extension branding does not match the release")
-        if manifest["version"] != expected or manifest["name"] != "claude-dev" or manifest["publisher"] != "saoudrizwan":
-            raise ValueError("Packaged extension version or preserved identity is incorrect")
+        verify_extension_identity(manifest)
+        if manifest["version"] != expected:
+            raise ValueError("Packaged extension version is incorrect")
         if json.loads(archive.read("extension/dist/source-provenance.json")) != record:
             raise ValueError("VSIX provenance does not match the CLI")
         for relative in README_IMAGES:

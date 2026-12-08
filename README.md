@@ -15,18 +15,12 @@
 - **Choose local hosting providers.** The **Local only** setting defaults on in VS Code and CLI. It also disables Cline sign-in, account controls and subscription prompts. Switch it off to restore the full provider list and account features; saved configurations remain available.
 - **Count requests before sending.** On QEngine, vLLM and llama.cpp, native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work.
 - **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
-- **Compaction for local models.** Whole-message batches preserve findings and decisions. Retries and gradual reductions accommodate models that miss requested lengths or overgeneralize below output limits. Measured budgets guide retention; full saved history remains available.
+- **Compaction for local models.** Lossy hierarchical summaries keep older findings within a measured budget while preserving recent exchanges and the latest human instruction. Balanced merges spread compression across history; targeted source checks can refresh missing or outdated details. The full recorded transcript remains available. [Technical approach](docs/compaction.md).
 - **Explore files and pages.** Search saved pages and read files in focused chunks. Compatible MCP file results stream directly to verified local files without sending their bytes through the model. Revisit relevant passages without filling context with entire documents, keeping long investigations manageable for local models.
 - **Run commands through completion.** Native/headless commands outlasting the foreground wait continue under the same PID. Command/wait pairs follow captured logs and results, reducing repeated work and abrupt stops. Registered Selkie browser execution waits use the same verified waiting contract.
 - **Edit with guarded drafts.** Chunked drafts, exact-range edits, file hashes and conflict checks help prevent failed edits and repeated work. Previews and applied changes use the same editing engine.
 - **Bootstrap your working setup.** The optional [bootstrap kit](bootstrap/README.md) supplies portable rules, explicitly requested Codex expert consultation and [notification templates](bootstrap/notifications/README.md). Add [SearXNG search](docs/sdk/web-research.mdx#searxng-plugin) for self-hosted research. Each integration is opt-in.
 - **Restore sessions more reliably.** Resume, Undo, checkpoints and edited messages preserve compaction state. Code-server logging and transport fixes improve stability across long sessions and recovery.
-
-<p align="center">
-  <img src="assets/screenshots/local-model-settings.png" width="720" alt="Native model profiles, editable context settings, and the complete context budget breakdown" />
-</p>
-
-*Settings shown with example values. Profile 2 in this screenshot is now named Compaction (Non-Thinking). Grey italics indicate inherited defaults; regular text shows overrides. Allocation estimates are verified against prepared requests by supported native counters. [Screenshot details](assets/screenshots/README.md).*
 
 The [fork modification inventory](docs/fork-differences.md) links these features and supporting fixes to their implementation and integration history.
 
@@ -34,9 +28,31 @@ The [fork modification inventory](docs/fork-differences.md) links these features
 
 It started with a [code-server logging recursion fix](https://github.com/cline/cline/pull/15066) and grew through everyday coding and research on local hardware. The focus is making context, memory and tools work together across sustained tasks.
 
+### How compaction carries a long task forward
+
+Start with the context budget. Normal output and a counting margin are reserved before allocating input. A preferred compacted checkpoint combines instruction/tool overhead, historical notes and recent original exchanges, leaving the remaining input capacity for new work. The hard compaction cap preserves a minimum growth reserve even when an automatic semantic checkpoint exceeds the preferred target.
+
+![Example context budget: a 100,000-token context reserves 10,000 output tokens and 129 margin/boundary tokens. A preferred 45,000-token checkpoint leaves 44,871 tokens of input growth, including a 13,334-token iteration reserve.](assets/docs/context-budget.svg)
+
+The layout starts from capacity-based defaults and an instruction estimate. Native counters then measure the prepared request, including system instructions, tools, messages and serialization overhead; this actual count governs admission. Thinking is included in normal output, not reserved twice. [Budget formulas and limits](docs/compaction.md#how-the-context-budget-is-calculated).
+
+The native counted path uses **lossy hierarchical compaction**: summarize newly aged history into chronological notes, then merge adjacent notes only when their combined token budget becomes too large. The reducer prefers shallow pairs before repeatedly compressing an already condensed record. This keeps a bounded working history alongside recent original messages and the latest human instruction.
+
+![Progressive historical compression: independent window summaries become adjacent merged summaries, then higher-level summaries, while newer records arrive.](assets/docs/progressive-historical-compression.svg)
+
+The tradeoff favors a simple continuation context and fresh evidence over routinely searching and expanding an archive of old observations. Some details will be lost from the summaries. When one matters again, the agent can inspect the relevant code, file, command result or page and bring a new observation into recent context. This **rediscovery** can also reveal that an earlier fact has changed; it requires an actual source check and is not automatic recall.
+
+![Rediscovery: detail decreases through summarization and merging, then can rise when the agent checks the source again. Without rediscovery, omitted detail remains outside the working context.](assets/docs/rediscovery.svg)
+
+The working summaries are lossy; the saved transcript is retained separately. Designs described as lossless commonly preserve source records and retrieve selected detail into a smaller prompt. Archived evidence can still be stale, and either approach can miss relevant information. This fork includes bounded provenance and source references, but its ordinary continuation path does not depend on a general archive-search and summary-expansion system.
+
+See [the technical compaction guide](docs/compaction.md) for the map/merge algorithm, token limits, protected context, recovery behavior and tradeoffs. The [settings screenshot](assets/screenshots/local-model-settings.png) remains available as a UI reference.
+
 ### Builds and upstream
 
 On Linux amd64, install the CLI with `brew install anton-iermolenko/repack/cline-ai-local`. Download the matching VSIX and install it using **Install from VSIX** in VS Code or code-server. [Cline / AI Local releases](https://github.com/anton-iermolenko/cline-ai-local/releases)
+
+Fork VSIX builds use the separate extension ID **`aiermolenko.klynt`**. They install independently of upstream Cline; migrate the settings you want before uninstalling the old extension. VS Code extension storage has a new identity, while the shared CLI/SDK data directory remains shared. [Identity and migration details](local/README.md#release-identity).
 
 CLI and extension builds share one committed SDK source and a **`year.month.release`** version, with source provenance, runtime fingerprints and artifact hashes. See [builds and releases](local/README.md), the [development workflow](LOCAL_DEVELOPMENT.md), and [branding assets](assets/branding/README.md).
 

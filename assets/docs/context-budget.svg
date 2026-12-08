@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="600" viewBox="0 0 1100 600" role="img" aria-labelledby="title description">
+  <title id="title">A context budget that leaves room to work</title>
+  <desc id="description">An illustrative 100,000-token context contains 10,000 instruction and tool tokens, 10,000 historical-note tokens, 25,000 recent-conversation tokens, 44,871 tokens for new work, 128 counting-margin tokens, one native boundary token, and 10,000 output tokens. The preferred compacted checkpoint is 45,000 tokens, hard compaction cap 76,537, and input trigger 89,871. The 13,334-token minimum iteration reserve is part of the growth room, not an additional allocation.</desc>
+  <rect x="1" y="1" width="1098" height="598" rx="20" fill="#fff" stroke="#dce3e9" stroke-width="2"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="30" y="43" font-size="28" font-weight="700" fill="#172333">A context budget that leaves room to work</text>
+    <text x="30" y="74" font-size="17" fill="#536172">Example: 100,000-token context · 10,000-token output · native counting</text>
+    <g>
+      <rect x="40" y="120" width="102" height="66" fill="#53677f"/>
+      <rect x="142" y="120" width="102" height="66" fill="#7541d1"/>
+      <rect x="244" y="120" width="255" height="66" fill="#2854c5"/>
+      <rect x="499" y="120" width="457.6842" height="66" fill="#0c8983"/>
+      <rect x="956.6842" y="120" width="1.3158" height="66" fill="#c25a16"/>
+      <rect x="958" y="120" width="102" height="66" fill="#334155"/>
+    </g>
+    <g fill="#fff" text-anchor="middle">
+      <g font-size="15"><text x="91" y="144">Instructions</text><text x="193" y="144">History</text><text x="371" y="144">Recent exchanges</text><text x="727" y="144">New work</text><text x="1009" y="144">Output</text></g>
+      <g font-size="22" font-weight="600"><text x="91" y="173">10,000</text><text x="193" y="173">10,000</text><text x="371" y="173">25,000</text><text x="727" y="173">44,871</text><text x="1009" y="173">10,000</text></g>
+    </g>
+    <path d="M40 196 V207 H499 V196" fill="none" stroke="#536172" stroke-width="2"/>
+    <text x="269" y="233" text-anchor="middle" font-size="17" fill="#536172">Preferred compacted checkpoint: 45,000</text>
+    <path d="M957.3 189 V201 L932 216" fill="none" stroke="#c25a16" stroke-width="2"/>
+    <text x="1060" y="239" text-anchor="end" font-size="15" fill="#9a4310">Margin 128 + boundary 1 = 129 tokens</text>
+    <g fill="#f5f7fa" stroke="#dce3e9">
+      <rect x="40" y="270" width="320" height="124" rx="12"/><rect x="380" y="270" width="320" height="124" rx="12"/><rect x="720" y="270" width="340" height="124" rx="12"/>
+    </g>
+    <g fill="#172333">
+      <g font-size="18" font-weight="600"><text x="58" y="298">Preferred checkpoint</text><text x="398" y="298">Hard compaction cap</text><text x="738" y="298">Input trigger</text></g>
+      <g font-size="29" font-weight="700"><text x="58" y="335">45,000</text><text x="398" y="335">76,537</text><text x="738" y="335">89,871</text></g>
+    </g>
+    <g font-size="15" fill="#536172">
+      <text x="58" y="361">Instructions + notes + recent messages.</text><text x="58" y="383">The preferred size after compaction.</text>
+      <text x="398" y="361">Maximum accepted compacted input.</text><text x="398" y="383">Leaves at least 13,334 tokens to grow.</text>
+      <text x="738" y="361">Normal conversation can use growth room.</text><text x="738" y="383">Compact before exceeding this threshold.</text>
+    </g>
+    <text x="40" y="438" font-size="22" font-weight="700" fill="#172333">Estimate first. Verify against the actual request.</text>
+    <g font-size="17" fill="#536172">
+      <text x="40" y="469">The layout starts from capacity defaults and an instruction/tool estimate.</text>
+      <text x="40" y="496">Native counting includes the complete prepared request and its serialization overhead.</text>
+      <text x="40" y="539">Growth includes the iteration reserve. Thinking is already part of normal output.</text>
+    </g>
+    <text x="40" y="578" font-size="14" fill="#536172">Illustrative allocation, not a live measurement. Provider limits, actual overhead and configured overrides determine admission.</text>
+  </g>
+</svg>

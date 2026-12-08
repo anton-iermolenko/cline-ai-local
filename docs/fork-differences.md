@@ -24,6 +24,8 @@ Native llama.cpp and vLLM reasoning controls preserve the server/template's defa
 
 ## Memory, evidence and execution
 
+The [technical compaction guide](compaction.md) explains the fork's lossy hierarchical working memory, balanced chronological merges, protected recent context and targeted rediscovery. It distinguishes summary loss from canonical transcript retention and the bounded source-recovery facilities already present.
+
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |
 | Measured compaction admission and overflow recovery, chronological window markers and transition into recent messages, capped notes accepted without smaller retries, and balanced adjacent reductions across compactions | [Compaction policy](../sdk/packages/core/src/extensions/context/compaction.ts), [window summaries](../sdk/packages/core/src/extensions/context/measured-summary.ts) | `1620052d8`, `09ee22f84`, `daaca2d6e`, `7f0d1b3b8`, `495627658`, `d84b93bb2` |
@@ -42,6 +44,8 @@ VS Code [resume pairing cleanup](../apps/vscode/src/sdk/initial-message-sanitize
 Command handoff applies to the native CLI/headless path. Visible VS Code terminal execution has its existing terminal-specific handoff. Remote PIDs require remote observation. A process wait reports liveness; disappearing from the process table does not by itself establish a successful exit.
 
 ## Optional workflow support and operational integration
+
+Fork VSIX packaging now uses the independent **`aiermolenko.klynt`** identity and `klynt` command/view namespaces; callbacks and walkthrough links follow the active identity. This permits separate installation from upstream Cline. VS Code extension storage remains identity-specific, while CLI/SDK state stays shared. See [release identity and migration](../local/README.md#release-identity).
 
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |

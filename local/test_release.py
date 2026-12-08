@@ -14,6 +14,27 @@ spec.loader.exec_module(release)
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
+        root = Path(__file__).resolve().parent.parent
+        original = json.loads((root / release.MANIFESTS["extension"]).read_text())
+        fork = release.fork_extension_manifest(original, {"displayName": "Cline / AI Local"})
+        release.verify_extension_identity(fork)
+        self.assertEqual(fork["publisher"] + "." + fork["name"], "aiermolenko.klynt")
+        self.assertEqual(original["name"], "claude-dev")
+        self.assertEqual(fork["homepage"], original["homepage"])
+        self.assertEqual(fork["repository"], original["repository"])
+        self.assertEqual(fork["contributes"]["viewsContainers"]["activitybar"][0]["id"], "klynt-ActivityBar")
+        self.assertEqual(fork["contributes"]["views"]["klynt-ActivityBar"][0]["id"], "klynt.SidebarProvider")
+        self.assertIn("klynt.pushNotifications.responseCompleted", fork["contributes"]["configuration"]["properties"])
+        menu = fork["contributes"]["menus"]["view/title"][0]
+        self.assertEqual(menu["command"], "klynt.plusButtonClicked")
+        self.assertEqual(menu["when"], "view == klynt.SidebarProvider")
+        with self.assertRaisesRegex(ValueError, "aiermolenko.klynt"):
+            release.verify_extension_identity(original)
+        fork["contributes"]["commands"][0]["command"] = "cline.plusButtonClicked"
+        with self.assertRaisesRegex(ValueError, "command namespace"):
+            release.verify_extension_identity(fork)
+
     def test_searxng_archive_is_repeatable_and_contains_only_release_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -50,24 +71,45 @@ class ReleaseTests(unittest.TestCase):
             originals[readme] = b"original extension readme\n"
             readme.write_bytes(originals[readme])
             (root / "apps/vscode/assets").mkdir()
-            (root / "assets/branding").mkdir(parents=True)
-            (root / "assets/branding/ai-local-banner.png").write_text("<svg/>")
-            (root / "assets/screenshots").mkdir()
-            (root / "assets/screenshots/local-model-settings.png").write_bytes(b"settings screenshot")
+            for relative in release.README_IMAGES:
+                image = root / relative
+                image.parent.mkdir(parents=True, exist_ok=True)
+                image.write_bytes(b"documentation image fixture")
             (root / "README.md").write_text("What this fork provides\nassets/branding/ai-local-banner.png\n")
             metadata = {"version": "2026.10.1", "displayName": "Cline / AI Local", "description": "Local models"}
             with self.assertRaisesRegex(RuntimeError, "compiler failed"):
                 with release.stamped_manifests(root, metadata):
                     extension = json.loads((root / release.MANIFESTS["extension"]).read_text())
                     self.assertEqual(extension["version"], "2026.10.1")
-                    self.assertEqual(extension["publisher"], "preserved")
+                    self.assertEqual(extension["publisher"], "aiermolenko")
+                    self.assertEqual(extension["name"], "klynt")
+                    self.assertEqual(json.loads((root / release.MANIFESTS["cli"]).read_text())["name"], "cli")
                     self.assertIn("assets/branding/ai-local-banner.png", readme.read_text())
-                    self.assertEqual((root / "apps/vscode/assets/screenshots/local-model-settings.png").read_bytes(), b"settings screenshot")
+                    for relative in release.README_IMAGES:
+                        self.assertEqual((root / "apps/vscode" / relative).read_bytes(), b"documentation image fixture")
                     raise RuntimeError("compiler failed")
             for path, expected in originals.items():
                 self.assertEqual(path.read_bytes(), expected)
-            self.assertFalse((root / "apps/vscode/assets/branding/ai-local-banner.png").exists())
-            self.assertFalse((root / "apps/vscode/assets/screenshots/local-model-settings.png").exists())
+            for relative in release.README_IMAGES:
+                self.assertFalse((root / "apps/vscode" / relative).exists())
+
+    def test_successful_stamping_also_restores_identity_and_images(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = [*release.MANIFESTS.values(), "apps/vscode/README.md", "README.md"]
+            for relative in paths:
+                path = root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"name": "claude-dev", "publisher": "saoudrizwan"}))
+            for relative in release.README_IMAGES:
+                image = root / relative
+                image.parent.mkdir(parents=True, exist_ok=True)
+                image.write_bytes(b"fixture")
+            original = (root / release.MANIFESTS["extension"]).read_bytes()
+            with release.stamped_manifests(root, {"version": "2026.12.3", "displayName": "Cline / AI Local", "description": "Local models"}):
+                release.verify_extension_identity(json.loads((root / release.MANIFESTS["extension"]).read_text()))
+            self.assertEqual((root / release.MANIFESTS["extension"]).read_bytes(), original)
+            self.assertTrue(all(not (root / "apps/vscode" / relative).exists() for relative in release.README_IMAGES))
 
     def test_only_explicit_development_build_can_reuse_a_tagged_version(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -86,6 +128,7 @@ class ReleaseTests(unittest.TestCase):
                 record = release.provenance(root, development=True)
                 self.assertEqual(record["forkVersion"], "2026.10.2")
                 self.assertEqual(record["sourceCommit"], "new-source")
+                self.assertEqual(record["extensionId"], "aiermolenko.klynt")
                 self.assertTrue(all(call.args[0][1:3] == ["rev-parse", "--verify"] for call in command.call_args_list))
 
     def test_version_rejects_invalid_month_leading_zero_and_suffix(self):

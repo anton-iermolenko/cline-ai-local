@@ -385,6 +385,7 @@
 		"test:integration": "bun run compile-tests && vscode-test",
 		"test:unit": "bun scripts/run-bun-unit-tests.ts",
 		"test:vitest": "vitest run --config vitest.config.ts",
+		"test:identity": "vitest run --config vitest.identity.config.ts",
 		"test:cloud": "vitest run --config vitest.cloud.config.ts",
 		"test:vitest:watch": "vitest --config vitest.config.ts",
 		"test:bun": "bun scripts/run-bun-tests.ts",
