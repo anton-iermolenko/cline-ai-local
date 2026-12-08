@@ -15,7 +15,7 @@
 - **Choose local hosting providers.** The **Local only** setting defaults on in VS Code and CLI. It also disables Cline sign-in, account controls and subscription prompts. Switch it off to restore the full provider list and account features; saved configurations remain available.
 - **Count requests before sending.** On QEngine, vLLM and llama.cpp, native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work.
 - **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
-- **Compaction for local models.** Whole-message batches preserve findings and decisions. Retries and gradual reductions accommodate models that miss requested lengths or overgeneralize below output limits. Measured budgets guide retention; full saved history remains available.
+- **Compaction for local models.** Lossy hierarchical summaries keep older findings within a measured budget while preserving recent exchanges and the latest human instruction. Balanced merges spread compression across history; targeted source checks can refresh missing or outdated details. The full recorded transcript remains available. [Technical approach](docs/compaction.md).
 - **Explore files and pages.** Search saved pages and read files in focused chunks. Compatible MCP file results stream directly to verified local files without sending their bytes through the model. Revisit relevant passages without filling context with entire documents, keeping long investigations manageable for local models.
 - **Run commands through completion.** Native/headless commands outlasting the foreground wait continue under the same PID. Command/wait pairs follow captured logs and results, reducing repeated work and abrupt stops. Registered Selkie browser execution waits use the same verified waiting contract.
 - **Edit with guarded drafts.** Chunked drafts, exact-range edits, file hashes and conflict checks help prevent failed edits and repeated work. Previews and applied changes use the same editing engine.
@@ -33,6 +33,20 @@ The [fork modification inventory](docs/fork-differences.md) links these features
 ### Why this fork exists
 
 It started with a [code-server logging recursion fix](https://github.com/cline/cline/pull/15066) and grew through everyday coding and research on local hardware. The focus is making context, memory and tools work together across sustained tasks.
+
+### How compaction carries a long task forward
+
+The native counted path uses **lossy hierarchical compaction**: summarize newly aged history into chronological notes, then merge adjacent notes only when their combined token budget becomes too large. The reducer prefers shallow pairs before repeatedly compressing an already condensed record. This keeps a bounded working history alongside recent original messages and the latest human instruction.
+
+![Progressive historical compression: independent window summaries become adjacent merged summaries, then higher-level summaries, while newer records arrive.](assets/docs/progressive-historical-compression.svg)
+
+The tradeoff favors a simple continuation context and fresh evidence over routinely searching and expanding an archive of old observations. Some details will be lost from the summaries. When one matters again, the agent can inspect the relevant code, file, command result or page and bring a new observation into recent context. This **rediscovery** can also reveal that an earlier fact has changed; it requires an actual source check and is not automatic recall.
+
+![Rediscovery: detail decreases through summarization and merging, then can rise when the agent checks the source again. Without rediscovery, omitted detail remains outside the working context.](assets/docs/rediscovery.svg)
+
+The working summaries are lossy; the saved transcript is retained separately. Designs described as lossless commonly preserve source records and retrieve selected detail into a smaller prompt. Archived evidence can still be stale, and either approach can miss relevant information. This fork includes bounded provenance and source references, but its ordinary continuation path does not depend on a general archive-search and summary-expansion system.
+
+See [the technical compaction guide](docs/compaction.md) for the map/merge algorithm, token limits, protected context, recovery behavior and tradeoffs. The existing settings screenshot above shows the context allocation.
 
 ### Builds and upstream
 

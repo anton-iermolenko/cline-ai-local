@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="610" viewBox="0 0 1100 610" role="img" aria-labelledby="title description">
+  <title id="title">Rediscovery refreshes working knowledge</title>
+  <desc id="description">A conceptual step chart shows detail about a fact declining as its first observation is summarized and merged. A later source check can bring detail back into recent working context. Subsequent summaries reduce detail again. A dashed alternative without rediscovery stays low. The chart is illustrative, not measured model performance.</desc>
+  <rect x="1" y="1" width="1098" height="608" rx="20" fill="#ffffff" stroke="#dce3e9" stroke-width="2"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="30" y="43" font-size="28" font-weight="700" fill="#172333">Rediscovery refreshes working knowledge</text>
+    <text x="30" y="74" font-size="17" fill="#536172">A targeted source check can recover missing detail and reveal changed facts.</text>
+    <g stroke="#e4e9ee" stroke-width="2" stroke-dasharray="10 9">
+      <path d="M110 160 H1040"/><path d="M110 280 H1040"/><path d="M110 390 H1040"/><path d="M110 465 H1040"/>
+    </g>
+    <path d="M110 110 V490 H1040" fill="none" stroke="#9aa8b8" stroke-width="2"/>
+    <path d="M640 435 H735 V455 H865 V465 H1040" fill="none" stroke="#94a3b8" stroke-width="5" stroke-dasharray="13 10"/>
+    <path d="M640 435 V160" fill="none" stroke="#0c8983" stroke-width="22" opacity="0.16"/>
+    <path d="M120 160 H285 V280 H430 V390 H565 V435 H640 V160 H830 V280 H950 V390 H1040" fill="none" stroke="#0c8983" stroke-width="7" stroke-linejoin="round"/>
+    <circle cx="640" cy="160" r="10" fill="#0c8983"/>
+    <g font-size="22" fill="#172333">
+      <text x="128" y="137">First observation</text>
+      <text x="306" y="258">Summary</text>
+      <text x="450" y="368">Merge</text>
+      <text x="650" y="126" fill="#0c8983" font-weight="700">Rediscovery</text>
+      <text x="846" y="258">New summary</text>
+    </g>
+    <g font-size="18" fill="#536172">
+      <text x="35" y="305" text-anchor="middle" transform="rotate(-90 35 305)">Detail about a fact in working context</text>
+      <text x="575" y="526" text-anchor="middle">Agent session progression</text>
+    </g>
+    <g font-size="16" fill="#536172">
+      <circle cx="39" cy="557" r="8" fill="#0c8983"/><text x="56" y="563">Source checked again</text>
+      <path d="M320 557 H350" stroke="#94a3b8" stroke-width="5" stroke-dasharray="10 6"/><text x="362" y="563">Without rediscovery</text>
+      <text x="30" y="596" font-size="14">Conceptual information fidelity, not measured performance. Recovery depends on finding and checking the source.</text>
+    </g>
+  </g>
+</svg>

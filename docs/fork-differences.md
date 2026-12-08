@@ -24,6 +24,8 @@ Native llama.cpp and vLLM reasoning controls preserve the server/template's defa
 
 ## Memory, evidence and execution
 
+The [technical compaction guide](compaction.md) explains the fork's lossy hierarchical working memory, balanced chronological merges, protected recent context and targeted rediscovery. It distinguishes summary loss from canonical transcript retention and the bounded source-recovery facilities already present.
+
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |
 | Measured compaction admission and overflow recovery, chronological window markers and transition into recent messages, capped notes accepted without smaller retries, and balanced adjacent reductions across compactions | [Compaction policy](../sdk/packages/core/src/extensions/context/compaction.ts), [window summaries](../sdk/packages/core/src/extensions/context/measured-summary.ts) | `1620052d8`, `09ee22f84`, `daaca2d6e`, `7f0d1b3b8`, `495627658`, `d84b93bb2` |
