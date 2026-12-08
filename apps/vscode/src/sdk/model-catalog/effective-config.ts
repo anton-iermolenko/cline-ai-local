@@ -228,10 +228,10 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 					}
 				: undefined,
 			localInferenceModelId: readString(settings, "model"),
-			localInferenceProfile: ["vllm", "llamacpp"].includes(providerId.toString())
+			localInferenceProfile: ["vllm", "llamacpp", "qengine"].includes(providerId.toString())
 				? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
 				: undefined,
-			localInferenceScope: ["vllm", "llamacpp"].includes(providerId.toString())
+			localInferenceScope: ["vllm", "llamacpp", "qengine"].includes(providerId.toString())
 				? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
 				: undefined,
 			baseUrl: readString(settings, "baseUrl"),

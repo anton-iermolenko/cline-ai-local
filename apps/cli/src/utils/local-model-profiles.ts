@@ -12,7 +12,11 @@ export const LOCAL_MODEL_PROFILES = [
 ] as const;
 
 export function isNativeLocalProvider(providerId: string): boolean {
-	return providerId === "vllm" || providerId === "llamacpp";
+	return (
+		providerId === "vllm" ||
+		providerId === "llamacpp" ||
+		providerId === "qengine"
+	);
 }
 
 export function nextLocalModelProfile(

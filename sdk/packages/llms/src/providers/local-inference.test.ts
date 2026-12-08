@@ -560,11 +560,13 @@ describe.each([
 });
 
 it.each(
-	(["vllm", "llamacpp"] as const).flatMap((providerId) =>
-		[true, false].map((inputTokenCounting) => ({
-			providerId,
-			inputTokenCounting,
-		})),
+	(["vllm", "llamacpp", "qengine"] as const).flatMap((providerId) =>
+		(providerId === "qengine" ? [false] : [true, false]).map(
+			(inputTokenCounting) => ({
+				providerId,
+				inputTokenCounting,
+			}),
+		),
 	),
 )("streams $providerId through the real serializer (counting: $inputTokenCounting), preserves final usage and disables summary thinking", async ({
 	providerId,
@@ -668,9 +670,11 @@ it.each(
 	});
 	expect(
 		calls[chatIndex].body[
-			providerId === "vllm"
-				? "thinking_token_budget"
-				: "reasoning_budget_tokens"
+			providerId === "qengine"
+				? "thinking_budget"
+				: providerId === "vllm"
+					? "thinking_token_budget"
+					: "reasoning_budget_tokens"
 		],
 	).toBe(0);
 	expect(calls[chatIndex].body.stream_options).not.toHaveProperty(
@@ -769,4 +773,21 @@ describe("native assistant continuation", () => {
 			),
 		).toThrow("native vLLM");
 	});
+});
+
+it("serializes QEngine thinking budget and rejects vLLM assistant continuation", () => {
+	const result = normalizeLocalInferenceRequest(body, "qengine", {
+		...settings,
+		repeatPenalty: 1.2,
+	});
+	expect(result).toMatchObject({
+		thinking_budget: 5,
+		top_k: 20,
+		chat_template_kwargs: { enable_thinking: true },
+	});
+	expect(result).not.toHaveProperty("reasoning_budget_tokens");
+	expect(result).not.toHaveProperty("repeat_penalty");
+	expect(() =>
+		normalizeLocalInferenceRequest(body, "qengine", settings, true),
+	).toThrow("native vLLM");
 });

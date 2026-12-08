@@ -695,7 +695,11 @@ async function getPublicProviderModels(
 	modelCatalog: ModelCatalogConfig | undefined,
 	config: ProviderConfig,
 ): Promise<Record<string, ModelInfo>> {
-	if (providerId === "vllm" || providerId === "llamacpp")
+	if (
+		providerId === "vllm" ||
+		providerId === "llamacpp" ||
+		providerId === "qengine"
+	)
 		return discoverLocalInferenceModels(config);
 	const collection = Llms.MODEL_COLLECTIONS_BY_PROVIDER_ID[providerId];
 	const sourceUrl = resolveModelsSourceUrl(

@@ -59,7 +59,7 @@ Releases when an annotated fork release tag is pushed.
 
 ## Native local model settings
 
-vLLM and llama.cpp keep Default, Profile 1 and Compaction (Non-Thinking) independently for each
+QEngine, vLLM and llama.cpp keep Default, Profile 1 and Compaction (Non-Thinking) independently for each
 server/model. Configure profiles in VS Code. In CLI `/model`, each native model
 row shows `D P1 C` with the selected profile in brackets. Tab cycles the
 highlighted model's profile, Enter applies it and Escape discards the draft.

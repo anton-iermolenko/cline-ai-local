@@ -62,6 +62,7 @@ export const GlobalSettingsSchema = z
 	.object({
 		telemetryOptOut: z.boolean().default(false).catch(false),
 		autoUpdateEnabled: z.boolean().default(true).catch(true),
+		localOnlyProviders: z.boolean().optional().catch(undefined),
 		compactionStrategy: GlobalCompactionStrategySchema.optional(),
 		compactionEnabled: z.boolean().optional().catch(undefined),
 		compaction: z
@@ -118,6 +119,7 @@ export const GlobalSettingsSchema = z
 		const normalized: {
 			telemetryOptOut: boolean;
 			autoUpdateEnabled: boolean;
+			localOnlyProviders?: boolean;
 			compactionStrategy?: GlobalCompactionStrategy;
 			compactionEnabled?: boolean;
 			compaction?: { maxTargetTokens?: number; targetTokens?: number };
@@ -141,6 +143,9 @@ export const GlobalSettingsSchema = z
 			autoUpdateEnabled: settings.autoUpdateEnabled,
 			telemetryOptOut: settings.telemetryOptOut,
 		};
+		if (settings.localOnlyProviders !== undefined) {
+			normalized.localOnlyProviders = settings.localOnlyProviders;
+		}
 		if (settings.webSearchProvider)
 			normalized.webSearchProvider = settings.webSearchProvider;
 		if (settings.webPageProvider)
@@ -633,4 +638,14 @@ export function filterExtensionToolRegistrations(
 				),
 		};
 	});
+}
+
+/** Picker visibility only; saved providers and explicit selections still work. */
+export function isLocalOnlyProvidersEnabledGlobally(): boolean {
+	return readGlobalSettings().localOnlyProviders ?? true;
+}
+export function setLocalOnlyProvidersEnabledGlobally(
+	localOnlyProviders: boolean,
+): void {
+	writeGlobalSettings({ ...readGlobalSettings(), localOnlyProviders });
 }

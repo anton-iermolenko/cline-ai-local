@@ -196,7 +196,9 @@ function buildProviderConfig(
 	defaultFetch?: typeof fetch,
 ): ProviderConfig {
 	const stored = providerSettingsManager.getProviderSettings(config.providerId);
-	const nativeSettings = ["vllm", "llamacpp"].includes(config.providerId)
+	const nativeSettings = ["vllm", "llamacpp", "qengine"].includes(
+		config.providerId,
+	)
 		? providerSettingsManager.getLocalModelSettings(
 				config.providerId,
 				config.modelId,
@@ -256,7 +258,7 @@ function buildProviderConfig(
 	const providerConfig: ProviderConfig = {
 		...toProviderConfig(settings),
 		...(sessionProviderConfig ?? {}),
-		...(["vllm", "llamacpp"].includes(config.providerId)
+		...(["vllm", "llamacpp", "qengine"].includes(config.providerId)
 			? {
 					localInference:
 						(sessionProviderConfig?.modelId === config.modelId
@@ -281,7 +283,7 @@ function buildProviderConfig(
 	if (resolvedFetch) {
 		providerConfig.fetch = resolvedFetch;
 	}
-	if (["vllm", "llamacpp"].includes(config.providerId)) {
+	if (["vllm", "llamacpp", "qengine"].includes(config.providerId)) {
 		providerConfig.localInference = applyLocalModelProfile(
 			providerConfig.localInference ?? {},
 			nativeSettings?.profileId ??
@@ -634,7 +636,7 @@ export async function prepareLocalRuntimeBootstrap(
 	const config: CoreSessionConfig = {
 		...baseConfig,
 		providerConfig,
-		...(["vllm", "llamacpp"].includes(baseConfig.providerId)
+		...(["vllm", "llamacpp", "qengine"].includes(baseConfig.providerId)
 			? {
 					maxTokensPerTurn: providerConfig.localInference?.maxOutputTokens,
 					temperature: providerConfig.localInference?.temperature,

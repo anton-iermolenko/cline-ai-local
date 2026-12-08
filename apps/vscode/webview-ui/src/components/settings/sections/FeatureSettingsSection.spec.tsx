@@ -36,6 +36,13 @@ describe("FeatureSettingsSection", () => {
 		}
 	})
 
+	it("defaults Local only on and saves the option to show every provider", () => {
+		render(<FeatureSettingsSection renderSectionHeader={() => null} />)
+		const toggle = screen.getByRole("switch", { name: "Local only" })
+		expect(toggle).toHaveAttribute("aria-checked", "true")
+		fireEvent.click(toggle)
+		expect(mockUpdateSetting).toHaveBeenCalledWith("localOnlyProviders", false)
+	})
 	it("renders Hooks feature toggle", () => {
 		const { container } = render(<FeatureSettingsSection renderSectionHeader={() => null} />)
 

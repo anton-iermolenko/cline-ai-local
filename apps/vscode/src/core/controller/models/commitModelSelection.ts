@@ -19,7 +19,7 @@ async function commitModelSelectionNow(
 	const providerId = parseProviderIdRequest(request.providerId)
 	const mode = parseModeRequest(request.mode)
 	const selection = toModelSelection(request, providerId)
-	if (["vllm", "llamacpp"].includes(providerId.toString())) {
+	if (["vllm", "llamacpp", "qengine"].includes(providerId.toString())) {
 		const manager = getProviderSettingsManager()
 		const config = manager.getProviderConfig(providerId.toString())
 		if (config) {

@@ -614,6 +614,7 @@ export {
 	GlobalSettingsSchema,
 	isAgentPluginDisabledGlobally,
 	isAutoUpdateEnabledGlobally,
+	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
 	isTelemetryOptedOutGlobally,
@@ -634,6 +635,7 @@ export {
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,
+	setLocalOnlyProvidersEnabledGlobally,
 	setModelToolEnabledGlobally,
 	setPlanActModeGlobally,
 	setTelemetryOptOutGlobally,
@@ -1186,13 +1188,13 @@ export type {
 	RegisterModelInput,
 	RegisterProviderInput,
 } from "./services/llms/runtime-types";
-export { SKILLS_CLI_PACKAGE, SKILLS_CLI_VERSION } from "./services/skills-cli";
 export {
 	discoverLocalInferenceModels,
 	getLocalModelDefaults,
 	localModelProfileKey,
 	refreshLocalModelDefaults,
 } from "./services/providers/local-inference-discovery";
+export { SKILLS_CLI_PACKAGE, SKILLS_CLI_VERSION } from "./services/skills-cli";
 export {
 	TelemetryService,
 	type TelemetryServiceOptions,

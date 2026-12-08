@@ -617,7 +617,7 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 	const existing = getProviderSettings(providerId)
 	const next: ProviderSettingsRecord = { ...existing }
 	if (patch.localInference !== undefined || patch.localInferenceProfile !== undefined) {
-		if (!["vllm", "llamacpp"].includes(providerId.toString()))
+		if (!["vllm", "llamacpp", "qengine"].includes(providerId.toString()))
 			throw new Error("Native model controls require a local provider")
 		if (!patch.localInferenceModelId || patch.localInferenceModelId !== existing.model)
 			throw new Error("Selected model changed; reload its configuration before saving")
@@ -779,14 +779,14 @@ function writeSelectionToProviderSettings(providerId: ProviderId, selection: Mod
 	// Prune model metadata that earlier builds may have written to
 	// providers.json — except for Ollama, whose contextWindow is a real
 	// user setting (maps to num_ctx) written by the settings UI.
-	if (!["ollama", "vllm", "llamacpp"].includes(providerKey(providerId))) {
+	if (!["ollama", "vllm", "llamacpp", "qengine"].includes(providerKey(providerId))) {
 		delete next.contextWindow
 	}
 	delete next.maxTokens
 
 	getProviderSettingsManager().saveProviderSettings(
 		{ ...next, provider: providerSettingsProviderId(providerId) },
-		{ setLastUsed: ["vllm", "llamacpp"].includes(providerId.toString()) },
+		{ setLastUsed: ["vllm", "llamacpp", "qengine"].includes(providerId.toString()) },
 	)
 }
 

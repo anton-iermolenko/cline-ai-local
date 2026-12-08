@@ -1476,9 +1476,10 @@ and migration.
 
 ## Native local inference profiles
 
-The `vllm` and `llamacpp` builtins share OpenAI-compatible chat transport and
-encode native model controls in the final serialized request. Their preflight
-counters normalize native responses into `RequestInputTokenCount`; failures of
+The `qengine`, `vllm` and `llamacpp` builtins share OpenAI-compatible chat transport
+and encode native model controls in the final serialized request. QEngine uses
+`thinking_budget` and estimated counting because its OpenAI route has no matching
+preflight count endpoint. The vLLM and llama.cpp preflight counters normalize native responses into `RequestInputTokenCount`; failures of
 declared counting remain errors. Unmeasured requests use the shared image-aware
 estimator, reserving 2,048 tokens per image.
 

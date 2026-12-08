@@ -230,7 +230,9 @@ export async function runAgenticCompaction(options: {
 		summarizerProviderConfig.knownModels?.[summarizerProviderConfig.modelId];
 	if (
 		typeof summaryInfo?.metadata?.inputTokenCountUrl === "string" ||
-		(["vllm", "llamacpp"].includes(summarizerProviderConfig.providerId) &&
+		(["vllm", "llamacpp", "qengine"].includes(
+			summarizerProviderConfig.providerId,
+		) &&
 			summarizerProviderConfig.localInference?.inputTokenCounting !== false)
 	) {
 		const folded = messagesToSummarize;

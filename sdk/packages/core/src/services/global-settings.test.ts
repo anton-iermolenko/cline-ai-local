@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	GlobalSettingsSchema,
 	isAgentPluginDisabledGlobally,
+	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
 	readCompactionModeGlobally,
 	readCompactionStrategyGlobally,
@@ -19,6 +20,7 @@ import {
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,
+	setLocalOnlyProvidersEnabledGlobally,
 	setModelToolEnabledGlobally,
 	setPlanActModeGlobally,
 	setTelemetryOptOutGlobally,
@@ -28,6 +30,26 @@ import {
 } from "./global-settings";
 
 describe("global-settings", () => {
+	it("defaults provider selection to local only and persists opt-out without changing other settings", async () => {
+		const root = await mkdtemp(join(tmpdir(), "core-local-only-"));
+		const previous = process.env.CLINE_GLOBAL_SETTINGS_PATH;
+		try {
+			process.env.CLINE_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
+			expect(isLocalOnlyProvidersEnabledGlobally()).toBe(true);
+			writeGlobalSettings({ autoUpdateEnabled: false });
+			setLocalOnlyProvidersEnabledGlobally(false);
+			expect(isLocalOnlyProvidersEnabledGlobally()).toBe(false);
+			expect(
+				JSON.parse(await readFile(join(root, "settings.json"), "utf8")),
+			).toMatchObject({ localOnlyProviders: false, autoUpdateEnabled: false });
+			setLocalOnlyProvidersEnabledGlobally(true);
+			expect(isLocalOnlyProvidersEnabledGlobally()).toBe(true);
+		} finally {
+			if (previous === undefined) delete process.env.CLINE_GLOBAL_SETTINGS_PATH;
+			else process.env.CLINE_GLOBAL_SETTINGS_PATH = previous;
+			await rm(root, { recursive: true, force: true });
+		}
+	});
 	it("preserves the independent draft chunk limit across unrelated settings updates", async () => {
 		const root = await mkdtemp(join(tmpdir(), "core-editor-settings-"));
 		try {

@@ -132,7 +132,7 @@ export function buildSdkProviderConfig(
 	const vertexProviderConfig = providerId === "vertex" ? resolveVertexProviderConfig(configuration) : undefined
 	const sdkProviderId = toSdkProviderId(providerId)
 	const headers = resolveRequestHeaders(sdkProviderId, options?.client)
-	const nativeManager = ["vllm", "llamacpp"].includes(sdkProviderId) ? getProviderSettingsManager() : undefined
+	const nativeManager = ["vllm", "llamacpp", "qengine"].includes(sdkProviderId) ? getProviderSettingsManager() : undefined
 	const nativeConfig = nativeManager?.getProviderConfig(sdkProviderId)
 	const nativeSettings = nativeManager
 		? resolveLocalInferenceSettings({

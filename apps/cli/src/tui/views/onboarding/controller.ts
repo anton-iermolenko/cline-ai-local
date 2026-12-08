@@ -24,7 +24,7 @@ import {
 } from "../../../utils/local-cli";
 import open from "../../../utils/open";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
-import { listLocalProviders } from "../../../utils/provider-catalog";
+import { listSelectableProviders } from "../../../utils/provider-catalog";
 import { getCliTelemetryService } from "../../../utils/telemetry";
 import {
 	loadCurrentUserPlanFromProviderSettings,
@@ -137,7 +137,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	const [providersLoading, setProvidersLoading] = useState(true);
 
 	useEffect(() => {
-		listLocalProviders(providerSettingsManager)
+		listSelectableProviders(providerSettingsManager)
 			.then(({ providers: list }) => {
 				setProviders(list.map(toProviderEntry));
 			})

@@ -105,7 +105,11 @@ export function resolveModelDisplayName(config: {
 	localModelProfile?: "default" | "p1" | "p2";
 }): string {
 	let displayName = config.modelId;
-	if (config.providerId === "vllm" || config.providerId === "llamacpp") {
+	if (
+		config.providerId === "vllm" ||
+		config.providerId === "llamacpp" ||
+		config.providerId === "qengine"
+	) {
 		const profile = config.localModelProfile;
 		displayName += ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile ?? "default"]})`;
 	}

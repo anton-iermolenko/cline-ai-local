@@ -385,3 +385,74 @@ describe("native per-model configuration slots", () => {
 		expect(readFileSync(store.getFilePath(), "utf8")).toBe(before);
 	});
 });
+
+it("discovers QEngine limits and vision, persists separate profiles and uses estimated counting", async () => {
+	const config = {
+		providerId: "qengine",
+		baseUrl: "http://qengine-fixture/v1",
+		modelId: "fixture",
+		fetch: vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						data: [
+							{
+								id: "fixture",
+								max_model_len: 262144,
+								max_output_tokens: null,
+								input_modalities: ["text", "image"],
+							},
+						],
+					}),
+				),
+		) as typeof fetch,
+	};
+	const models = await discoverLocalInferenceModels(config);
+	expect(models.fixture.contextWindow).toBe(262144);
+	expect(models.fixture.capabilities).toEqual(
+		expect.arrayContaining(["streaming", "tools", "images"]),
+	);
+	const store = manager();
+	store.saveProviderSettings({
+		provider: "qengine",
+		baseUrl: config.baseUrl,
+		model: "fixture",
+	});
+	expect(store.getProviderConfig("qengine")?.localInference).toMatchObject({
+		contextWindow: 262144,
+		inputTokenCounting: false,
+	});
+	store.saveProviderSettings(
+		{
+			...store.getProviderSettings("qengine"),
+			localInference: {
+				contextWindow: 262144,
+				maxOutputTokens: 4000,
+				thinking: true,
+			},
+		},
+		{ localModelProfile: "p1" },
+	);
+	store.saveProviderSettings({
+		...store.getProviderSettings("qengine"),
+		localInference: {
+			...store.getProviderSettings("qengine")?.localInference,
+			maxOutputTokens: 4000,
+			thinking: true,
+		},
+	});
+	const fresh = new ProviderSettingsManager({ filePath: store.getFilePath() });
+	expect(fresh.getLocalModelProfileId("qengine")).toBe("p1");
+	expect(fresh.getProviderConfig("qengine")?.localInference).toMatchObject({
+		inputTokenCounting: false,
+		maxOutputTokens: 4000,
+	});
+	expect(
+		fresh.getLocalModelProfileConfig(fresh.getProviderConfig("qengine")!, "p2")
+			.localInference,
+	).toMatchObject({
+		thinking: false,
+		thinkingBudgetTokens: 0,
+		inputTokenCounting: false,
+	});
+});

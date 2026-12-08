@@ -389,7 +389,11 @@ export function LocalInferenceSettingsForm({
 					"Adjustment if preflight and final token counts differ.",
 				)}
 				<h4>Sampling & penalties</h4>
-				<div style={grid}>{samplingFields.map(([key, label]) => numeric(key, label, effective[key]))}</div>
+				<div style={grid}>
+					{samplingFields
+						.filter(([key]) => config?.providerId !== "qengine" || key !== "repeatPenalty")
+						.map(([key, label]) => numeric(key, label, effective[key]))}
+				</div>
 				<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
 				<div style={grid}>
 					{select("supportsVision", "Image inputs")}

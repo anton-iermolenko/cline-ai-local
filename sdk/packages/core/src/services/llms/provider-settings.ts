@@ -252,7 +252,10 @@ export function toProviderConfig(
 		: undefined;
 
 	const local = settings.localInference
-		? resolveLocalInferenceSettings(settings.localInference)
+		? resolveLocalInferenceSettings({
+				...settings.localInference,
+				...(providerId === "qengine" ? { inputTokenCounting: false } : {}),
+			})
 		: undefined;
 	const config: ProviderConfig = {
 		localInference: local,

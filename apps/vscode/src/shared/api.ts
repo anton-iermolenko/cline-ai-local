@@ -5,6 +5,7 @@ import type { ApiHandlerSettings } from "./storage/state-keys"
 export type ApiProvider =
 	| "vllm"
 	| "llamacpp"
+	| "qengine"
 	| "anthropic"
 	| "claude-code"
 	| "openrouter"

@@ -74,6 +74,14 @@ const editorFeatures: FeatureToggle[] = [
 
 const advancedFeatures: FeatureToggle[] = [
 	{
+		id: "local-only-providers",
+		label: "Local only",
+		description:
+			"Show local hosting providers in provider selection. Turn off to show all providers. Saved configurations are preserved.",
+		stateKey: "localOnlyProviders",
+		settingKey: "localOnlyProviders",
+	},
+	{
 		id: "hooks",
 		label: "Hooks",
 		description: "Enable lifecycle and tool hooks during task execution.",
@@ -154,6 +162,7 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		worktreesEnabled,
 		backgroundEditEnabled,
 		showFeatureTips,
+		localOnlyProviders,
 		cloudSessionsAvailable,
 		cloudSessionsEnabled,
 	} = useExtensionState()
@@ -167,6 +176,7 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		subagentsEnabled,
 		worktreesEnabled: worktreesEnabled?.user,
 		backgroundEditEnabled,
+		localOnlyProviders: localOnlyProviders ?? true,
 	}
 
 	// Visibility lookup for features with feature flags

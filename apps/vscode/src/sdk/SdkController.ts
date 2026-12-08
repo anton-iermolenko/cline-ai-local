@@ -832,7 +832,7 @@ export class Controller {
 
 	private handleProviderConfigChange(event: ProviderConfigChange): void {
 		this.scheduleProviderConfigStatePost()
-		if (["vllm", "llamacpp"].includes(event.providerId.toString())) {
+		if (["vllm", "llamacpp", "qengine"].includes(event.providerId.toString())) {
 			const api = this.stateManager.getApiConfiguration()
 			const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 			if ((mode === "plan" ? api.planModeApiProvider : api.actModeApiProvider) === event.providerId.toString())
@@ -850,7 +850,7 @@ export class Controller {
 	handleApiConfigurationChanged(previous: ApiConfiguration, next: ApiConfiguration): void {
 		const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 		const selectedProvider = (mode === "plan" ? next.planModeApiProvider : next.actModeApiProvider)?.toString()
-		if (selectedProvider === "vllm" || selectedProvider === "llamacpp") {
+		if (selectedProvider === "vllm" || selectedProvider === "llamacpp" || selectedProvider === "qengine") {
 			const manager = getProviderSettingsManager(resolveDataDirFromEnv())
 			const settings = manager.getProviderSettings(selectedProvider)
 			if (settings?.model) manager.saveProviderSettings(settings, { setLastUsed: true })

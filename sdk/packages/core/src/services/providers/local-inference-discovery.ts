@@ -153,18 +153,20 @@ export async function discoverLocalInferenceModels(
 		const entry = record(value);
 		if (typeof entry.id !== "string" || !entry.id) continue;
 		const settings = parseLocalModelDefaults(entry);
+		if (config.providerId === "qengine") {
+			settings.inputTokenCounting = false;
+			settings.supportsTools ??= true;
+			if (Array.isArray(entry.input_modalities))
+				settings.supportsVision ??= entry.input_modalities.includes("image");
+		}
 		defaults.set(
 			config.providerId + localModelProfileKey(config.baseUrl, entry.id),
 			settings,
 		);
-		const caps = record(entry.capabilities);
 		const capabilities: NonNullable<ModelInfo["capabilities"]> = ["streaming"];
-		if (caps.function_calling === true || entry.supports_tools === true)
-			capabilities.push("tools");
-		if (caps.vision === true || entry.supports_vision === true)
-			capabilities.push("images");
-		if (caps.reasoning === true || entry.supports_reasoning === true)
-			capabilities.push("reasoning");
+		if (settings.supportsTools === true) capabilities.push("tools");
+		if (settings.supportsVision === true) capabilities.push("images");
+		if (settings.supportsReasoning === true) capabilities.push("reasoning");
 		result[entry.id] = {
 			id: entry.id,
 			name: typeof entry.name === "string" ? entry.name : entry.id,
