@@ -1,5 +1,17 @@
 # Changelog
 
+## AI Local 2026.12.4
+
+### Added
+
+- QEngine provider support in the CLI and VS Code extension, using its native Messages API, model discovery, inference controls and `/v1/messages/count_tokens` preflight counting.
+- **Local only** defaults on in both clients. It limits provider selection to local hosting options and disables Cline sign-in, account controls and subscription prompts. Turning it off restores those features without deleting saved credentials.
+- A technical compaction guide and clean SVG diagrams explaining context budgeting, progressive historical compression and rediscovery, linked from the GitHub README.
+
+### Changed
+
+- Fork VSIX builds now install independently as **`aiermolenko.klynt`**, with separate command/view namespaces and identity-aware callback routing. Carry over the desired VS Code settings before uninstalling upstream Cline or older fork builds. Shared CLI/SDK history and provider data remain shared.
+
 ## AI Local 2026.12.3
 
 ### Fixed
