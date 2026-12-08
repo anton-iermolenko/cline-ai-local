@@ -77,7 +77,7 @@ const advancedFeatures: FeatureToggle[] = [
 		id: "local-only-providers",
 		label: "Local only",
 		description:
-			"Show local hosting providers in provider selection. Turn off to show all providers. Saved configurations are preserved.",
+			"Show local hosting providers and disable Cline sign-in and subscription prompts. Turn off to restore all providers and account features. Saved configurations are preserved.",
 		stateKey: "localOnlyProviders",
 		settingKey: "localOnlyProviders",
 	},

@@ -1,6 +1,7 @@
 import {
 	captureProviderConfigured,
 	getLocalProviderModels,
+	isLocalOnlyProvidersEnabledGlobally,
 	getProviderConfigFields,
 	type ProviderConfigFieldKey,
 	type ProviderConfigFields,
@@ -95,6 +96,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		() =>
 			getMainMenuOptions({
 				isClinePassEnabled: true,
+				localOnlyProviders: isLocalOnlyProvidersEnabledGlobally(),
 			}),
 		[],
 	);

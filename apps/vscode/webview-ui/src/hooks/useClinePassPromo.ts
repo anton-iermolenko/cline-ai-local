@@ -15,15 +15,22 @@ export const CLINE_PASS_PROVIDER_ID = "cline-pass"
  * organization disallows.
  */
 export function useClinePassPromo() {
-	const { apiConfiguration, environment, navigateToSettings, remoteConfigSettings, mode, planActSeparateModelsSetting } =
-		useExtensionState()
+	const {
+		apiConfiguration,
+		environment,
+		navigateToSettings,
+		remoteConfigSettings,
+		mode,
+		planActSeparateModelsSetting,
+		localOnlyProviders = true,
+	} = useExtensionState()
 	const { clineUser } = useClineAuth()
 	const { handleModeFieldChange } = useApiConfigurationHandlers()
 
 	const isSelfHostedOrUnknown = !environment || environment === "selfHosted"
 	const remoteProviders: string[] = remoteConfigSettings?.remoteConfiguredProviders || []
 	const isBlockedByRemoteConfig = remoteProviders.length > 0 && !remoteProviders.includes(CLINE_PASS_PROVIDER_ID)
-	const isClinePassEnabled = !isSelfHostedOrUnknown && !isBlockedByRemoteConfig
+	const isClinePassEnabled = !localOnlyProviders && !isSelfHostedOrUnknown && !isBlockedByRemoteConfig
 
 	// Mirrors the switch action's scope: with separate plan/act models the
 	// promos only affect (and therefore only reflect) the current mode.
@@ -37,16 +44,18 @@ export function useClinePassPromo() {
 	const manageSubscriptionUrl = useMemo(() => buildClinePassSubscriptionPageUrl(clineUser?.appBaseUrl), [clineUser?.appBaseUrl])
 
 	const openSubscribePage = useCallback(() => {
+		if (!isClinePassEnabled) return
 		UiServiceClient.openUrl({ value: subscribeUrl }).catch((err) =>
 			console.error("Failed to open ClinePass subscribe page:", err),
 		)
-	}, [subscribeUrl])
+	}, [subscribeUrl, isClinePassEnabled])
 
 	const openManageSubscriptionPage = useCallback(() => {
+		if (!isClinePassEnabled) return
 		UiServiceClient.openUrl({ value: manageSubscriptionUrl }).catch((err) =>
 			console.error("Failed to open ClinePass subscription page:", err),
 		)
-	}, [manageSubscriptionUrl])
+	}, [manageSubscriptionUrl, isClinePassEnabled])
 
 	// Selects ClinePass without navigating (for surfaces that already show the
 	// provider settings inline). Mirrors the provider dropdown: updates both
@@ -54,6 +63,7 @@ export function useClinePassPromo() {
 	// other mode's provider is never silently overwritten. Returns whether the
 	// provider update actually succeeded.
 	const selectClinePassProvider = useCallback(async (): Promise<boolean> => {
+		if (!isClinePassEnabled) return false
 		try {
 			await handleModeFieldChange({ plan: "planModeApiProvider", act: "actModeApiProvider" }, CLINE_PASS_PROVIDER_ID, mode)
 			return true
@@ -61,7 +71,7 @@ export function useClinePassPromo() {
 			console.error("Failed to switch to ClinePass provider:", error)
 			return false
 		}
-	}, [handleModeFieldChange, mode])
+	}, [handleModeFieldChange, mode, isClinePassEnabled])
 
 	// Selects ClinePass for both modes and lands the user on the provider
 	// settings so they can pick a model / sign in. Only navigates when the

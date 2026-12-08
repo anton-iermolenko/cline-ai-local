@@ -58,6 +58,7 @@ vi.mock(
 	"@cline/core",
 	async (importActual: () => Promise<typeof import("@cline/core")>) => ({
 		...(await importActual()),
+		isLocalOnlyProvidersEnabledGlobally: () => false,
 		getClineOrgIndividualInferenceSubscriptionMessage: () =>
 			CLINE_ORG_INDIVIDUAL_INFERENCE_SUBSCRIPTION_MESSAGE,
 		getClinePassSubscriptionUrl: () => CLINE_PASS_SUBSCRIPTION_URL,

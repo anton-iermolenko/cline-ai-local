@@ -10,6 +10,7 @@ import OrgClinePassRestrictionError from "@/components/chat/OrgClinePassRestrict
 import SpendLimitError from "@/components/chat/SpendLimitError"
 import { Button } from "@/components/ui/button"
 import { useClineAuth, useClineSignIn } from "@/context/ClineAuthContext"
+import { useExtensionState } from "@/context/ExtensionStateContext"
 import { ClineError, ClineErrorType, MODEL_NOT_FOUND_GUIDANCE } from "../../../../src/services/error/ClineError"
 
 const _errorColor = "var(--vscode-errorForeground)"
@@ -25,6 +26,7 @@ interface ErrorRowProps {
 const ErrorRow = memo((props: ErrorRowProps) => {
 	const { message, errorType, apiRequestFailedMessage, apiReqStreamingFailedMessage, retryFailedRequest } = props
 	const { clineUser } = useClineAuth()
+	const { localOnlyProviders = true } = useExtensionState()
 	const rawApiError = apiRequestFailedMessage || apiReqStreamingFailedMessage
 
 	const { isLoginLoading, authStatusMessage, handleSignIn } = useClineSignIn()
@@ -45,6 +47,27 @@ const ErrorRow = memo((props: ErrorRowProps) => {
 					// and login prompts below.
 					const isClineUsageBillingProvider = providerId === "cline"
 					const errorCode = clineError?._error?.code
+
+					if (
+						localOnlyProviders &&
+						(providerId === "cline" ||
+							providerId === "cline-pass" ||
+							[
+								ClineErrorType.Balance,
+								ClineErrorType.Entitlement,
+								ClineErrorType.OrgClinePassRestriction,
+								ClineErrorType.ClinePassLimit,
+								ClineErrorType.ClineFreeModelLimit,
+								ClineErrorType.ClineFreePromotionEnded,
+							].some((type) => clineError?.isErrorType(type)))
+					) {
+						return (
+							<p>
+								Cline account features are disabled while Local only is enabled. Choose a local provider in
+								Settings.
+							</p>
+						)
+					}
 
 					if (clineError?.isErrorType(ClineErrorType.Balance)) {
 						const errorDetails = clineError._error?.details

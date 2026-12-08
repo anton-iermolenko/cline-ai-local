@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { Navbar } from "./Navbar"
 
 const navigateToChat = vi.fn()
+const localOnly = vi.hoisted(() => ({ enabled: undefined as boolean | undefined }))
 vi.mock("../../context/ExtensionStateContext", () => ({
 	useExtensionState: () => ({
+		localOnlyProviders: localOnly.enabled,
 		navigateToAccount: vi.fn(),
 		navigateToChat,
 		navigateToHistory: vi.fn(),
@@ -27,7 +29,18 @@ vi.mock("@/components/ui/tooltip", () => ({
 }))
 
 describe("Navbar", () => {
-	beforeEach(() => navigateToChat.mockClear())
+	beforeEach(() => {
+		navigateToChat.mockClear()
+		localOnly.enabled = undefined
+	})
+
+	it("hides account navigation by default and restores it when Local only is off", () => {
+		const { rerender } = render(<Navbar startNewTask={vi.fn()} />)
+		expect(screen.queryByRole("button", { name: "Account" })).not.toBeInTheDocument()
+		localOnly.enabled = false
+		rerender(<Navbar startNewTask={vi.fn()} />)
+		expect(screen.getByRole("button", { name: "Account" })).toBeInTheDocument()
+	})
 
 	it("starts a navbar task transition before navigating to chat", async () => {
 		const startNewTask = vi.fn().mockResolvedValue(true)

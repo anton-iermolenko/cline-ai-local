@@ -4,6 +4,7 @@ import deepEqual from "fast-deep-equal"
 import type React from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { AccountServiceClient } from "@/services/grpc-client"
+import { useExtensionState } from "./ExtensionStateContext"
 
 // Define User type (you may need to adjust this based on your actual User type)
 export interface ClineUser {
@@ -190,10 +191,12 @@ export const useClineAuth = () => {
 }
 
 export const useClineSignIn = () => {
+	const { localOnlyProviders = true } = useExtensionState()
 	const [isLoading, setIsLoading] = useState(false)
 	const [authStatusMessage, setAuthStatusMessage] = useState<string | null>(null)
 
 	const handleSignIn = useCallback(() => {
+		if (localOnlyProviders) return
 		try {
 			setIsLoading(true)
 			setAuthStatusMessage(null)
@@ -214,7 +217,7 @@ export const useClineSignIn = () => {
 			setAuthStatusMessage("Unable to start sign-in. Please try again.")
 			setIsLoading(false)
 		}
-	}, [])
+	}, [localOnlyProviders])
 
 	return {
 		isLoginLoading: isLoading,

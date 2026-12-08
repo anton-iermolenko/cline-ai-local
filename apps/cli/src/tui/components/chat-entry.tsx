@@ -1,6 +1,7 @@
 import {
 	type ClineSubscriptionPlan,
 	extractClineFreeModelLimitResetTime,
+	isLocalOnlyProvidersEnabledGlobally,
 } from "@cline/core";
 import { useTerminalDimensions } from "@opentui/react";
 import type React from "react";
@@ -16,6 +17,7 @@ import {
 	isClineOrgIndividualInferenceSubscriptionErrorMessage,
 	isClinePassLimitErrorMessage,
 	isClinePassSubscriptionError,
+	LOCAL_ONLY_ACCOUNT_MESSAGE,
 } from "../../utils/cline-pass-errors";
 import {
 	CLINE_CREDITS_DASHBOARD_URL,
@@ -711,6 +713,16 @@ export function ChatEntryView(props: {
 			);
 
 		case "error":
+			if (
+				isLocalOnlyProvidersEnabledGlobally() &&
+				(isClineAccountCreditsErrorMessage(entry.text) ||
+					isClinePassSubscriptionError(entry.text) ||
+					isClineOrgIndividualInferenceSubscriptionErrorMessage(entry.text) ||
+					isClinePassLimitErrorMessage(entry.text) ||
+					isClineFreeModelLimitErrorMessage(entry.text) ||
+					isClineFreePromotionEndedErrorMessage(entry.text))
+			)
+				return <text fg={defaultFg} content={LOCAL_ONLY_ACCOUNT_MESSAGE} />;
 			if (isClineAccountCreditsErrorMessage(entry.text)) {
 				return <ClineCreditsErrorView defaultFg={defaultFg} theme={theme} />;
 			}

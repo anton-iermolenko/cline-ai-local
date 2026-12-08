@@ -330,6 +330,13 @@ The hub `/health` endpoint includes `hubId`, the instance identity also returned
 
 ### Provider authentication metadata for host UIs
 
+AI Local defaults the shared `localOnlyProviders` preference to `true`. Hosts use
+it to limit provider selection and hide Cline account and subscription controls.
+`loginClineOAuth`, `startClineDeviceAuth` and `completeClineDeviceAuth` reject Cline
+login while this preference is enabled, including completion of an in-flight
+login. Saved credentials and credential refresh are preserved. Use
+`setLocalOnlyProvidersEnabledGlobally(false)` to restore account features.
+
 `@cline/shared` (including its browser entry point) exports `ProviderAuthInfo`,
 `ProviderLocalCli`, `resolveProviderLocalCli(provider)`, and
 `resolveProviderApiKeyOptional(provider)`. The resolvers accept provider data

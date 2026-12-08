@@ -5,6 +5,7 @@ import {
 	type ITelemetryService,
 } from "@cline/shared";
 import { hashSecret, sdkDebug } from "../logging/early-logger";
+import { isLocalOnlyProvidersEnabledGlobally } from "../services/global-settings";
 import {
 	captureAuthFailed,
 	captureAuthLoggedOut,
@@ -531,6 +532,7 @@ export async function loginClineOAuth(
 		callbacks: OAuthLoginCallbacks;
 	},
 ): Promise<ClineOAuthCredentials> {
+	assertClineLoginEnabled();
 	captureAuthStarted(options.telemetry, options.provider ?? "cline");
 	const useWorkOSDeviceAuth = options.useWorkOSDeviceAuth ?? true;
 	const callbackPorts = options.callbackPorts?.length
@@ -625,6 +627,7 @@ export async function loginClineOAuth(
 			);
 		}
 
+		assertClineLoginEnabled();
 		captureAuthSucceeded(
 			options.telemetry,
 			options.provider ?? "cline",
@@ -663,6 +666,7 @@ export async function startClineDeviceAuth(options?: {
 	expiresInSeconds: number;
 	pollIntervalSeconds: number;
 }> {
+	assertClineLoginEnabled();
 	return await requestWorkOSDeviceAuthorization(
 		getClineEnvironmentConfig().workOsClientId,
 		options,
@@ -680,6 +684,7 @@ export async function completeClineDeviceAuth(options: {
 	requestTimeoutMs?: number;
 	telemetry?: ITelemetryService;
 }): Promise<ClineOAuthCredentials> {
+	assertClineLoginEnabled();
 	const providerName = options.provider ?? "cline";
 	captureAuthStarted(options.telemetry, providerName);
 	try {
@@ -703,6 +708,7 @@ export async function completeClineDeviceAuth(options: {
 			options.provider,
 			options.signal,
 		);
+		assertClineLoginEnabled();
 		captureAuthSucceeded(
 			options.telemetry,
 			providerName,
@@ -725,6 +731,14 @@ export async function completeClineDeviceAuth(options: {
 			},
 		);
 		throw error;
+	}
+}
+
+function assertClineLoginEnabled(): void {
+	if (isLocalOnlyProvidersEnabledGlobally()) {
+		throw new Error(
+			"Cline sign-in is disabled while Local only is enabled. Turn it off in Settings to sign in.",
+		);
 	}
 }
 

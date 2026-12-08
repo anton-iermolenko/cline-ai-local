@@ -4,6 +4,7 @@ import { useApiConfigurationHandlers } from "@/components/settings/utils/useApiC
 import { useClineAuth } from "@/context/ClineAuthContext"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useClinePassPromo } from "../useClinePassPromo"
+import { UiServiceClient } from "@/services/grpc-client"
 
 vi.mock("@/context/ExtensionStateContext", () => ({
 	useExtensionState: vi.fn(),
@@ -34,11 +35,24 @@ const mockExtensionState = (overrides: Record<string, unknown> = {}) => {
 		remoteConfigSettings: undefined,
 		mode: "act",
 		planActSeparateModelsSetting: false,
+		localOnlyProviders: false,
 		...overrides,
 	} as any)
 }
 
 describe("useClinePassPromo", () => {
+	it.each([true, undefined])("disables all subscription actions when Local only is %s", async (localOnlyProviders) => {
+		mockExtensionState({ localOnlyProviders })
+		const { result } = renderHook(() => useClinePassPromo())
+		expect(result.current.isClinePassEnabled).toBe(false)
+		result.current.openSubscribePage()
+		result.current.openManageSubscriptionPage()
+		expect(await result.current.selectClinePassProvider()).toBe(false)
+		await result.current.switchToClinePassProvider()
+		expect(UiServiceClient.openUrl).not.toHaveBeenCalled()
+		expect(mockHandleModeFieldChange).not.toHaveBeenCalled()
+		expect(mockNavigateToSettings).not.toHaveBeenCalled()
+	})
 	beforeEach(() => {
 		vi.clearAllMocks()
 		vi.mocked(useClineAuth).mockReturnValue({ clineUser: null } as any)

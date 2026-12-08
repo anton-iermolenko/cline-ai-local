@@ -14,6 +14,7 @@ import {
 	getProviderAuthStorageId,
 	getValidClineCredentials,
 	hashSecret,
+	isLocalOnlyProvidersEnabledGlobally,
 	loginClineOAuth,
 	loginOcaOAuth,
 	loginOpenAICodex,
@@ -551,6 +552,9 @@ export class AuthService {
 	 * Persists credentials to providers.json.
 	 */
 	async createAuthRequest(strict = false): Promise<String> {
+		if (isLocalOnlyProvidersEnabledGlobally()) {
+			throw new Error("Cline sign-in is disabled while Local only is enabled.")
+		}
 		// In strict mode, don't open a new auth window if already authenticated
 		if (strict && this._authenticated) {
 			await this.sendAuthStatusUpdate()
@@ -598,6 +602,9 @@ export class AuthService {
 
 				// Convert and persist to providers.json
 				const authInfo = await this.credentialsToAuthInfo(credentials, "cline")
+				if (isLocalOnlyProvidersEnabledGlobally()) {
+					throw new Error("Cline sign-in is disabled while Local only is enabled.")
+				}
 				this._clineAuthInfo = authInfo
 				this._authenticated = true
 
@@ -869,6 +876,9 @@ export class AuthService {
 	 * This is called when the browser redirects back to the extension after OAuth.
 	 */
 	async handleAuthCallback(authorizationCode: string, provider: string): Promise<void> {
+		if (isLocalOnlyProvidersEnabledGlobally()) {
+			throw new Error("Cline sign-in is disabled while Local only is enabled.")
+		}
 		try {
 			// Exchange the authorization code for tokens using the Cline API
 			const apiBaseUrl = ClineEnv.config().apiBaseUrl
@@ -922,6 +932,9 @@ export class AuthService {
 				startedAt: sessionStartedAtMs,
 			}
 
+			if (isLocalOnlyProvidersEnabledGlobally()) {
+				throw new Error("Cline sign-in is disabled while Local only is enabled.")
+			}
 			this._clineAuthInfo = authInfo
 			this._authenticated = true
 
