@@ -560,13 +560,11 @@ describe.each([
 });
 
 it.each(
-	(["vllm", "llamacpp", "qengine"] as const).flatMap((providerId) =>
-		(providerId === "qengine" ? [false] : [true, false]).map(
-			(inputTokenCounting) => ({
-				providerId,
-				inputTokenCounting,
-			}),
-		),
+	(["vllm", "llamacpp"] as const).flatMap((providerId) =>
+		[true, false].map((inputTokenCounting) => ({
+			providerId,
+			inputTokenCounting,
+		})),
 	),
 )("streams $providerId through the real serializer (counting: $inputTokenCounting), preserves final usage and disables summary thinking", async ({
 	providerId,
@@ -670,11 +668,9 @@ it.each(
 	});
 	expect(
 		calls[chatIndex].body[
-			providerId === "qengine"
-				? "thinking_budget"
-				: providerId === "vllm"
-					? "thinking_token_budget"
-					: "reasoning_budget_tokens"
+			providerId === "vllm"
+				? "thinking_token_budget"
+				: "reasoning_budget_tokens"
 		],
 	).toBe(0);
 	expect(calls[chatIndex].body.stream_options).not.toHaveProperty(

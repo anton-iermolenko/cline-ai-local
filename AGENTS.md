@@ -47,3 +47,7 @@ Run workstation test suites with a fresh temporary `CLINE_DIR`. Fixtures that st
 Before every new commit, review the staged diff and commit message for secrets, personal paths, private hosts and saved session data; run a redacted local secret scan. Use repository-local author and committer identity `Anton I <inflyer@hotmail.com>`. Preserve existing published history unless a history rewrite is explicitly requested. The `fork` remote is the personal publishing destination; `origin` remains upstream. See `LOCAL_DEVELOPMENT.md` for the workflow.
 
 For user-facing fork changes, keep `docs/fork-differences.md` current and update the root README when the public feature set or positioning changes. Check merged history and the final implementation rather than relying on conversation memory. Replace superseded prototype descriptions instead of accumulating obsolete feature claims; keep routine fix details in the inventory rather than adding a new README headline for every commit.
+
+## Long workstation build handoff
+
+Start long builds in the background and provide the build command and log path. Ask the user to ping the chat when the build has finished; do not repeatedly poll, wait, or send unchanged progress updates. Resume artifact verification after that ping. Focused tests and short checks can run during the active turn.

@@ -771,7 +771,6 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		[
 			["vllm", "vLLM", "vllm"],
 			["llamacpp", "llama.cpp", "llama.cpp"],
-			["qengine", "QEngine", "qengine"],
 		] as const
 	).map(([id, name, engine]) => ({
 		id,
@@ -789,6 +788,19 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		},
 		metadata: { apiKeyOptional: true, localInferenceEngine: engine },
 	})),
+	{
+		id: "qengine",
+		name: "QEngine",
+		family: "anthropic",
+		protocol: "anthropic",
+		client: "anthropic",
+		description: "QEngine native messages and token-counting API",
+		docsUrl: "https://github.com/bpx03/QEngine/blob/main/docs/api.md",
+		modelsSourceUrl: "/v1/models",
+		apiKeyEnv: [],
+		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: 900000 },
+		metadata: { apiKeyOptional: true, localInferenceEngine: "qengine" },
+	},
 	{
 		// Keep the persisted provider ID and credentials compatible while the
 		// upstream catalog adopts the CoreWeave display name.

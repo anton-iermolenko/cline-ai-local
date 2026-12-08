@@ -386,7 +386,7 @@ describe("native per-model configuration slots", () => {
 	});
 });
 
-it("discovers QEngine limits and vision, persists separate profiles and uses estimated counting", async () => {
+it("discovers QEngine limits and vision, persists separate profiles and enables native counting", async () => {
 	const config = {
 		providerId: "qengine",
 		baseUrl: "http://qengine-fixture/v1",
@@ -420,7 +420,7 @@ it("discovers QEngine limits and vision, persists separate profiles and uses est
 	});
 	expect(store.getProviderConfig("qengine")?.localInference).toMatchObject({
 		contextWindow: 262144,
-		inputTokenCounting: false,
+		inputTokenCounting: true,
 	});
 	store.saveProviderSettings(
 		{
@@ -444,7 +444,7 @@ it("discovers QEngine limits and vision, persists separate profiles and uses est
 	const fresh = new ProviderSettingsManager({ filePath: store.getFilePath() });
 	expect(fresh.getLocalModelProfileId("qengine")).toBe("p1");
 	expect(fresh.getProviderConfig("qengine")?.localInference).toMatchObject({
-		inputTokenCounting: false,
+		inputTokenCounting: true,
 		maxOutputTokens: 4000,
 	});
 	expect(
@@ -453,6 +453,6 @@ it("discovers QEngine limits and vision, persists separate profiles and uses est
 	).toMatchObject({
 		thinking: false,
 		thinkingBudgetTokens: 0,
-		inputTokenCounting: false,
+		inputTokenCounting: true,
 	});
 });

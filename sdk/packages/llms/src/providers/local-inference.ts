@@ -29,6 +29,13 @@ export function normalizeLocalInferenceRequest(
 	settings = resolveLocalInferenceSettings(settings);
 	resolveLocalModelBudget(settings);
 	const out = { ...body };
+	if (engine === "qengine") {
+		// Count and generate the same native Messages payload. Server loop recovery
+		// can rewrite the prompt only during generation; Cline owns that recovery.
+		out.loop_guard = false;
+		// Native controls below own reasoning; avoid conflicting Anthropic SDK defaults.
+		delete out.thinking;
+	}
 	if (continueAssistantMessage) {
 		const messages = out.messages as
 			| { role?: string; content?: unknown }[]
@@ -135,11 +142,7 @@ export function normalizeLocalInferenceRequest(
 export function nativeCountingEnabled(options: NativeCountOptions): boolean {
 	// Native providers declare their count API; an explicit server capability can
 	// describe a deployment without it. A failed declared API never changes this.
-	// QEngine has no count endpoint matching its OpenAI chat template.
-	return (
-		options.engine !== "qengine" &&
-		options.settings.inputTokenCounting !== false
-	);
+	return options.settings.inputTokenCounting !== false;
 }
 
 /** Native controls still apply when a deployment declares no counting API. */
@@ -152,7 +155,11 @@ export function createLocalInferenceFetch(
 			input instanceof Request
 				? new Request(input, init)
 				: new Request(String(input), init);
-		if (!new URL(request.url).pathname.endsWith("/chat/completions"))
+		if (
+			!new URL(request.url).pathname.endsWith(
+				options.engine === "qengine" ? "/messages" : "/chat/completions",
+			)
+		)
 			return delegate(input, init);
 		const body = normalizeLocalInferenceRequest(
 			(await request.json()) as Record<string, unknown>,
@@ -177,8 +184,6 @@ export async function countLocalInferenceRequest(
 	signal: AbortSignal,
 	options: NativeCountOptions,
 ): Promise<RequestInputTokenCount> {
-	if (options.engine === "qengine")
-		throw new Error("QEngine has no OpenAI chat input counter");
 	signal = AbortSignal.any([
 		signal,
 		AbortSignal.timeout(options.timeoutMs ?? 900000),
@@ -216,7 +221,11 @@ export async function countLocalInferenceRequest(
 			},
 		);
 	const route =
-		engine === "vllm" ? "/tokenize" : "/v1/chat/completions/input_tokens";
+		engine === "qengine"
+			? "/v1/messages/count_tokens"
+			: engine === "vllm"
+				? "/tokenize"
+				: "/v1/chat/completions/input_tokens";
 	const response = await fetcher(localInferenceUrl(options.baseUrl, route), {
 		method: "POST",
 		headers,
@@ -263,7 +272,11 @@ export async function countLocalInferenceRequest(
 		throw new Error("Native counter returned invalid token IDs");
 	let liveContext =
 		raw.max_model_len ?? raw.context_window ?? raw.contextWindow;
-	if (engine === "llama.cpp" && liveContext === undefined) {
+	let serverInputLimit: number | undefined;
+	if (
+		(engine === "llama.cpp" || engine === "qengine") &&
+		liveContext === undefined
+	) {
 		const catalog = await fetcher(
 			localInferenceUrl(options.baseUrl, "/v1/models"),
 			{ headers, signal },
@@ -278,6 +291,11 @@ export async function countLocalInferenceRequest(
 			data?: Record<string, unknown>[];
 		};
 		const model = listing.data?.find((m) => m.id === body.model);
+		if (engine === "qengine") {
+			liveContext = model?.max_model_len;
+			if (model?.max_prompt_tokens != null)
+				serverInputLimit = integer(model.max_prompt_tokens, "prompt capacity");
+		}
 		const meta = model?.meta as Record<string, unknown> | undefined;
 		const args = (model?.status as { args?: string[] })?.args ?? [];
 		const arg = (key: string) =>
@@ -285,7 +303,7 @@ export async function countLocalInferenceRequest(
 		// Catalog context may be a per-model total; reject ambiguous parallel slots.
 		if (arg("--parallel") !== undefined && arg("--parallel") !== 1)
 			throw new Error("Cannot verify single-slot native context capacity");
-		liveContext = meta?.n_ctx ?? model?.context_window ?? arg("--ctx-size");
+		liveContext ??= meta?.n_ctx ?? model?.context_window ?? arg("--ctx-size");
 		const slot = arg("--kv-unified-per-slot");
 		if (slot && typeof liveContext === "number")
 			liveContext = Math.min(slot, liveContext);
@@ -301,6 +319,7 @@ export async function countLocalInferenceRequest(
 			contextWindow,
 			maxOutputTokens,
 			nativeCounting: true,
+			maxInputTokens: serverInputLimit,
 		}),
 		"input allowance",
 	);
@@ -315,6 +334,7 @@ export async function countLocalInferenceRequest(
 			model: body.model,
 			contextWindow,
 			maxOutputTokens,
+			maxInputTokens,
 			revision: raw.budget_revision ?? raw.model_revision,
 			settings,
 		}),
