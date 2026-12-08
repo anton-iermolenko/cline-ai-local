@@ -25,8 +25,8 @@ THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 EXTENSION_NAME = "klynt"
 EXTENSION_PUBLISHER = "aiermolenko"
 EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
-README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/docs/context-budget.svg",
-                 "assets/docs/progressive-historical-compression.svg", "assets/docs/rediscovery.svg")
+README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/docs/context-budget.png",
+                 "assets/docs/progressive-historical-compression.png", "assets/docs/rediscovery.png")
 
 
 def run(root, *args, env=None):

@@ -32,17 +32,17 @@ It started with a [code-server logging recursion fix](https://github.com/cline/c
 
 Start with the context budget. Normal output and a counting margin are reserved before allocating input. A preferred compacted checkpoint combines instruction/tool overhead, historical notes and recent original exchanges, leaving the remaining input capacity for new work. The hard compaction cap preserves a minimum growth reserve even when an automatic semantic checkpoint exceeds the preferred target.
 
-![Example context budget: a 100,000-token context reserves 10,000 output tokens and 129 margin/boundary tokens. A preferred 45,000-token checkpoint leaves 44,871 tokens of input growth, including a 13,334-token iteration reserve.](assets/docs/context-budget.svg)
+![Example context budget: a 100,000-token context reserves 10,000 output tokens and 129 margin/boundary tokens. A preferred 45,000-token checkpoint leaves 44,871 tokens of input growth, including a 13,334-token iteration reserve.](assets/docs/context-budget.png)
 
 The layout starts from capacity-based defaults and an instruction estimate. Native counters then measure the prepared request, including system instructions, tools, messages and serialization overhead; this actual count governs admission. Thinking is included in normal output, not reserved twice. [Budget formulas and limits](docs/compaction.md#how-the-context-budget-is-calculated).
 
 The native counted path uses **lossy hierarchical compaction**: summarize newly aged history into chronological notes, then merge adjacent notes only when their combined token budget becomes too large. The reducer prefers shallow pairs before repeatedly compressing an already condensed record. This keeps a bounded working history alongside recent original messages and the latest human instruction.
 
-![Progressive historical compression: independent window summaries become adjacent merged summaries, then higher-level summaries, while newer records arrive.](assets/docs/progressive-historical-compression.svg)
+![Progressive historical compression: independent window summaries become adjacent merged summaries, then higher-level summaries, while newer records arrive.](assets/docs/progressive-historical-compression.png)
 
 The tradeoff favors a simple continuation context and fresh evidence over routinely searching and expanding an archive of old observations. Some details will be lost from the summaries. When one matters again, the agent can inspect the relevant code, file, command result or page and bring a new observation into recent context. This **rediscovery** can also reveal that an earlier fact has changed; it requires an actual source check and is not automatic recall.
 
-![Rediscovery: detail decreases through summarization and merging, then can rise when the agent checks the source again. Without rediscovery, omitted detail remains outside the working context.](assets/docs/rediscovery.svg)
+![Rediscovery: detail decreases through summarization and merging, then can rise when the agent checks the source again. Without rediscovery, omitted detail remains outside the working context.](assets/docs/rediscovery.png)
 
 The working summaries are lossy; the saved transcript is retained separately. Designs described as lossless commonly preserve source records and retrieve selected detail into a smaller prompt. Archived evidence can still be stale, and either approach can miss relevant information. This fork includes bounded provenance and source references, but its ordinary continuation path does not depend on a general archive-search and summary-expansion system.
 

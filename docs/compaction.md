@@ -8,7 +8,7 @@ This guide describes the measured path used with native QEngine, vLLM and llama.
 
 ## How the context budget is calculated
 
-![Context allocation and thresholds for an illustrative 100,000-token native model request.](../assets/docs/context-budget.svg)
+![Context allocation and thresholds for an illustrative 100,000-token native model request.](../assets/docs/context-budget.png)
 
 The diagram uses an example configuration, not live measurements. Its numbers follow the shared budget calculation:
 
@@ -36,7 +36,7 @@ There is also a small continuity brief inside the existing summary, identifying 
 
 ## Incremental windows, then balanced consolidation
 
-![Chronological window summaries are combined into adjacent pairs, then into higher-level summaries as newer records are added.](../assets/docs/progressive-historical-compression.svg)
+![Chronological window summaries are combined into adjacent pairs, then into higher-level summaries as newer records are added.](../assets/docs/progressive-historical-compression.png)
 
 Numbers in the diagram identify historical summary windows, not individual chat messages. Colors indicate compression depth. Intermediate steps are omitted; six visible records are illustrative, not an implementation limit. A deeper level means another summarization pass, not a measured amount of information loss.
 
@@ -78,7 +78,7 @@ If counting disappears, its input allowance changes during the operation, an int
 
 ## Rediscovery brings useful detail back into recent context
 
-![Conceptual lifecycle: a source observation loses detail through summarization and merging, and a later source check can refresh detail before it is summarized again.](../assets/docs/rediscovery.svg)
+![Conceptual lifecycle: a source observation loses detail through summarization and merging, and a later source check can refresh detail before it is summarized again.](../assets/docs/rediscovery.png)
 
 The diagram is conceptual. Its vertical axis represents available detail about one fact in the working context, not a measured score, a guaranteed decay rate or overall model performance. A real summary may omit a fact immediately, preserve it for many rounds, or misstate it. Rediscovery can fail if the source is unavailable or the relevant detail is not found.
 
