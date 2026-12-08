@@ -5,7 +5,7 @@ import ChatView from "./components/chat/ChatView"
 import HistoryView from "./components/history/HistoryView"
 import MarketplaceView from "./components/marketplace/MarketplaceView"
 import McpView from "./components/mcp/configuration/McpConfigurationView"
-import { openClinePassSubscriptionIfPending } from "./components/onboarding/clinePassSubscribe"
+import { openClinePassSubscriptionIfPending, setPendingClinePassSubscribe } from "./components/onboarding/clinePassSubscribe"
 import OnboardingView from "./components/onboarding/OnboardingView"
 import SettingsView from "./components/settings/SettingsView"
 import WorktreesView from "./components/worktrees/WorktreesView"
@@ -26,6 +26,7 @@ const AppContent = () => {
 		settingsNavigationRequest,
 		showHistory,
 		showAccount,
+		localOnlyProviders = true,
 		showWorktrees,
 		showAnnouncement,
 		setShowAnnouncement,
@@ -54,19 +55,25 @@ const AppContent = () => {
 	}, [setShouldShowAnnouncement, setShowAnnouncement])
 
 	useEffect(() => {
-		if (!didHydrateState || showWelcome || !shouldShowAnnouncement || showAnnouncement) {
+		if (localOnlyProviders || !didHydrateState || showWelcome || !shouldShowAnnouncement || showAnnouncement) {
 			return
 		}
 		showUpdateAnnouncementModal()
-	}, [didHydrateState, showWelcome, shouldShowAnnouncement, showAnnouncement, showUpdateAnnouncementModal])
+	}, [localOnlyProviders, didHydrateState, showWelcome, shouldShowAnnouncement, showAnnouncement, showUpdateAnnouncementModal])
 
 	// Open the ClinePass subscription page once auth completes. Lives here (not in OnboardingView)
 	// because handleAuthCallback unmounts onboarding before the clineUser update arrives.
 	useEffect(() => {
-		if (clineUser?.uid) {
+		if (localOnlyProviders) {
+			setPendingClinePassSubscribe(false)
+		} else if (clineUser?.uid) {
 			openClinePassSubscriptionIfPending(clineUser.appBaseUrl)
 		}
-	}, [clineUser?.uid, clineUser?.appBaseUrl])
+	}, [localOnlyProviders, clineUser?.uid, clineUser?.appBaseUrl])
+
+	useEffect(() => {
+		if (localOnlyProviders && showAccount) hideAccount()
+	}, [localOnlyProviders, showAccount, hideAccount])
 
 	if (!didHydrateState) {
 		return null
@@ -78,7 +85,7 @@ const AppContent = () => {
 
 	return (
 		<div className="flex h-screen w-full flex-col">
-			{(accountSwitch || accountSwitchError) && !showAccount && (
+			{!localOnlyProviders && (accountSwitch || accountSwitchError) && !showAccount && (
 				<div className="z-50 bg-editor-background p-2 text-xs" role="status">
 					{accountSwitch
 						? accountSwitch.slow
@@ -91,7 +98,7 @@ const AppContent = () => {
 			{showHistory && <HistoryView onDone={hideHistory} />}
 			{showMarketplace && <MarketplaceView initialType={mcpTab ? "mcp" : undefined} onDone={closeMarketplaceView} />}
 			{showMcp && <McpView initialTab={mcpTab} onDone={closeMcpView} />}
-			{showAccount && (
+			{!localOnlyProviders && showAccount && (
 				<AccountView
 					activeOrganization={activeOrganization}
 					clineUser={clineUser}
@@ -103,8 +110,15 @@ const AppContent = () => {
 			{/* Do not conditionally load ChatView, it's expensive and there's state we don't want to lose (user input, disableInput, askResponse promise, etc.) */}
 			<ChatView
 				hideAnnouncement={hideAnnouncement}
-				isHidden={showSettings || showHistory || showMarketplace || showMcp || showAccount || showWorktrees}
-				showAnnouncement={showAnnouncement}
+				isHidden={
+					showSettings ||
+					showHistory ||
+					showMarketplace ||
+					showMcp ||
+					(!localOnlyProviders && showAccount) ||
+					showWorktrees
+				}
+				showAnnouncement={!localOnlyProviders && showAnnouncement}
 				showHistoryView={navigateToHistory}
 			/>
 		</div>

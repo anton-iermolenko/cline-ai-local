@@ -12,11 +12,15 @@ import {
 	isClineOrgIndividualInferenceSubscriptionMessage,
 	isClinePassLimitError,
 	isClinePassLimitMessage,
+	isLocalOnlyProvidersEnabledGlobally,
 } from "@cline/core";
 
 import { getClineEnvironmentConfig } from "@cline/shared";
 
 export { getClineOrgIndividualInferenceSubscriptionMessage };
+
+export const LOCAL_ONLY_ACCOUNT_MESSAGE =
+	"Cline account features are disabled while Local only is enabled. Choose a local provider in Settings.";
 
 export function getCliSubscriptionUrl(): string {
 	return new URL(
@@ -190,6 +194,15 @@ export function formatCliErrorMessage(
 	error: unknown,
 	options?: { modelId?: string },
 ): string {
+	if (
+		isLocalOnlyProvidersEnabledGlobally() &&
+		(isClinePassSubscriptionError(error) ||
+			isClineOrgIndividualInferenceSubscriptionErrorMessage(error) ||
+			isClinePassLimitErrorMessage(error) ||
+			isClineFreeModelLimitErrorMessage(error) ||
+			isClineFreePromotionEndedErrorMessage(error, options?.modelId))
+	)
+		return LOCAL_ONLY_ACCOUNT_MESSAGE;
 	if (isClinePassSubscriptionError(error)) {
 		return getCliNotSubscribedMessage();
 	}

@@ -8,7 +8,7 @@ import { UiServiceClient } from "@/services/grpc-client"
 
 export const ClineAccountInfoCard = ({ usageLink }: { usageLink?: string }) => {
 	const { clineUser } = useClineAuth()
-	const { navigateToAccount } = useExtensionState()
+	const { navigateToAccount, localOnlyProviders = true } = useExtensionState()
 	const { isLoginLoading, authStatusMessage, handleSignIn } = useClineSignIn()
 	const [didStartLogin, setDidStartLogin] = useState(false)
 
@@ -20,10 +20,10 @@ export const ClineAccountInfoCard = ({ usageLink }: { usageLink?: string }) => {
 	}
 
 	useEffect(() => {
-		if (didStartLogin && user) {
+		if (!localOnlyProviders && didStartLogin && user) {
 			navigateToAccount()
 		}
-	}, [didStartLogin, navigateToAccount, user])
+	}, [didStartLogin, navigateToAccount, user, localOnlyProviders])
 
 	const handleShowAccount = () => {
 		if (!usageLink) {
@@ -34,6 +34,8 @@ export const ClineAccountInfoCard = ({ usageLink }: { usageLink?: string }) => {
 			console.error("Failed to open usage link:", err)
 		})
 	}
+
+	if (localOnlyProviders) return null
 
 	return (
 		<div className="max-w-[600px]">

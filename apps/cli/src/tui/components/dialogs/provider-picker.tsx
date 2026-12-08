@@ -10,6 +10,7 @@ import {
 	saveLocalProviderOAuthCredentials,
 	saveLocalProviderSettings,
 	startClineDeviceAuth,
+	isLocalOnlyProvidersEnabledGlobally,
 } from "@cline/core";
 import { getClineEnvironmentConfig } from "@cline/shared";
 import type { ChoiceContext } from "@opentui-ui/dialog";
@@ -407,6 +408,11 @@ export function ClinePassSubscriptionContent(
 			buildClinePassSubscriptionPageUrl(getClineEnvironmentConfig().appBaseUrl),
 		[],
 	);
+	if (isLocalOnlyProvidersEnabledGlobally()) {
+		return (
+			<text content="Cline subscriptions are disabled while Local only is enabled." />
+		);
+	}
 
 	return (
 		<ClinePassBrowserPageContent

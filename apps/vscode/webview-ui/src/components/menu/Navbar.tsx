@@ -9,56 +9,71 @@ interface NavbarProps {
 }
 
 export const Navbar = ({ startNewTask }: NavbarProps) => {
-	const { navigateToHistory, navigateToSettings, navigateToAccount, navigateToMarketplace, navigateToChat } =
-		useExtensionState()
+	const {
+		navigateToHistory,
+		navigateToSettings,
+		navigateToAccount,
+		navigateToMarketplace,
+		navigateToChat,
+		localOnlyProviders = true,
+	} = useExtensionState()
 
 	const SETTINGS_TABS = useMemo(
-		() => [
-			{
-				id: "chat",
-				name: "Chat",
-				tooltip: "New Task",
-				icon: PlusIcon,
-				navigate: async () => {
-					try {
-						if (await startNewTask("navbar")) {
-							navigateToChat()
+		() =>
+			[
+				{
+					id: "chat",
+					name: "Chat",
+					tooltip: "New Task",
+					icon: PlusIcon,
+					navigate: async () => {
+						try {
+							if (await startNewTask("navbar")) {
+								navigateToChat()
+							}
+						} catch (error) {
+							console.error("Failed to clear task:", error)
 						}
-					} catch (error) {
-						console.error("Failed to clear task:", error)
-					}
+					},
 				},
-			},
-			{
-				id: "customize",
-				name: "Customize",
-				tooltip: "Customize",
-				icon: PuzzleIcon,
-				navigate: navigateToMarketplace,
-			},
-			{
-				id: "history",
-				name: "History",
-				tooltip: "History",
-				icon: HistoryIcon,
-				navigate: navigateToHistory,
-			},
-			{
-				id: "account",
-				name: "Account",
-				tooltip: "Account",
-				icon: UserCircleIcon,
-				navigate: navigateToAccount,
-			},
-			{
-				id: "settings",
-				name: "Settings",
-				tooltip: "Settings",
-				icon: SettingsIcon,
-				navigate: navigateToSettings,
-			},
+				{
+					id: "customize",
+					name: "Customize",
+					tooltip: "Customize",
+					icon: PuzzleIcon,
+					navigate: navigateToMarketplace,
+				},
+				{
+					id: "history",
+					name: "History",
+					tooltip: "History",
+					icon: HistoryIcon,
+					navigate: navigateToHistory,
+				},
+				{
+					id: "account",
+					name: "Account",
+					tooltip: "Account",
+					icon: UserCircleIcon,
+					navigate: navigateToAccount,
+				},
+				{
+					id: "settings",
+					name: "Settings",
+					tooltip: "Settings",
+					icon: SettingsIcon,
+					navigate: navigateToSettings,
+				},
+			].filter((tab) => tab.id !== "account" || !localOnlyProviders),
+		[
+			navigateToAccount,
+			navigateToChat,
+			navigateToHistory,
+			navigateToMarketplace,
+			navigateToSettings,
+			startNewTask,
+			localOnlyProviders,
 		],
-		[navigateToAccount, navigateToChat, navigateToHistory, navigateToMarketplace, navigateToSettings, startNewTask],
 	)
 
 	return (

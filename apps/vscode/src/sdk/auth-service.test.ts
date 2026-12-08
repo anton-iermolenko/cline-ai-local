@@ -9,7 +9,12 @@
 // - workos: prefix handling
 
 import path from "node:path"
-import { getValidClineCredentials, type ITelemetryService, type OAuthCredentials } from "@cline/core"
+import {
+	getValidClineCredentials,
+	isLocalOnlyProvidersEnabledGlobally,
+	type ITelemetryService,
+	type OAuthCredentials,
+} from "@cline/core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AuthService, type ClineAuthInfo, LogoutReason } from "./auth-service"
 
@@ -111,6 +116,7 @@ const mockLoginClineOAuth = vi.hoisted(() => vi.fn())
 
 // Mock @cline/core OAuth functions
 vi.mock("@cline/core", async () => ({
+	isLocalOnlyProvidersEnabledGlobally: vi.fn(() => false),
 	sdkDebug: () => {},
 	hashSecret: () => "hashed",
 	createOAuthClientCallbacks: (opts: {
@@ -247,6 +253,7 @@ describe("AuthService", () => {
 		mockProviderSettings.clear()
 		mockLastUsedProvider = undefined
 		vi.clearAllMocks()
+		vi.mocked(isLocalOnlyProvidersEnabledGlobally).mockReturnValue(false)
 	})
 
 	describe("singleton pattern", () => {
@@ -421,6 +428,33 @@ describe("AuthService", () => {
 	})
 
 	describe("createAuthRequest()", () => {
+		it("discards a login that finishes after Local only is enabled", async () => {
+			let finishLogin!: (credentials: OAuthCredentials) => void
+			const pendingLogin = new Promise<OAuthCredentials>((resolve) => {
+				finishLogin = resolve
+			})
+			mockLoginClineOAuth.mockImplementationOnce(async ({ callbacks }) => {
+				callbacks.onAuth({ url: "https://example.com/device" })
+				return pendingLogin
+			})
+			await authService.createAuthRequest()
+			vi.mocked(isLocalOnlyProvidersEnabledGlobally).mockReturnValue(true)
+			finishLogin(createTestOAuthCredentials())
+			await waitForCondition(() => vi.mocked(isLocalOnlyProvidersEnabledGlobally).mock.calls.length >= 2)
+			expect(mockProviderSettings.has("cline")).toBe(false)
+			expect(testAccess(authService)._authenticated).toBe(false)
+		})
+		it("blocks login and deep-link callbacks in Local only mode without touching credentials", async () => {
+			vi.mocked(isLocalOnlyProvidersEnabledGlobally).mockReturnValueOnce(true).mockReturnValueOnce(true)
+			const saved = { provider: "cline", auth: { accessToken: "saved-token" } }
+			mockProviderSettings.set("cline", saved)
+			await expect(authService.createAuthRequest()).rejects.toThrow("disabled while Local only is enabled")
+			await expect(authService.handleAuthCallback("pending-code", "google")).rejects.toThrow(
+				"disabled while Local only is enabled",
+			)
+			expect(mockLoginClineOAuth).not.toHaveBeenCalled()
+			expect(mockProviderSettings.get("cline")).toEqual(saved)
+		})
 		it("returns the SDK device auth instruction so the webview can display the browser confirmation code", async () => {
 			mockLoginClineOAuth.mockImplementationOnce(async ({ callbacks, useWorkOSDeviceAuth }) => {
 				expect(useWorkOSDeviceAuth).toBe(true)

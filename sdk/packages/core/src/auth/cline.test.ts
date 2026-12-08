@@ -1,15 +1,59 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as globalSettings from "../services/global-settings";
 import type { ClineOAuthCredentials } from "./cline";
 import {
 	completeClineDeviceAuth,
 	getValidClineCredentials,
 	loginClineOAuth,
+	startClineDeviceAuth,
 } from "./cline";
 
 const PROVIDER_OPTIONS = {
 	apiBaseUrl: "https://auth.example.com",
 };
 const ORIGINAL_FETCH = globalThis.fetch;
+
+beforeEach(() => {
+	vi.spyOn(
+		globalSettings,
+		"isLocalOnlyProvidersEnabledGlobally",
+	).mockReturnValue(false);
+});
+
+describe("Cline login in Local only mode", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		globalThis.fetch = ORIGINAL_FETCH;
+	});
+
+	it("blocks browser login, device start and a pending device completion before any network request", async () => {
+		vi.mocked(
+			globalSettings.isLocalOnlyProvidersEnabledGlobally,
+		).mockReturnValue(true);
+		const fetchMock = vi.fn();
+		globalThis.fetch = fetchMock as unknown as typeof fetch;
+		const onAuth = vi.fn();
+		await expect(
+			loginClineOAuth({
+				...PROVIDER_OPTIONS,
+				callbacks: { onAuth, onPrompt: async () => "" },
+			}),
+		).rejects.toThrow("disabled while Local only is enabled");
+		await expect(startClineDeviceAuth()).rejects.toThrow(
+			"disabled while Local only is enabled",
+		);
+		await expect(
+			completeClineDeviceAuth({
+				...PROVIDER_OPTIONS,
+				deviceCode: "pending",
+				expiresInSeconds: 300,
+				pollIntervalSeconds: 1,
+			}),
+		).rejects.toThrow("disabled while Local only is enabled");
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(onAuth).not.toHaveBeenCalled();
+	});
+});
 
 function toBase64Url(value: string): string {
 	return Buffer.from(value, "utf8").toString("base64url");

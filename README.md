@@ -12,7 +12,7 @@
 ### What this fork provides
 
 - **See your context budget.** QEngine, vLLM and llama.cpp settings distinguish server-reported defaults from your overrides. See how instructions, compaction, preserved recent history, output, safety margin, and new work share the total context.
-- **Choose local hosting providers.** The **Local only** setting defaults on in VS Code and CLI. Switch it off to restore the full provider list; saved configurations remain available.
+- **Choose local hosting providers.** The **Local only** setting defaults on in VS Code and CLI. It also disables Cline sign-in, account controls and subscription prompts. Switch it off to restore the full provider list and account features; saved configurations remain available.
 - **Count requests before sending.** On QEngine, vLLM and llama.cpp, native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work.
 - **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
 - **Compaction for local models.** Whole-message batches preserve findings and decisions. Retries and gradual reductions accommodate models that miss requested lengths or overgeneralize below output limits. Measured budgets guide retention; full saved history remains available.

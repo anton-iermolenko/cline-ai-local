@@ -77,6 +77,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 		banners,
 		welcomeBanners,
 		cloudSessionsEnabled,
+		localOnlyProviders = true,
 	} = useExtensionState()
 	const { handleFieldsChange } = useApiConfigurationHandlers()
 	const { isClinePassEnabled, isUsingClinePass, openSubscribePage, switchToClinePassProvider } = useClinePassPromo()
@@ -166,6 +167,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 	 */
 	const handleBannerAction = useCallback(
 		(action: BannerAction) => {
+			if (localOnlyProviders) return
 			switch (action.action) {
 				case BannerActionType.Link:
 					if (action.arg) {
@@ -217,7 +219,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 					console.warn("Unknown banner action:", action.action)
 			}
 		},
-		[handleFieldsChange, openRouterModels, navigateToSettings, navigateToSettingsModelPicker],
+		[handleFieldsChange, openRouterModels, navigateToSettings, navigateToSettingsModelPicker, localOnlyProviders],
 	)
 
 	/**
@@ -322,16 +324,16 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 			<WhatsNewModal
 				onBannerAction={handleBannerAction}
 				onClose={handleCloseWhatsNewModal}
-				open={showWhatsNewModal}
+				open={!localOnlyProviders && showWhatsNewModal}
 				version={version}
 				welcomeBanners={welcomeBanners}
 			/>
 			<div className="overflow-y-auto flex flex-col pb-2.5">
 				<HomeHeader shouldShowQuickWins={shouldShowQuickWins} />
-				{!showWhatsNewModal && (
+				{(localOnlyProviders || !showWhatsNewModal) && (
 					<>
-						<BannerCarousel banners={activeBanners} />
-						{cloudSessionsEnabled && <RunningCloudTasks />}
+						{!localOnlyProviders && <BannerCarousel banners={activeBanners} />}
+						{!localOnlyProviders && cloudSessionsEnabled && <RunningCloudTasks />}
 						{!shouldShowQuickWins && taskHistory.length > 0 && <HistoryPreview showHistoryView={showHistoryView} />}
 						{/* Quick launch worktree button */}
 						{isGitRepo && worktreesEnabled?.featureFlag && worktreesEnabled?.user && (
@@ -383,7 +385,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
 				)}
 			</div>
 			<SuggestedTasks shouldShowQuickWins={shouldShowQuickWins} />
-			{cloudSessionsEnabled && isVisible && (
+			{!localOnlyProviders && cloudSessionsEnabled && isVisible && (
 				<div className="mt-auto pt-2">
 					<TaskTargetPanel />
 				</div>

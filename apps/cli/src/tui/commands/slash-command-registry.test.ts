@@ -10,6 +10,20 @@ import {
 } from "./slash-command-registry";
 
 describe("slash command registry", () => {
+	it("hides account controls in Local only mode and restores them when disabled", () => {
+		expect(
+			resolveSlashCommand(
+				buildSlashCommandRegistry({ localOnlyProviders: true }),
+				"account",
+			),
+		).toBeUndefined();
+		expect(
+			resolveSlashCommand(
+				buildSlashCommandRegistry({ localOnlyProviders: false }),
+				"account",
+			)?.visible,
+		).toBe(true);
+	});
 	it("keeps TUI-local commands local even when runtime also advertises them", () => {
 		const registry = buildSlashCommandRegistry({
 			canFork: true,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as core from "@cline/core";
 import {
 	formatCliErrorMessage,
 	getCliClineFreeModelLimitMessage,
@@ -14,6 +15,25 @@ import {
 } from "./cline-pass-errors";
 
 describe("cline-pass-errors", () => {
+	beforeEach(() => {
+		vi.spyOn(core, "isLocalOnlyProvidersEnabledGlobally").mockReturnValue(
+			false,
+		);
+	});
+	afterEach(() => vi.restoreAllMocks());
+	it("replaces subscription requests with local provider guidance while keeping local errors intact", () => {
+		vi.mocked(core.isLocalOnlyProvidersEnabledGlobally).mockReturnValue(true);
+		expect(
+			formatCliErrorMessage(
+				"the user is not subscribed to required model plan",
+			),
+		).toBe(
+			"Cline account features are disabled while Local only is enabled. Choose a local provider in Settings.",
+		);
+		expect(formatCliErrorMessage(new Error("QEngine connection refused"))).toBe(
+			"QEngine connection refused",
+		);
+	});
 	it("recognizes both raw and formatted ClinePass subscription messages", () => {
 		expect(
 			isClinePassSubscriptionError(

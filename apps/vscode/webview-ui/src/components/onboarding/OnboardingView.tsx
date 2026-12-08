@@ -696,7 +696,7 @@ const OnboardingWelcomeFallback = () => {
 	return <WelcomeView />
 }
 
-const OnboardingView = () => {
+const CloudOnboardingView = () => {
 	const { status, models } = useOnboardingModels()
 
 	if (status === "loading") {
@@ -712,6 +712,11 @@ const OnboardingView = () => {
 	}
 
 	return <OnboardingViewContent onboardingModels={models} />
+}
+
+const OnboardingView = () => {
+	const { localOnlyProviders = true } = useExtensionState()
+	return localOnlyProviders ? <WelcomeView /> : <CloudOnboardingView />
 }
 
 export default OnboardingView

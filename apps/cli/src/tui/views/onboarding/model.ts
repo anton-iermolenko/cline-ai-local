@@ -122,9 +122,12 @@ export function canContinueLocalCliSetup(
 
 export function getMainMenuOptions(options?: {
 	isClinePassEnabled?: boolean;
+	localOnlyProviders?: boolean;
 }): MenuOption[] {
-	return MAIN_MENU.filter(
-		(option) => option.value !== "cline-pass" || options?.isClinePassEnabled,
+	return MAIN_MENU.filter((option) =>
+		options?.localOnlyProviders
+			? option.value === "byo"
+			: option.value !== "cline-pass" || options?.isClinePassEnabled,
 	);
 }
 

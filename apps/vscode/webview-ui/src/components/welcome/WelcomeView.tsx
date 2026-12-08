@@ -8,7 +8,7 @@ import { AccountServiceClient, StateServiceClient } from "@/services/grpc-client
 import { validateApiConfiguration } from "@/utils/validate"
 
 const WelcomeView = memo(() => {
-	const { apiConfiguration, mode } = useExtensionState()
+	const { apiConfiguration, mode, localOnlyProviders = true } = useExtensionState()
 	const [apiErrorMessage, setApiErrorMessage] = useState<string | undefined>(undefined)
 	const [showApiOptions, setShowApiOptions] = useState(false)
 	const [isLoading, setIsLoading] = useState(false)
@@ -16,6 +16,7 @@ const WelcomeView = memo(() => {
 	const disableLetsGoButton = apiErrorMessage != null
 
 	const handleLogin = () => {
+		if (localOnlyProviders) return
 		setIsLoading(true)
 		AccountServiceClient.accountLoginClicked(EmptyRequest.create())
 			.catch((err) => console.error("Failed to get login URL:", err))
@@ -53,21 +54,27 @@ const WelcomeView = memo(() => {
 					create new tools and extend my own capabilities.
 				</p>
 
-				<p className="text-(--vscode-descriptionForeground)">
-					Sign up for an account to get started for free, or use an API key that provides access to models like Claude
-					Sonnet.
-				</p>
+				{localOnlyProviders ? (
+					<p>Choose your local model server to get started. No Cline account is required.</p>
+				) : (
+					<>
+						<p className="text-(--vscode-descriptionForeground)">
+							Sign up for an account to get started for free, or use an API key that provides access to models like
+							Claude Sonnet.
+						</p>
 
-				<VSCodeButton appearance="primary" className="w-full mt-1" disabled={isLoading} onClick={handleLogin}>
-					Get Started for Free
-					{isLoading && (
-						<span className="ml-1 animate-spin">
-							<span className="codicon codicon-refresh" />
-						</span>
-					)}
-				</VSCodeButton>
+						<VSCodeButton appearance="primary" className="w-full mt-1" disabled={isLoading} onClick={handleLogin}>
+							Get Started for Free
+							{isLoading && (
+								<span className="ml-1 animate-spin">
+									<span className="codicon codicon-refresh" />
+								</span>
+							)}
+						</VSCodeButton>
+					</>
+				)}
 
-				{!showApiOptions && (
+				{!localOnlyProviders && !showApiOptions && (
 					<VSCodeButton
 						appearance="secondary"
 						className="mt-2.5 w-full"
@@ -77,9 +84,9 @@ const WelcomeView = memo(() => {
 				)}
 
 				<div className="mt-4.5">
-					{showApiOptions && (
+					{(localOnlyProviders || showApiOptions) && (
 						<div>
-							<ApiOptions currentMode={mode} showModelOptions={false} />
+							<ApiOptions currentMode={mode} showModelOptions={localOnlyProviders} />
 							<VSCodeButton className="mt-0.75" disabled={disableLetsGoButton} onClick={handleSubmit}>
 								Let's go!
 							</VSCodeButton>

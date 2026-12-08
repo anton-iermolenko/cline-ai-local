@@ -1,6 +1,7 @@
 import {
 	fetchClineRecommendedModels,
 	getProviderConfigFields,
+	isLocalOnlyProvidersEnabledGlobally,
 	Llms,
 	ProviderSettingsManager,
 	refreshProviderModelsFromSource,
@@ -140,7 +141,10 @@ function providerToExistingProviderOptions(input: {
 	dialog: DialogActions;
 	termHeight: number;
 }): ExistingProviderOption[] {
-	if (input.providerId !== "cline-pass") {
+	if (
+		input.providerId !== "cline-pass" ||
+		isLocalOnlyProvidersEnabledGlobally()
+	) {
 		return [];
 	}
 

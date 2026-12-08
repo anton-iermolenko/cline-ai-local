@@ -17,6 +17,20 @@ import {
 } from "./model";
 
 describe("onboarding model helpers", () => {
+	it("offers local provider setup without cloud sign-in or subscriptions in Local only mode", () => {
+		expect(
+			getMainMenuOptions({
+				localOnlyProviders: true,
+				isClinePassEnabled: true,
+			}).map((option) => option.value),
+		).toEqual(["byo"]);
+		expect(
+			getMainMenuOptions({
+				localOnlyProviders: false,
+				isClinePassEnabled: true,
+			}).map((option) => option.value),
+		).toContain("cline");
+	});
 	it("hides ClinePass from the main menu unless its feature flag is enabled", () => {
 		expect(
 			getMainMenuOptions().some((option) => option.value === "cline-pass"),

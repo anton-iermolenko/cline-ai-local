@@ -88,6 +88,8 @@ export function readGlobalSettings(): ReturnType<
 	}
 }
 
+export { isLocalOnlyProvidersEnabledGlobally } from "../../../../sdk/packages/core/src/services/global-settings"
+
 export type GlobalCompactionStrategy = "basic" | "agentic"
 
 export function readCompactionStrategyGlobally(): GlobalCompactionStrategy {

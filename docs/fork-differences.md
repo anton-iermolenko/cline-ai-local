@@ -6,7 +6,7 @@ The initial audit reviewed all 61 non-merge commits in the local `origin/main..l
 
 ## Model configuration and context visibility
 
-**Local only** defaults on in VS Code **Settings → Features → Advanced** and CLI **Settings → General** (`/settings`). It limits provider pickers to QEngine, vLLM, llama.cpp, Ollama, LM Studio, LiteLLM and OpenAI Compatible. Turn it off for the full catalog. The shared `localOnlyProviders` global preference controls visibility; backend implementations, saved credentials and explicit provider selections remain available.
+**Local only** defaults on in VS Code **Settings → Features → Advanced** and CLI **Settings → General** (`/settings`). It limits provider pickers to QEngine, vLLM, llama.cpp, Ollama, LM Studio, LiteLLM and OpenAI Compatible. It also hides Cline account controls, cloud sign-in onboarding and subscription promotions, and blocks Cline login initiation, device authorization completion and extension auth callbacks. Turn it off for the full catalog and account features. The shared `localOnlyProviders` global preference preserves backend implementations, saved credentials and explicit provider selections; enabling it does not sign out or erase an existing account. Local only limits these UI and login features; it does not enforce network isolation.
 
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |

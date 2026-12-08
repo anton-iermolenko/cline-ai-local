@@ -187,10 +187,12 @@ export function buildSlashCommandRegistry(input: {
 	workflowSlashCommands?: InteractiveSlashCommand[];
 	additionalSlashCommands?: InteractiveSlashCommand[];
 	canFork?: boolean;
+	localOnlyProviders?: boolean;
 }): SlashCommandRegistry {
 	const byName = new Map<string, SlashCommandRegistryEntry>();
 
 	for (const command of TUI_LOCAL_COMMANDS) {
+		if (command.name === "account" && input.localOnlyProviders) continue;
 		const isFork = command.name === "fork";
 		const visible =
 			(command.visible ?? true) && (!isFork || input.canFork === true);

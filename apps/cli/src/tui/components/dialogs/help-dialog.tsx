@@ -1,4 +1,5 @@
 // @jsxImportSource @opentui/react
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialogKeyboard } from "@opentui-ui/dialog/react";
 import { useDialogPalette } from "../../hooks/use-theme";
@@ -272,7 +273,10 @@ export function HelpDialogContent(props: ChoiceContext<void>) {
 		<box flexDirection="column" paddingX={1}>
 			<scrollbox flexGrow={1}>
 				<box flexDirection="column">
-					{HELP_ROWS.map((row) => {
+					{HELP_ROWS.filter(
+						(row) =>
+							row.id !== "c-account" || !isLocalOnlyProvidersEnabledGlobally(),
+					).map((row) => {
 						if (row.kind === "spacer") {
 							return <text key={row.id}> </text>;
 						}

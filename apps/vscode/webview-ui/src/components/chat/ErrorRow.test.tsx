@@ -6,6 +6,7 @@ import ErrorRow from "./ErrorRow"
 const mockSetUserOrganization = vi.hoisted(() => vi.fn())
 const mockUpdateApiConfigurationProto = vi.hoisted(() => vi.fn())
 const mockNavigateToSettingsModelPicker = vi.hoisted(() => vi.fn())
+const mockLocalOnly = vi.hoisted(() => ({ enabled: false }))
 const mockApiConfiguration = vi.hoisted(() => ({
 	planModeApiProvider: "cline-pass",
 	actModeApiProvider: "cline-pass",
@@ -28,6 +29,7 @@ vi.mock("@/context/ClineAuthContext", () => ({
 
 vi.mock("@/context/ExtensionStateContext", () => ({
 	useExtensionState: () => ({
+		localOnlyProviders: mockLocalOnly.enabled,
 		apiConfiguration: mockApiConfiguration,
 		mode: "act",
 		providerModelsByProvider: {},
@@ -87,6 +89,7 @@ describe("ErrorRow", () => {
 	}
 
 	beforeEach(() => {
+		mockLocalOnly.enabled = false
 		vi.clearAllMocks()
 		mockSetUserOrganization.mockResolvedValue(true)
 		mockUpdateApiConfigurationProto.mockResolvedValue({})
@@ -96,6 +99,16 @@ describe("ErrorRow", () => {
 		render(<ErrorRow errorType="error" message={mockMessage} />)
 
 		expect(screen.getByText("Test error message")).toBeInTheDocument()
+	})
+
+	it.each(["cline", "cline-pass"])("suppresses %s login and billing prompts in Local only mode", async (providerId) => {
+		mockLocalOnly.enabled = true
+		const { ClineError } = await import("../../../../src/services/error/ClineError")
+		vi.mocked(ClineError.parse).mockReturnValue({ providerId, isErrorType: () => false } as any)
+		render(<ErrorRow apiRequestFailedMessage="Sign in or subscribe" errorType="error" message={mockMessage} />)
+		expect(screen.getByText(/Cline account features are disabled/)).toBeInTheDocument()
+		expect(screen.queryByText("Sign in to Cline")).not.toBeInTheDocument()
+		expect(screen.queryByTestId("entitlement-error")).not.toBeInTheDocument()
 	})
 
 	it("renders mistake limit reached error", () => {
