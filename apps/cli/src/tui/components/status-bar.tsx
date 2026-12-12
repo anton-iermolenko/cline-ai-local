@@ -108,7 +108,7 @@ export function resolveModelDisplayName(config: {
 	localModelProfile?: "default" | "p1" | "p2";
 }): string {
 	let displayName = config.modelId;
-	if (isLocalHostingProvider(config.providerId)) {
+	if (isLocalHostingProvider(config.providerId ?? "")) {
 		const profile = config.localModelProfile;
 		displayName += ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile ?? "default"]})`;
 	}
