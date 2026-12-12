@@ -7,24 +7,39 @@ on:
             - local-main
         paths:
             - "sdk/**"
+            - "scripts/**"
             - "apps/cli/**"
             - "apps/cline-hub/**"
             - "package.json"
             - "bun.lock"
             - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
+            - ".github/workflows/ai-local-github-release.yml"
+            - "local/**"
     workflow_dispatch:
+        inputs:
+            full_upstream_checks:
+                description: Also test desktop app and SDK publishing contracts
+                type: boolean
+                default: false
     pull_request:
         paths:
             - "sdk/**"
+            - "scripts/**"
             - "apps/cli/**"
             - "apps/cline-hub/**"
             - "package.json"
             - "bun.lock"
             - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
+            - ".github/workflows/ai-local-github-release.yml"
+            - "local/**"
     workflow_call:
         inputs:
+            full_upstream_checks:
+                description: Also test desktop app and SDK publishing contracts
+                type: boolean
+                default: false
             source_ref:
                 description: Exact source ref to validate for a release
                 required: false
@@ -36,6 +51,9 @@ concurrency:
 
 permissions:
     contents: read
+
+env:
+    FULL_UPSTREAM_CHECKS: ${{ github.repository == 'cline/cline' || inputs.full_upstream_checks == true }}
 
 defaults:
     run:
@@ -50,17 +68,23 @@ jobs:
         name: Quality Checks
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ inputs.source_ref || github.ref }}
 
+            - name: Setup Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: "24.x"
+                  package-manager-cache: false
+
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.2"
 
             - name: Install dependencies
-              run: bun install
+              run: bun install --frozen-lockfile
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -91,29 +115,30 @@ jobs:
             PY_PYTHON3: "3.12"
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ inputs.source_ref || github.ref }}
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.2"
 
             - name: Setup Node.js
-              uses: actions/setup-node@v4
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:
                   node-version: ${{ matrix.node-version }}
+                  package-manager-cache: false
 
             # Hook integration tests execute real Python scripts. Do not depend on
             # the hosted image's launcher/store aliases or automatic installation.
             - name: Setup Python for hook tests
-              uses: actions/setup-python@v5
+              uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
               with:
                   python-version: "3.12"
 
             - name: Install dependencies
-              run: bun install
+              run: bun install --frozen-lockfile
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -139,7 +164,7 @@ jobs:
               run: bun -F './sdk/packages/**' test
 
             - name: Run Desktop Sidecar Tests
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'ubuntu-latest' }}
+              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'ubuntu-latest' }}
               run: |
                   bun -F @cline/code test:sidecar
                   bun -F @cline/code test:sidecar-startup
@@ -149,11 +174,11 @@ jobs:
               run: bun -F @cline/code test:sidecar-startup --test-name-pattern "standalone CLI"
 
             - name: Run Desktop Settings UI Tests
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' }}
+              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' }}
               run: bun -F @cline/code test:settings-ui
 
             - name: Run Desktop Chat UI Tests
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' }}
+              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' }}
               run: bun -F @cline/code test:chat-ui
 
             - name: Smoke test SQLite under Node
@@ -166,9 +191,9 @@ jobs:
               run: bun -F @cline/cli test:e2e:cli:tui
 
             - name: Verify packages are publishable
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && steps.build_cli_step.outcome == 'success' && matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' }}
+              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' && steps.build_cli_step.outcome == 'success' && matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' }}
               run: bun sdk/scripts/check-publish.ts
 
             - name: Smoke test packed UI package
-              if: ${{ !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' }}
+              if: ${{ env.FULL_UPSTREAM_CHECKS == 'true' && !cancelled() && steps.build_sdk_step.outcome == 'success' && matrix.os == 'ubuntu-latest' && matrix.node-version == '24.x' }}
               run: bun sdk/packages/ui/scripts/smoke-package.ts

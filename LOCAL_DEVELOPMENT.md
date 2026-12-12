@@ -25,16 +25,27 @@ git merge --no-ff fix/topic
 git worktree remove ../cline-topic
 ```
 
-Retain the feature branch for review and possible upstream submission. Do not force-remove a worktree containing uncommitted or needed ignored files. Preserve that material before cleanup. Avoid committing per-machine release metadata, helper configuration, credentials, binaries or generated dependencies.
+Retain active work branches for review. Prune obsolete branches after integration into `local-main`. Do not force-remove a worktree containing uncommitted or needed ignored files. Preserve that material before cleanup. Avoid committing per-machine release metadata, helper configuration, credentials, binaries or generated dependencies.
 
 ## Fork GitHub Actions
 
 Keep `sdk-test`, `ext-vscode-test`, `ext-vscode-test-e2e`, and `desktop-test`
-enabled. Their existing `main` triggers also accept `local-main`; PR change
-filters and manual test runs remain available. SDK checks include CLI, Hub and
-root dependency changes. These workflows build and test without publishing.
-Qlty coverage uploads are restricted to the upstream repository because forks
-do not have its service token. Test coverage artifacts remain available on GitHub.
+enabled. SDK/CLI and extension suites run for their source, shared build scripts,
+dependency, release-helper and workflow changes; documentation-only pushes skip
+these builds. PR change detection and manual test runs remain available.
+
+Active actions use verified, immutable Node 24-based action commits. Bun stays
+pinned to 1.4.2. SDK tests run on Linux and Windows with Node 24; release packaging
+retains Node 22 as the supported build baseline. Update action pins from official
+releases and check their `action.yml` runtimes rather than changing `node-version`
+to suppress action-runtime warnings.
+
+For this CLI/VSIX fork, full desktop UI/sidecar and npm package publishing-contract
+checks are optional via `sdk-test`'s `full_upstream_checks` manual input. The Windows
+standalone CLI plugin-resource test, SDK/CLI/Hub tests, SQLite smoke test and terminal
+end-to-end tests remain required. `desktop-test` stays available manually in the
+fork; upstream retains automatic desktop installer checks. Qlty uploads remain
+upstream-only; fork coverage artifacts remain available on GitHub.
 
 The test workflows share the `ci-quiet-period` GitHub environment. Configure its
 **Wait timer** in repository **Settings > Environments** to choose the quiet
@@ -55,7 +66,15 @@ workflows remain enabled independently of CI.
 
 Keep the fork-specific **AI Local GitHub Release** workflow enabled on
 `anton-iermolenko/cline-ai-local`. It publishes CLI and VSIX assets to GitHub
-Releases when an annotated fork release tag is pushed.
+Releases when an annotated fork release tag is pushed. Release validation reuses
+successful SDK, extension unit/integration and extension end-to-end runs for the
+exact tagged commit instead of starting another matrix. Failed, cancelled or
+missing checks block publication. Release retries are serialized per tag.
+
+Keep only `local-main` and active work branches in the fork. Upstream development
+branches belong to the `origin` remote, not copied fork heads. Push `local-main`
+explicitly and prune integrated work branches. Release checkout fetches only the
+release tag, `local-main` ancestry and upstream `main`; it never fetches all heads.
 
 ## Native local model settings
 

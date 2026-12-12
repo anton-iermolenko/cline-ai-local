@@ -5,6 +5,16 @@ on:
         branches:
             - main
             - local-main
+        paths:
+            - "sdk/packages/**"
+            - "scripts/**"
+            - "apps/vscode/**"
+            - "package.json"
+            - "bun.lock"
+            - "local/**"
+            - ".github/workflows/ext-vscode-test.yml"
+            - ".github/workflows/ext-vscode-test-e2e.yml"
+            - ".github/workflows/ai-local-github-release.yml"
     workflow_dispatch:
     pull_request:
         branches:
@@ -36,10 +46,10 @@ jobs:
               if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call'
               run: echo "run_all=true" >> "$GITHUB_OUTPUT"
 
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               if: steps.force.outputs.run_all != 'true'
 
-            - uses: dorny/paths-filter@v3
+            - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
               if: steps.force.outputs.run_all != 'true'
               id: filter
               with:
@@ -57,6 +67,12 @@ jobs:
                           - 'apps/vscode/webview-ui/package.json'
                           # Root bun lockfile is authoritative for the whole workspace (incl. apps/vscode).
                           - 'bun.lock'
+                          - 'package.json'
+                          - 'scripts/**'
+                          - 'local/**'
+                          - '.github/workflows/ext-vscode-test.yml'
+                          - '.github/workflows/ext-vscode-test-e2e.yml'
+                          - '.github/workflows/ai-local-github-release.yml'
                           # SDK source packages are local workspace symlinks (@cline/*), so SDK changes affect the build.
                           - 'sdk/packages/**'
                           - 'apps/vscode/buf.yaml'
@@ -80,6 +96,12 @@ jobs:
                           - 'apps/vscode/package.json'
                           # Root bun lockfile is authoritative for the whole workspace (incl. apps/vscode).
                           - 'bun.lock'
+                          - 'package.json'
+                          - 'scripts/**'
+                          - 'local/**'
+                          - '.github/workflows/ext-vscode-test.yml'
+                          - '.github/workflows/ext-vscode-test-e2e.yml'
+                          - '.github/workflows/ai-local-github-release.yml'
                           # SDK source packages are local workspace symlinks (@cline/*), so SDK changes affect the build.
                           - 'sdk/packages/**'
                           - 'apps/vscode/buf.yaml'
@@ -99,10 +121,10 @@ jobs:
             working-directory: apps/vscode
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.2"
 
@@ -151,10 +173,10 @@ jobs:
                 working-directory: apps/vscode
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.2"
 
@@ -193,7 +215,7 @@ jobs:
 
             - name: Cache VS Code test runtime
               if: runner.os == 'Windows'
-              uses: actions/cache@v4
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: .vscode-test
                   key: vscode-test-runtime-${{ runner.os }}-${{ env.VSCODE_TEST_VERSION }}
@@ -222,11 +244,7 @@ jobs:
 
             - name: Cloud session boundary (local Hub)
               if: ${{ !cancelled() && steps.build_step.outcome == 'success' && runner.os == 'Linux' }}
-              working-directory: .
-              run: |
-                  bun run build:sdk
-                  cd apps/vscode
-                  bun run test:cloud
+              run: bun run test:cloud
 
             - name: Unit Tests (bun) - Linux
               id: unit_tests_linux
@@ -282,7 +300,7 @@ jobs:
                   bun run test:coverage
 
             - name: Save Coverage Reports
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               # Only upload artifacts on Linux - We only need coverage from one OS
               if: runner.os == 'Linux'
               with:
@@ -299,10 +317,10 @@ jobs:
             working-directory: apps/vscode
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: "1.4.2"
 
@@ -342,7 +360,7 @@ jobs:
               run: bun run test:tp-orchestrator -- tests/specs/ --count=1 --coverage
 
             - name: Save Coverage Reports
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                 name: test-platform-integration-core-coverage
                 path: apps/vscode/coverage/**/lcov.info
@@ -400,11 +418,11 @@ jobs:
         # Upstream coverage service credentials are unavailable in forks.
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Download unit tests coverage reports
               if: needs.detect-changes.outputs.vscode == 'true'
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: pr-coverage-reports
                   path: apps/vscode
@@ -432,7 +450,7 @@ jobs:
 
             - name: Download test platform integration core coverage artifact
               if: needs.detect-changes.outputs.testing_platform == 'true'
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               continue-on-error: true
               id: download-integration-coverage
               with:
