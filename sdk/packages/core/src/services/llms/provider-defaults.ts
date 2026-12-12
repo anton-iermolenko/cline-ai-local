@@ -1,3 +1,4 @@
+import { isLocalHostingProvider } from "@cline/shared";
 import { discoverLocalInferenceModels } from "../providers/local-inference-discovery";
 /** biome-ignore-all lint/style/noNonNullAssertion: static */
 
@@ -151,7 +152,11 @@ async function mergeKnownModels(
 	userKnownModels: Record<string, ModelInfo> = {},
 ): Promise<Record<string, ModelInfo>> {
 	if (providerId === "litellm") {
-		return Llms.sortModelsByReleaseDate(privateModels);
+		return Llms.sortModelsByReleaseDate({
+			...publicModels,
+			...privateModels,
+			...userKnownModels,
+		});
 	}
 
 	const generatedProviderModels = await loadGeneratedProviderModels();
@@ -695,11 +700,7 @@ async function getPublicProviderModels(
 	modelCatalog: ModelCatalogConfig | undefined,
 	config: ProviderConfig,
 ): Promise<Record<string, ModelInfo>> {
-	if (
-		providerId === "vllm" ||
-		providerId === "llamacpp" ||
-		providerId === "qengine"
-	)
+	if (isLocalHostingProvider(providerId))
 		return discoverLocalInferenceModels(config);
 	const collection = Llms.MODEL_COLLECTIONS_BY_PROVIDER_ID[providerId];
 	const sourceUrl = resolveModelsSourceUrl(

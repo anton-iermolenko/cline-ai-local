@@ -8,10 +8,10 @@ const mocks = vi.hoisted(() => ({
 	localOnly: true,
 }));
 
-vi.mock("@cline/core", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@cline/core")>();
+vi.mock("@cline/core", () => {
+
 	return {
-		...actual,
+
 		listLocalProviders: mocks.listLocalProviders,
 		isLocalOnlyProvidersEnabledGlobally: () => mocks.localOnly,
 	};
@@ -36,6 +36,7 @@ it("filters interactive pickers by default and restores the full list when disab
 	);
 	const providers = [
 		"qengine",
+		"ninfer",
 		"vllm",
 		"llamacpp",
 		"ollama",
@@ -52,7 +53,7 @@ it("filters interactive pickers by default and restores the full list when disab
 	mocks.localOnly = true;
 	expect(
 		(await listSelectableProviders({} as never)).providers.map((p) => p.id),
-	).toEqual(providers.slice(0, 7).map((p) => p.id));
+	).toEqual(providers.slice(0, 8).map((p) => p.id));
 	expect((await listLocalProviders({} as never)).providers).toEqual(providers);
 	mocks.localOnly = false;
 	expect((await listSelectableProviders({} as never)).providers).toEqual(

@@ -1,5 +1,6 @@
 import type { ProviderSettingsManager } from "@cline/core";
 import {
+	isLocalHostingProvider,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
 	type LocalModelProfileId,
 } from "@cline/shared";
@@ -12,11 +13,7 @@ export const LOCAL_MODEL_PROFILES = [
 ] as const;
 
 export function isNativeLocalProvider(providerId: string): boolean {
-	return (
-		providerId === "vllm" ||
-		providerId === "llamacpp" ||
-		providerId === "qengine"
-	);
+	return isLocalHostingProvider(providerId);
 }
 
 export function nextLocalModelProfile(

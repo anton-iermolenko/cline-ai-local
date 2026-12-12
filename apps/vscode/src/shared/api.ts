@@ -6,6 +6,7 @@ export type ApiProvider =
 	| "vllm"
 	| "llamacpp"
 	| "qengine"
+	| "ninfer"
 	| "anthropic"
 	| "claude-code"
 	| "openrouter"

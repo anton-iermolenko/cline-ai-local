@@ -18,6 +18,7 @@ import {
 	applyLocalModelProfile,
 	buildClineSystemPrompt,
 	hasRuntimeConfigExtension,
+	isLocalHostingProvider,
 } from "@cline/shared";
 import { version as corePackageVersion } from "../../package.json";
 import {
@@ -196,9 +197,7 @@ function buildProviderConfig(
 	defaultFetch?: typeof fetch,
 ): ProviderConfig {
 	const stored = providerSettingsManager.getProviderSettings(config.providerId);
-	const nativeSettings = ["vllm", "llamacpp", "qengine"].includes(
-		config.providerId,
-	)
+	const nativeSettings = isLocalHostingProvider(config.providerId)
 		? providerSettingsManager.getLocalModelSettings(
 				config.providerId,
 				config.modelId,
@@ -258,7 +257,7 @@ function buildProviderConfig(
 	const providerConfig: ProviderConfig = {
 		...toProviderConfig(settings),
 		...(sessionProviderConfig ?? {}),
-		...(["vllm", "llamacpp", "qengine"].includes(config.providerId)
+		...(isLocalHostingProvider(config.providerId)
 			? {
 					localInference:
 						(sessionProviderConfig?.modelId === config.modelId
@@ -283,14 +282,29 @@ function buildProviderConfig(
 	if (resolvedFetch) {
 		providerConfig.fetch = resolvedFetch;
 	}
-	if (["vllm", "llamacpp", "qengine"].includes(config.providerId)) {
+	if (
+		isLocalHostingProvider(config.providerId) &&
+		(nativeSettings ||
+			providerConfig.localInference ||
+			["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId))
+	) {
 		providerConfig.localInference = applyLocalModelProfile(
 			providerConfig.localInference ?? {},
 			nativeSettings?.profileId ??
 				providerConfig.localInference?.profileId ??
 				"default",
 		);
-		const local = providerConfig.localInference ?? {};
+		const previousModel = providerConfig.knownModels?.[config.modelId];
+		const local = {
+			...providerConfig.localInference,
+			contextWindow:
+				providerConfig.localInference?.contextWindow ??
+				previousModel?.contextWindow,
+			inputTokenCounting:
+				providerConfig.localInference?.inputTokenCounting ??
+				["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId),
+		};
+		providerConfig.localInference = local;
 		providerConfig.modelId = config.modelId;
 		providerConfig.maxOutputTokens = local.maxOutputTokens;
 		providerConfig.maxInputTokens = local.maxInputTokens;
@@ -636,7 +650,8 @@ export async function prepareLocalRuntimeBootstrap(
 	const config: CoreSessionConfig = {
 		...baseConfig,
 		providerConfig,
-		...(["vllm", "llamacpp", "qengine"].includes(baseConfig.providerId)
+		...(isLocalHostingProvider(baseConfig.providerId) &&
+		providerConfig.localInference
 			? {
 					maxTokensPerTurn: providerConfig.localInference?.maxOutputTokens,
 					temperature: providerConfig.localInference?.temperature,

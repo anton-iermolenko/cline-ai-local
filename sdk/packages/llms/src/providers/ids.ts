@@ -31,6 +31,7 @@ export enum BUILT_IN_PROVIDER {
 	VLLM = "vllm",
 	LLAMACPP = "llamacpp",
 	QENGINE = "qengine",
+	NINFER = "ninfer",
 	// OpenAI-compatible
 	DEEPSEEK = "deepseek",
 	XAI = "xai",

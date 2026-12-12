@@ -10,7 +10,7 @@ import {
 	writeModelsFileSync,
 } from "@cline/core"
 import { getGeneratedModelsForProvider, MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@cline/llms"
-import { ModelCapabilitySchema, resolveLocalModelBudget } from "@cline/shared"
+import { isLocalHostingProvider, ModelCapabilitySchema, resolveLocalModelBudget } from "@cline/shared"
 import { type ApiConfiguration, type ApiProvider, type ModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
 import { Logger } from "@shared/services/Logger"
 import { getProviderModelIdKey } from "@shared/storage/provider-keys"
@@ -617,8 +617,7 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 	const existing = getProviderSettings(providerId)
 	const next: ProviderSettingsRecord = { ...existing }
 	if (patch.localInference !== undefined || patch.localInferenceProfile !== undefined) {
-		if (!["vllm", "llamacpp", "qengine"].includes(providerId.toString()))
-			throw new Error("Native model controls require a local provider")
+		if (!isLocalHostingProvider(providerId.toString())) throw new Error("Native model controls require a local provider")
 		if (!patch.localInferenceModelId || patch.localInferenceModelId !== existing.model)
 			throw new Error("Selected model changed; reload its configuration before saving")
 		if (patch.localInferenceScope !== localModelProfileKey(existing.baseUrl as string | undefined, existing.model as string))
@@ -637,7 +636,11 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 		if ((patch.localInferenceProfile ?? "default") !== activeProfile)
 			throw new Error("Model profile changed; reload its configuration before saving")
 		next.localInference = {
-			...getLocalModelDefaults(existing.baseUrl as string | undefined, existing.model as string, providerId.toString()),
+			...getLocalModelDefaults(
+				existing.baseUrl as string | undefined,
+				existing.model as string,
+				providerSettingsProviderId(providerId),
+			),
 			...patch.localInference,
 		}
 		resolveLocalModelBudget(next.localInference as import("@cline/shared").LocalInferenceSettings)
@@ -776,17 +779,16 @@ function writeSelectionToState(providerId: ProviderId, mode: Mode, selection: Re
 
 function writeSelectionToProviderSettings(providerId: ProviderId, selection: ModelSelection): void {
 	const next: ProviderSettingsRecord = { ...getProviderSettings(providerId), model: selection.modelId }
-	// Prune model metadata that earlier builds may have written to
-	// providers.json — except for Ollama, whose contextWindow is a real
-	// user setting (maps to num_ctx) written by the settings UI.
-	if (!["ollama", "vllm", "llamacpp", "qengine"].includes(providerKey(providerId))) {
+	// Keep legacy local limits until profile initialization has migrated them.
+	// Model metadata for other providers belongs in models.json.
+	if (!isLocalHostingProvider(providerKey(providerId))) {
 		delete next.contextWindow
 	}
-	delete next.maxTokens
+	if (!isLocalHostingProvider(providerKey(providerId))) delete next.maxTokens
 
 	getProviderSettingsManager().saveProviderSettings(
 		{ ...next, provider: providerSettingsProviderId(providerId) },
-		{ setLastUsed: ["vllm", "llamacpp", "qengine"].includes(providerId.toString()) },
+		{ setLastUsed: isLocalHostingProvider(providerId.toString()) },
 	)
 }
 

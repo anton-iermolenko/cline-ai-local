@@ -67,14 +67,70 @@ export function parseLocalModelDefaults(
 	const params = { ...generation, ...record(generation.params) };
 	const controls: Record<string, unknown> = {};
 	const caps = record(raw.capabilities);
+	const modalities = record(raw.modalities);
+	const declared = Array.isArray(raw.capabilities)
+		? raw.capabilities
+		: undefined;
+	const thinking = record(raw.thinking);
+	const reasoning = record(caps.reasoning);
+	if (Array.isArray(reasoning.allowed_options))
+		controls.supportsReasoning = reasoning.allowed_options.some(
+			(v) => v !== "off",
+		);
+	if (typeof reasoning.default === "string") {
+		controls.thinking = reasoning.default !== "off";
+		if (!["off", "on"].includes(reasoning.default))
+			controls.reasoningEffort = reasoning.default;
+	}
+	const facts = record(raw.model_info);
+	const thinkingDefault = thinking.default;
+	if (typeof thinkingDefault === "boolean") controls.thinking = thinkingDefault;
+	if (typeof thinkingDefault === "string") {
+		controls.reasoningEffort = thinkingDefault;
+		controls.thinking = true;
+	}
+	if (Array.isArray(thinking.values))
+		controls.supportsReasoning = thinking.values.some((v) => v !== false);
+	if (declared) {
+		controls.supportsTools = declared.includes("tools");
+		controls.supportsVision = declared.includes("vision");
+		controls.supportsReasoning = declared.includes("thinking");
+	}
+	for (const [key, value] of Object.entries(facts))
+		if (key.endsWith(".context_length") && positive(value))
+			controls.contextWindow = value;
+	if (typeof raw.parameters === "string") {
+		for (const line of raw.parameters.split("\n")) {
+			const match = line
+				.trim()
+				.match(
+					/^(num_ctx|num_predict|temperature|top_p|top_k|min_p|repeat_penalty|presence_penalty|frequency_penalty)\s+(-?[\d.]+)$/,
+				);
+			if (match) params[match[1]] = Number(match[2]);
+		}
+	}
+	if (positive(params.num_ctx)) controls.contextWindow = params.num_ctx;
+	if (positive(params.num_predict))
+		controls.maxOutputTokens = params.num_predict;
 	for (const [key, value] of Object.entries({
-		supportsVision: raw.supports_vision ?? caps.vision,
-		supportsTools: raw.supports_tools ?? caps.function_calling,
-		supportsReasoning: raw.supports_reasoning ?? caps.reasoning,
+		supportsVision: raw.supports_vision ?? caps.vision ?? modalities.vision,
+		supportsTools:
+			raw.supports_tools ??
+			caps.function_calling ??
+			caps.tools ??
+			caps.trained_for_tool_use ??
+			raw.supports_function_calling,
+		supportsReasoning:
+			raw.supports_reasoning ??
+			caps.reasoning ??
+			raw.supports_reasoning_content,
 	}))
 		if (typeof value === "boolean") controls[key] = value;
 	const context = positive(
-		raw.max_model_len ??
+		raw.loaded_context_length ??
+			raw.max_context_length ??
+			raw.max_input_tokens ??
+			raw.max_model_len ??
 			raw.context_length ??
 			raw.context_window ??
 			meta.n_ctx ??
@@ -96,14 +152,18 @@ export function parseLocalModelDefaults(
 		if (typeof params[wire] === "number") controls[key] = params[wire];
 	const output = positive(
 		raw.max_output_tokens ??
+			raw.max_output_token_limit ??
 			raw.max_tokens ??
 			params.max_tokens ??
-			params.n_predict,
+			params.n_predict ??
+			params.num_predict,
 	);
 	if (output) controls.maxOutputTokens = output;
 	else delete controls.maxOutputTokens;
 	if (typeof params.repetition_penalty === "number")
 		controls.repeatPenalty = params.repetition_penalty;
+	if (typeof params.thinking_budget === "number")
+		controls.thinkingBudgetTokens = params.thinking_budget;
 	if (typeof params.reasoning_budget_tokens === "number")
 		controls.thinkingBudgetTokens = params.reasoning_budget_tokens;
 	if (typeof params.reasoning_effort === "string")
@@ -111,6 +171,10 @@ export function parseLocalModelDefaults(
 	const kwargs = record(
 		raw.chat_template_kwargs ?? params.chat_template_kwargs,
 	);
+	if (typeof params.enable_thinking === "boolean")
+		controls.thinking = params.enable_thinking;
+	if (typeof kwargs.preserve_thinking === "boolean")
+		controls.preserveThinking = kwargs.preserve_thinking;
 	if (typeof kwargs.enable_thinking === "boolean")
 		controls.thinking = kwargs.enable_thinking;
 	if (typeof kwargs.reasoning_effort === "string")
@@ -137,7 +201,9 @@ export async function discoverLocalInferenceModels(
 		...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
 	};
 	const response = await fetcher(
-		localInferenceUrl(config.baseUrl, "/v1/models"),
+		config.providerId === "ollama"
+			? ollamaUrl(config.baseUrl, "/api/tags")
+			: localInferenceUrl(config.baseUrl, "/v1/models"),
 		{ headers, signal: AbortSignal.timeout(15000) },
 	);
 	if (!response.ok)
@@ -145,7 +211,16 @@ export async function discoverLocalInferenceModels(
 	const raw = await response.text();
 	if (raw.length > 8 * 1024 * 1024)
 		throw new Error("Model catalog is too large");
-	const data = JSON.parse(raw) as { data?: unknown[] };
+	const listing = JSON.parse(raw) as {
+		data?: unknown[];
+		models?: Record<string, unknown>[];
+	};
+	const data = {
+		data:
+			config.providerId === "ollama"
+				? listing.models?.map((m) => ({ ...m, id: m.name ?? m.model }))
+				: listing.data,
+	};
 	if (!Array.isArray(data.data))
 		throw new Error("Invalid native model catalog");
 	const result: Record<string, ModelInfo> = Object.create(null);
@@ -153,12 +228,18 @@ export async function discoverLocalInferenceModels(
 		const entry = record(value);
 		if (typeof entry.id !== "string" || !entry.id) continue;
 		const settings = parseLocalModelDefaults(entry);
+		if (!["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId))
+			settings.inputTokenCounting = false;
 		if (config.providerId === "qengine") {
 			settings.inputTokenCounting ??= true;
 			settings.supportsTools ??= true;
 			if (Array.isArray(entry.input_modalities))
 				settings.supportsVision ??= entry.input_modalities.includes("image");
 		}
+		if (Array.isArray(record(entry.architecture).input_modalities))
+			settings.supportsVision = (
+				record(entry.architecture).input_modalities as unknown[]
+			).includes("image");
 		defaults.set(
 			config.providerId + localModelProfileKey(config.baseUrl, entry.id),
 			settings,
@@ -181,24 +262,57 @@ export async function discoverLocalInferenceModels(
 	return result;
 }
 
-/** Enrich only a selected, already-running llama.cpp model. Never autoload it. */
+/** Enrich a selected model from read-only metadata without loading it. */
 export async function refreshLocalModelDefaults(
 	config: ProviderConfig,
 	model: string,
 ): Promise<void> {
-	if (config.providerId !== "llamacpp" || !config.baseUrl) return;
-	const url = new URL(localInferenceUrl(config.baseUrl, "/props"));
-	url.searchParams.set("model", model);
-	url.searchParams.set("autoload", "false");
-	const response = await (config.fetch ?? globalThis.fetch)(url, {
+	if (!config.baseUrl) return;
+	const ollama = config.providerId === "ollama";
+	const props =
+		config.providerId === "llamacpp" || config.providerId === "ninfer";
+	const lmstudio = config.providerId === "lmstudio";
+	const litellm = config.providerId === "litellm";
+	if (!ollama && !props && !lmstudio && !litellm) return;
+	const url = new URL(
+		ollama
+			? ollamaUrl(config.baseUrl, "/api/show")
+			: localInferenceUrl(
+					config.baseUrl,
+					lmstudio ? "/api/v1/models" : litellm ? "/model/info" : "/props",
+				),
+	);
+	if (props) {
+		url.searchParams.set("model", model);
+		url.searchParams.set("autoload", "false");
+	}
+	if (litellm) url.searchParams.set("model", model);
+	let response = await (config.fetch ?? globalThis.fetch)(url, {
+		...(ollama ? { method: "POST", body: JSON.stringify({ model }) } : {}),
 		headers: {
+			"Content-Type": "application/json",
 			...config.headers,
 			...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
 		},
 		signal: AbortSignal.timeout(5000),
 	});
+	if (lmstudio && [404, 501].includes(response.status))
+		response = await (config.fetch ?? globalThis.fetch)(
+			localInferenceUrl(config.baseUrl, "/api/v0/models"),
+			{
+				headers: {
+					...config.headers,
+					...(config.apiKey
+						? { Authorization: `Bearer ${config.apiKey}` }
+						: {}),
+				},
+				signal: AbortSignal.timeout(5000),
+			},
+		);
 	// Missing introspection is not a failed declared counter. Leave unknowns unset.
 	if (
+		response.status === 401 ||
+		response.status === 403 ||
 		response.status === 404 ||
 		response.status === 409 ||
 		response.status === 501 ||
@@ -212,11 +326,41 @@ export async function refreshLocalModelDefaults(
 	const raw = await response.text();
 	if (raw.length > 1024 * 1024)
 		throw new Error("Model properties are too large");
-	const settings = parseLocalModelDefaults(JSON.parse(raw));
+	let value = JSON.parse(raw);
+	if (lmstudio || litellm) {
+		const entries = value.data ?? value.models;
+		const entry = Array.isArray(entries)
+			? entries.find(
+					(m: Record<string, unknown>) =>
+						m.id === model ||
+						m.model_name === model ||
+						m.key === model ||
+						(Array.isArray(m.loaded_instances) &&
+							m.loaded_instances.some((i) => record(i).id === model)),
+				)
+			: undefined;
+		if (!entry) return;
+		value = litellm ? { ...record(entry.model_info), ...entry } : entry;
+		if (lmstudio && Array.isArray(entry.loaded_instances)) {
+			const instances = entry.loaded_instances as Record<string, unknown>[];
+			const instance =
+				instances.find((i) => i.id === model) ??
+				(instances.length === 1 ? instances[0] : undefined);
+			if (instance)
+				value = {
+					...entry,
+					loaded_context_length: record(instance.config).context_length,
+				};
+		}
+	}
+	const settings = parseLocalModelDefaults(value);
+	if (ollama || lmstudio || litellm) settings.inputTokenCounting = false;
 	defaults.set(
 		config.providerId + localModelProfileKey(config.baseUrl, model),
 		{
-			...getLocalModelDefaults(config.baseUrl, model, config.providerId),
+			...defaults.get(
+				config.providerId + localModelProfileKey(config.baseUrl, model),
+			),
 			...settings,
 		},
 	);
@@ -287,4 +431,13 @@ export function localModelProfileConfig(
 		thinkingBudgetTokens: local.thinkingBudgetTokens,
 		reasoningEffort: undefined,
 	};
+}
+
+function ollamaUrl(baseUrl: string, route: string): string {
+	const url = new URL(baseUrl);
+	url.pathname =
+		url.pathname.replace(/\/+$/, "").replace(/\/(?:api|v1)$/, "") + route;
+	url.search = "";
+	url.hash = "";
+	return url.toString();
 }

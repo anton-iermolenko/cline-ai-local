@@ -47,6 +47,7 @@ vi.mock("@/hooks/useProviderModels", () => ({
 vi.mock("@/hooks/useProviderModelSelection", () => ({
 	useProviderModelSelection: () => ({
 		selectedModelId: "",
+		selectedModel: { modelId: "", modelInfo: {} },
 		selectedModelInfo: undefined,
 		commitModelSelection: vi.fn(),
 	}),
@@ -203,7 +204,8 @@ describe("provider settings edits made before config loads", () => {
 		mocks.readProviderConfig.mockReturnValue(initialRead.promise)
 		render(<LiteLlmProvider currentMode="act" showModelOptions={false} />)
 
-		const baseUrlInput = screen.getByPlaceholderText("Default: http://localhost:4000")
+		fireEvent.click(screen.getByRole("checkbox", { name: "Server URL" }))
+		const baseUrlInput = screen.getByPlaceholderText("http://localhost:4000/v1")
 		fireEvent.change(baseUrlInput, { target: { value: "http://typed.example:4000" } })
 		await flushDebounce()
 
@@ -222,7 +224,7 @@ describe("provider settings edits made before config loads", () => {
 		mocks.readProviderConfig.mockReturnValue(initialRead.promise)
 		render(<LiteLlmProvider currentMode="act" showModelOptions={false} />)
 
-		fireEvent.change(screen.getByPlaceholderText("Default: noop"), { target: { value: "sk-early" } })
+		fireEvent.change(screen.getByPlaceholderText("Enter API Key..."), { target: { value: "sk-early" } })
 		await flushDebounce()
 
 		expect(mocks.writeProviderConfig).toHaveBeenCalledTimes(1)
@@ -232,6 +234,6 @@ describe("provider settings edits made before config loads", () => {
 			initialRead.resolve(storedConfig("litellm"))
 		})
 
-		expect(screen.getByPlaceholderText("Default: noop")).toHaveValue("•".repeat("sk-early".length))
+		expect(screen.getByPlaceholderText("Enter API Key...")).toHaveValue("•".repeat("sk-early".length))
 	})
 })

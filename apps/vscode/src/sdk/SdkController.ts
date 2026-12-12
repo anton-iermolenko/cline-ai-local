@@ -24,7 +24,7 @@ import {
 	type UserInstructionConfigService,
 } from "@cline/core"
 import { loadCloudModels } from "@cline/core/cloud"
-import { formatDisplayUserInput, type RemoteConfig, type RemoteConfigBundle } from "@cline/shared"
+import { formatDisplayUserInput, isLocalHostingProvider, type RemoteConfig, type RemoteConfigBundle } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import type { ChatContent } from "@shared/ChatContent"
 import { CLINE_ACCOUNT_AUTH_ERROR_MESSAGE } from "@shared/ClineAccount"
@@ -69,6 +69,7 @@ import { MessageTranslatorState, reshapeErrorForWebview } from "./message-transl
 import { createProviderCatalog } from "./model-catalog/catalog"
 import type { Disposable, ProviderCatalog, ProviderConfigChange, ProviderConfigStore } from "./model-catalog/contracts"
 import { parseProviderId } from "./model-catalog/provider-id"
+import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
 import { createProviderConfigStore } from "./model-catalog/store"
 import {
 	PROVIDER_FAILURE_ERROR_TYPE,
@@ -832,7 +833,7 @@ export class Controller {
 
 	private handleProviderConfigChange(event: ProviderConfigChange): void {
 		this.scheduleProviderConfigStatePost()
-		if (["vllm", "llamacpp", "qengine"].includes(event.providerId.toString())) {
+		if (isLocalHostingProvider(event.providerId.toString())) {
 			const api = this.stateManager.getApiConfiguration()
 			const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 			if ((mode === "plan" ? api.planModeApiProvider : api.actModeApiProvider) === event.providerId.toString())
@@ -850,9 +851,9 @@ export class Controller {
 	handleApiConfigurationChanged(previous: ApiConfiguration, next: ApiConfiguration): void {
 		const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 		const selectedProvider = (mode === "plan" ? next.planModeApiProvider : next.actModeApiProvider)?.toString()
-		if (selectedProvider === "vllm" || selectedProvider === "llamacpp" || selectedProvider === "qengine") {
+		if (isLocalHostingProvider(selectedProvider ?? "")) {
 			const manager = getProviderSettingsManager(resolveDataDirFromEnv())
-			const settings = manager.getProviderSettings(selectedProvider)
+			const settings = manager.getProviderSettings(toSdkProviderId(selectedProvider ?? ""))
 			if (settings?.model) manager.saveProviderSettings(settings, { setLastUsed: true })
 		}
 		this.providerChanges.handleApiConfigurationChanged(previous, next)

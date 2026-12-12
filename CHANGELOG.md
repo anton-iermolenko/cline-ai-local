@@ -1,5 +1,19 @@
 # Changelog
 
+## AI Local 2026.12.5
+
+### Added
+
+- ninfer-all provider with native Messages generation, expanded tokenizer-backed input counting, live model/default discovery, thinking on/off, explicit thinking budgets and optional thinking-history preservation.
+- Shared model context, output, compaction, sampling, capability, cost and Default/Profile 1/Compaction controls for every provider in Local-Only mode.
+- Optional LiteLLM server token counting with conservative margins and fail-closed request handling.
+- Provider-specific reasoning transport and budget-field choices for compatible servers; Ollama retains native thinking/effort, options and connection timeout.
+
+### Changed
+
+- Ollama, LM Studio and LiteLLM configuration now uses the shared local-model settings approach, with server-reported facts and explicit overrides. Providers without a standard native preflight API retain estimated counting.
+
+
 ## AI Local 2026.12.4
 
 ### Added

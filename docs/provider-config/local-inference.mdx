@@ -1,9 +1,9 @@
 ---
-title: "QEngine, vLLM and llama.cpp"
+title: "Local inference providers"
 description: "Native local providers, model settings and input counting shared by VS Code and CLI."
 ---
 
-Choose **QEngine** (`qengine`), **vLLM** (`vllm`) or **llama.cpp** (`llamacpp`) and enter the server's
+Choose **ninfer-all** (`ninfer`), **QEngine** (`qengine`), **vLLM** (`vllm`), **llama.cpp** (`llamacpp`), **Ollama**, **LM Studio**, **LiteLLM** or **OpenAI Compatible** and enter the server's
 API base URL and optional API key. Model discovery runs when the
 connection changes. Both direct servers and a router preserving the selected
 provider's native API are supported. Provider selection is manual.
@@ -18,6 +18,18 @@ Thinking budgets use `thinking_budget`; repeat penalty is hidden because QEngine
 does not support it. Cline disables QEngine's server-side loop-guard prompt
 rewrites so the counted prompt stays identical to generation; Cline retains its
 own loop recovery. See the [QEngine API](https://github.com/bpx03/QEngine/blob/main/docs/api.md).
+
+ninfer-all uses the native Messages API and `/v1/messages/count_tokens`, which counts the actual prepared messages, tools, thinking mode and expanded images with the server's tokenizer. Its raw `/tokenize` endpoint counts text without the chat template or expanded media and is not used as a substitute for complete chat preflight. An unavailable or failed declared counter stops generation. Context comes from `/v1/models`; selected-model `/props?model=...&autoload=false` supplies reported sampling/output defaults without loading a model. Unknown capabilities and thinking defaults stay unset. This integration targets the iamwavecut/ninfer-all API, including the 2.0.0 CUDA 12.9 deployment; live compatibility still depends on the deployed server version.
+
+ninfer-all thinking uses template controls and native Messages `thinking` settings. A positive explicit thinking budget must be at least 1,024 tokens and smaller than the normal output allowance. **Preserve thinking history** is a provider-specific control. Repeat penalty is hidden because ninfer-all rejects non-neutral values. Its CUDA, KV, concurrency, speculative decoding and residency controls remain server startup settings. See the [ninfer-all serving contract](https://github.com/iamwavecut/ninfer-all/blob/master/docs/serving.md).
+
+Ollama retains the native `/api/chat` transport. Model lists come from `/api/tags`; selected-model `/api/show` provides declared capabilities, model parameters and thinking defaults. Profile context/output and sampling map into Ollama's `options`, and thinking/effort into `think`. Ollama has no documented per-request thinking-token cap, so that field is hidden; models with mandatory thinking may resolve off to their lowest supported level. The request timeout remains a connection setting.
+
+LM Studio reads the compatible model list and enriches selected-model context from `/api/v1/models`, falling back to `/api/v0/models` on older servers, when available. LiteLLM uses the compatible list and optional `/model/info` metadata. Compatible endpoints preserve any context, output, capabilities and generation defaults actually returned by their model API. Missing optional metadata endpoints leave unknowns unset. Ollama, LM Studio, LiteLLM and generic compatible endpoints use estimated input counting with the larger margin; they do not claim native preflight from an arbitrary `/tokenize` route.
+
+LiteLLM additionally offers **LiteLLM server token counter** for deployments exposing `/utils/token_counter`. It counts the complete serialized messages/tools request, retains conservative estimated margins because LiteLLM may use a local tokenizer, and stops generation if the explicitly enabled counter fails. It is off by default. See [LiteLLM token counting](https://docs.litellm.ai/docs/tokenize).
+
+**Provider-specific reasoning transport** selects the supported wire contract for LM Studio, LiteLLM and compatible servers: template kwargs, a `thinking` object, OpenAI reasoning effort, or none. A token budget on a template/effort server requires an explicitly selected budget field. LiteLLM defaults to its `thinking` object contract. Choose the format supported by the server/model route; unsupported requests surface the server's error. Custom headers and OpenAI-compatible Azure/stream controls remain provider connection settings and do not enter model profiles.
 
 **Local only** is enabled by default. Toggle it in VS Code **Settings → Features →
 Advanced** or CLI **Settings → General** (`/settings`) to show the full provider
@@ -39,14 +51,14 @@ returns to its default. Clearing a budget keeps its previous number inactive in
 storage for recoverability, including across model switches. Sampling, penalties,
 normal-turn thinking and **Counting margin** are under **Advanced settings**.
 
-Each native provider/server/model has **Default**, **Profile 1** and
+Each local provider/server/model has **Default**, **Profile 1** and
 **Compaction (Non-Thinking)** buttons. The last profile retains the former Profile 2
 settings. First use copies Default independently; later edits save to that slot.
 Automatic, manual and imported-history compaction read this model's Compaction
 profile when they run, including its sampling, context and output limits. This
 does not switch the active chat profile. Thinking is locked off in storage and
 the request serializer, including when the profile is selected manually for chat.
-The native compactor no longer imposes a fixed sampling preset. The chat profile
+The local compactor no longer imposes a fixed sampling preset. The chat profile
 still controls retention targets and the total summary quota; each summarizer
 request is additionally bounded by the Compaction profile's output limit.
 
@@ -58,8 +70,7 @@ settings.
 Setting **Reasoning support** to **Unsupported** hides the thinking, thinking-budget
 and reasoning-effort controls. Their saved values remain intact, but native
 requests omit reasoning parameters while support is disabled. The Compaction
-profile still sends the non-thinking template flag. Tool-calling
-capability remains discovery metadata; it has no toggle in this form.
+profile still sends the non-thinking template flag. The **Tool calling** capability can be overridden when the server does not report it.
 
 Maximum context must be reported by discovery or entered by the user. A missing
 capacity rejects model-control saves and native requests; live native counting

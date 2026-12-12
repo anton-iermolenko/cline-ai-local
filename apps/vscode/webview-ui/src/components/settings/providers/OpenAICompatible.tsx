@@ -19,6 +19,8 @@ import { DropdownContainer } from "../common/ModelSelector"
 import ReasoningEffortSelector from "../ReasoningEffortSelector"
 import { useApiConfigurationHandlers } from "../utils/useApiConfigurationHandlers"
 import { useProviderApiKeyField } from "../utils/useProviderApiKeyField"
+import { LocalInferenceSettingsForm } from "./LocalInferenceSettingsForm"
+import { LocalModelCostSettings } from "./LocalModelCostSettings"
 
 /**
  * Props for the OpenAICompatibleProvider component
@@ -527,31 +529,33 @@ export const OpenAICompatibleProvider = ({
 				Use Azure Identity Authentication
 			</VSCodeCheckbox>
 
-			<div
-				onClick={() => setModelConfigurationSelected((val) => !val)}
-				style={{
-					color: getAsVar(VSC_DESCRIPTION_FOREGROUND),
-					display: "flex",
-					margin: "10px 0",
-					cursor: "pointer",
-					alignItems: "center",
-				}}>
-				<span
-					className={`codicon ${modelConfigurationSelected ? "codicon-chevron-down" : "codicon-chevron-right"}`}
+			{!isOpenAiProvider && (
+				<div
+					onClick={() => setModelConfigurationSelected((val) => !val)}
 					style={{
-						marginRight: "4px",
-					}}
-				/>
-				<span
-					style={{
-						fontWeight: 700,
-						textTransform: "uppercase",
+						color: getAsVar(VSC_DESCRIPTION_FOREGROUND),
+						display: "flex",
+						margin: "10px 0",
+						cursor: "pointer",
+						alignItems: "center",
 					}}>
-					Model Configuration
-				</span>
-			</div>
+					<span
+						className={`codicon ${modelConfigurationSelected ? "codicon-chevron-down" : "codicon-chevron-right"}`}
+						style={{
+							marginRight: "4px",
+						}}
+					/>
+					<span
+						style={{
+							fontWeight: 700,
+							textTransform: "uppercase",
+						}}>
+						Model Configuration
+					</span>
+				</div>
+			)}
 
-			{modelConfigurationSelected && (
+			{!isOpenAiProvider && modelConfigurationSelected && (
 				<>
 					{/* Render the in-flight pending override, not the stale resolved
 					    value: fast-foundation checkboxes re-emit programmatic checked
@@ -633,7 +637,21 @@ export const OpenAICompatibleProvider = ({
 				</span>
 			</p>
 
-			{showModelOptions && (
+			{isOpenAiProvider && (
+				<>
+					<LocalInferenceSettingsForm config={config} selectedModelId={selectedModelId ?? ""} write={write} />
+					<LocalModelCostSettings
+						disabled={!selectedModelId}
+						modelInfo={openAiModelInfo}
+						onSave={async (overrides) => {
+							if (selectedModelId)
+								await commitSelection(currentMode, { providerId, modelId: selectedModelId, overrides })
+						}}
+						overrides={selectedModelOverrides}
+					/>
+				</>
+			)}
+			{!isOpenAiProvider && showModelOptions && (
 				<>
 					<ReasoningEffortSelector
 						currentMode={currentMode}

@@ -15,7 +15,10 @@ import type {
 	ITelemetryService,
 	ModelInfo,
 } from "@cline/shared";
-import { resolveEffectiveMaxInputTokens } from "@cline/shared";
+import {
+	isLocalHostingProvider,
+	resolveEffectiveMaxInputTokens,
+} from "@cline/shared";
 import { applyLocalModelLimits } from "../providers/local-provider-registry";
 import { createAgentModelFromApiHandler } from "./apihandler-agent-model-adapter";
 import type { ProviderConfig } from "./provider-settings";
@@ -133,10 +136,7 @@ export function resolveKnownModelsFromConfig(
 	//  - `modelInfo` is an explicit per-model override (the VS Code path);
 	//    it wins over the generic limit.
 	const configuredContextWindow = readPositiveInteger(pc?.maxInputTokens);
-	const nativeInputAllowance =
-		config.providerId === "vllm" ||
-		config.providerId === "llamacpp" ||
-		config.providerId === "qengine";
+	const nativeInputAllowance = isLocalHostingProvider(config.providerId);
 	const nativeContextWindow = nativeInputAllowance
 		? (readPositiveInteger(pc?.localInference?.contextWindow) ??
 			knownModels?.[config.modelId]?.contextWindow)

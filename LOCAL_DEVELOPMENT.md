@@ -59,11 +59,11 @@ Releases when an annotated fork release tag is pushed.
 
 ## Native local model settings
 
-QEngine, vLLM and llama.cpp keep Default, Profile 1 and Compaction (Non-Thinking) independently for each
+All Local-Only providers keep Default, Profile 1 and Compaction (Non-Thinking) independently for each
 server/model. Configure profiles in VS Code. In CLI `/model`, each native model
 row shows `D P1 C` with the selected profile in brackets. Tab cycles the
 highlighted model's profile, Enter applies it and Escape discards the draft.
-Use Shift+Tab to select the provider row. Other providers retain Tab for provider
+Use Shift+Tab to select the provider row. Providers outside the Local-Only list retain Tab for provider
 selection. A profile's first use copies that model's Default settings; a model
 needs a known maximum context size before a profile can be activated.
 
