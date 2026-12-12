@@ -33,23 +33,32 @@ describe("SearXNG provider adapter", () => {
 				}),
 			);
 			const setup = searxngPlugin.setup!;
-			await setup({ registerTool } as Parameters<typeof setup>[0], {});
+			const api = {
+				registerTool,
+				registerCommand: vi.fn(),
+				registerRule: vi.fn(),
+				registerMessageBuilder: vi.fn(),
+				registerProvider: vi.fn(),
+				registerAutomationEventType: vi.fn(),
+				registerMcpServer: vi.fn(),
+			} satisfies Parameters<typeof setup>[0];
+			await setup(api, {});
 			expect(registerTool).toHaveBeenCalledTimes(1);
 			const tool = registerTool.mock.calls[0]?.[0];
 			expect(tool.name).toBe("web_search");
-			await expect(tool.execute({ query: "documentation" }, {})).rejects.toThrow(
-				"SearXNG search requires a valid searxng.json",
-			);
+			await expect(
+				tool.execute({ query: "documentation" }, {}),
+			).rejects.toThrow("SearXNG search requires a valid searxng.json");
 			await writeFile(connection, "{invalid");
-			await expect(tool.execute({ query: "documentation" }, {})).rejects.toThrow(
-				"SearXNG search requires a valid searxng.json",
-			);
+			await expect(
+				tool.execute({ query: "documentation" }, {}),
+			).rejects.toThrow("SearXNG search requires a valid searxng.json");
 			expect(transport).not.toHaveBeenCalled();
 			await writeFile(connection, JSON.stringify(settings));
 			transport.mockResolvedValue(new Response('{"results":[]}'));
-			expect((await tool.execute({ query: "documentation" }, {})).provider).toBe(
-				"searxng",
-			);
+			expect(
+				(await tool.execute({ query: "documentation" }, {})).provider,
+			).toBe("searxng");
 			expect(transport).toHaveBeenCalledTimes(1);
 		} finally {
 			vi.unstubAllGlobals();
