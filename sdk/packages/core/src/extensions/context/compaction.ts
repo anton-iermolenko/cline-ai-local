@@ -2,6 +2,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
+	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
 	type RequestInputTokenCount,
 	resolveAutoCompactionTargetTokens,
@@ -288,9 +289,12 @@ export function createContextCompactionPrepareTurn(
 	const localSettings = config.providerConfig?.localInference
 		? resolveLocalInferenceSettings(config.providerConfig.localInference)
 		: undefined;
-	const isLocal = isLocalHostingProvider(
-		config.providerId ?? config.providerConfig?.providerId ?? "",
-	);
+	const providerId =
+		config.providerId ?? config.providerConfig?.providerId ?? "";
+	const isLocal =
+		isLocalHostingProvider(providerId) &&
+		(localSettings !== undefined ||
+			["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId));
 	if (isLocal && !localSettings?.contextWindow)
 		throw new Error(
 			"Maximum context size is required: discover it from the server or enter it manually.",
@@ -312,7 +316,10 @@ export function createContextCompactionPrepareTurn(
 		const countRequest =
 			context.countRequestInputTokens ??
 			(typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
-			!isLocalHostingProvider(context.model.provider ?? config.providerId ?? "")
+			!hasLocalInferenceTokenCounter(
+				context.model.provider ?? config.providerId ?? "",
+				localSettings,
+			)
 				? async () => undefined
 				: async (
 						messages: CoreCompactionContext["messages"],

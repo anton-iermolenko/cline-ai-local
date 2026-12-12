@@ -85,7 +85,7 @@ bun test src/tests/model-selector-profiles.test.tsx
 
 ## Build the clients from one source
 
-At the clean primary checkout, use the shared fork release helper:
+For a release, push validated `local-main` and its annotated `fork/<version>` tag. The **AI Local GitHub Release** workflow builds, verifies and publishes both clients from that exact commit. Workstation packaging is optional; use the shared fork release helper when local artifacts are needed:
 
 ```sh
 python3 local/release.py check
@@ -99,8 +99,8 @@ It records source/upstream commits, original upstream versions, runtime identity
 and artifact hashes, and includes the fork introduction in the VSIX. See
 [`local/README.md`](local/README.md) for release numbering, tagging and deployment.
 
-Do not edit source concurrently with a release build. Build and verify before
-tagging `fork/<version>`. Keep runtime configuration and per-machine state outside
+Do not edit source concurrently with a workstation release build. Validate source
+before tagging `fork/<version>`; hosted packaging verifies artifacts before publication. Keep runtime configuration and per-machine state outside
 source commits. Deploy verified packages without interrupting active sessions,
 and retain the prior installed release for rollback.
 

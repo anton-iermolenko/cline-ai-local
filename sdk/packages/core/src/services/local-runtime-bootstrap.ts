@@ -300,9 +300,11 @@ function buildProviderConfig(
 			contextWindow:
 				providerConfig.localInference?.contextWindow ??
 				previousModel?.contextWindow,
-			inputTokenCounting:
-				providerConfig.localInference?.inputTokenCounting ??
-				["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId),
+			...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
+				config.providerId,
+			) && providerConfig.localInference?.inputTokenCounting === undefined
+				? { inputTokenCounting: false }
+				: {}),
 		};
 		providerConfig.localInference = local;
 		providerConfig.modelId = config.modelId;

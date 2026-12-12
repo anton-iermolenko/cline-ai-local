@@ -204,7 +204,11 @@ export async function discoverLocalInferenceModels(
 		config.providerId === "ollama"
 			? ollamaUrl(config.baseUrl, "/api/tags")
 			: localInferenceUrl(config.baseUrl, "/v1/models"),
-		{ headers, signal: AbortSignal.timeout(15000) },
+		{
+			method: "GET",
+			...(Object.keys(headers).length ? { headers } : {}),
+			signal: AbortSignal.timeout(15000),
+		},
 	);
 	if (!response.ok)
 		throw new Error(`Model discovery failed (HTTP ${response.status})`);

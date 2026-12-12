@@ -24,9 +24,14 @@ on:
             - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
     workflow_call:
+        inputs:
+            source_ref:
+                description: Exact source ref to validate for a release
+                required: false
+                type: string
 
 concurrency:
-    group: ci-sdk-test-${{ github.event.pull_request.number || github.ref }}
+    group: ci-sdk-test-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
 
 permissions:
@@ -46,6 +51,8 @@ jobs:
         steps:
             - name: Checkout code
               uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.source_ref || github.ref }}
 
             - name: Setup Bun
               uses: oven-sh/setup-bun@v2
@@ -85,6 +92,8 @@ jobs:
         steps:
             - name: Checkout code
               uses: actions/checkout@v4
+              with:
+                  ref: ${{ inputs.source_ref || github.ref }}
 
             - name: Setup Bun
               uses: oven-sh/setup-bun@v2

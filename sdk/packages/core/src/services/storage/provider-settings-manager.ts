@@ -620,9 +620,10 @@ export class ProviderSettingsManager {
 				...config.localInference,
 				contextWindow:
 					config.localInference?.contextWindow ?? previousModel?.contextWindow,
-				inputTokenCounting:
-					config.localInference?.inputTokenCounting ??
-					["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId),
+				...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId) &&
+				config.localInference?.inputTokenCounting === undefined
+					? { inputTokenCounting: false }
+					: {}),
 			};
 			config.localInference = local;
 			config.knownModels = {

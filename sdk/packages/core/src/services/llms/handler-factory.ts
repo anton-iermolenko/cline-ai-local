@@ -136,7 +136,10 @@ export function resolveKnownModelsFromConfig(
 	//  - `modelInfo` is an explicit per-model override (the VS Code path);
 	//    it wins over the generic limit.
 	const configuredContextWindow = readPositiveInteger(pc?.maxInputTokens);
-	const nativeInputAllowance = isLocalHostingProvider(config.providerId);
+	const nativeInputAllowance =
+		isLocalHostingProvider(config.providerId) &&
+		(pc?.localInference !== undefined ||
+			["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId));
 	const nativeContextWindow = nativeInputAllowance
 		? (readPositiveInteger(pc?.localInference?.contextWindow) ??
 			knownModels?.[config.modelId]?.contextWindow)

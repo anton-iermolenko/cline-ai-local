@@ -132,6 +132,7 @@ export * from "./llms/gateway";
 export {
 	applyLocalModelProfile,
 	COMPACTION_MODEL_PROFILE_ID,
+	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
 	LOCAL_MODEL_PROFILE_LABELS,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
