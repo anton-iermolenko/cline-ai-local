@@ -1,6 +1,6 @@
 # Changelog
 
-## AI Local 2026.12.5
+## AI Local 2026.12.6
 
 ### Added
 
@@ -12,6 +12,11 @@
 ### Changed
 
 - Ollama, LM Studio and LiteLLM configuration now uses the shared local-model settings approach, with server-reported facts and explicit overrides. Providers without a standard native preflight API retain estimated counting.
+
+
+### Fixed
+
+- Terminal authentication tests explicitly disable Local-Only mode when exercising cloud sign-in, and verify that the default mode hides cloud sign-in. Release packaging retains the full CI validation gate.
 
 
 ## AI Local 2026.12.4
