@@ -185,6 +185,60 @@ describe("buildSdkProviderConfig", () => {
 			timeoutMs: 45_000,
 			modelInfo: { id: "qwen2.5:7b", contextWindow: 16384 },
 		})
+		expect(providerConfig.localInference).toBeUndefined()
+	})
+
+	it("migrates the legacy Ollama context into a saved profile without a discovered limit", () => {
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue({
+			providerId: "ollama",
+			modelId: "qwen2.5:7b",
+			localInference: { inputTokenCounting: false },
+		})
+		const config = buildSdkProviderConfig(
+			{
+				actModeApiProvider: "ollama",
+				actModeOllamaModelId: "qwen2.5:7b",
+				ollamaApiOptionsCtxNum: "16384",
+			},
+			"act",
+		)
+		expect(config.modelInfo?.contextWindow).toBe(16384)
+		expect(config.localInference?.contextWindow).toBe(16384)
+	})
+
+	it("does not fill an undiscovered profile context from the Ollama fallback", () => {
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue({
+			providerId: "ollama",
+			modelId: "qwen2.5:7b",
+			localInference: { inputTokenCounting: false },
+		})
+		const config = buildSdkProviderConfig({ actModeApiProvider: "ollama", actModeOllamaModelId: "qwen2.5:7b" }, "act")
+		expect(config.localInference?.contextWindow).toBeUndefined()
+		expect(config.modelInfo?.contextWindow).toBeUndefined()
+	})
+
+	it("does not borrow another model's controls when the selected Ollama model has no profile", () => {
+		mocks.providerSettingsManager.getProviderConfig.mockReturnValue({
+			providerId: "ollama",
+			modelId: "different-model",
+			timeoutMs: 45000,
+			maxOutputTokens: 4000,
+			temperature: 0.9,
+			localInference: { contextWindow: 64000, thinking: true },
+		})
+		const config = buildSdkProviderConfig(
+			{
+				actModeApiProvider: "ollama",
+				actModeOllamaModelId: "qwen2.5:7b",
+				ollamaApiOptionsCtxNum: "16384",
+			},
+			"act",
+		)
+		expect(config.localInference).toBeUndefined()
+		expect(config.modelInfo?.contextWindow).toBe(16384)
+		expect(config.maxOutputTokens).toBeUndefined()
+		expect(config.temperature).toBeUndefined()
+		expect(config.timeoutMs).toBe(45000)
 	})
 
 	it("attaches the Cline surface headers for Cline billing providers", () => {

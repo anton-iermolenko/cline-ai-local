@@ -135,17 +135,41 @@ export function buildSdkProviderConfig(
 	const headers = resolveRequestHeaders(sdkProviderId, options?.client)
 	const nativeManager = isLocalHostingProvider(sdkProviderId) ? getProviderSettingsManager() : undefined
 	const nativeConfig = nativeManager?.getProviderConfig(sdkProviderId)
-	const nativeSettings = nativeManager
-		? resolveLocalInferenceSettings({
-				...(nativeConfig?.modelId === modelId ? nativeConfig?.localInference : {}),
-				...nativeManager.getLocalModelSettings(sdkProviderId, modelId ?? ""),
-			})
-		: undefined
+	const nativeBase = { ...nativeConfig }
+	if (nativeConfig?.modelId !== modelId) {
+		// Keep connection settings, but never borrow another model's controls.
+		delete nativeBase.localInference
+		delete nativeBase.modelInfo
+		delete nativeBase.maxInputTokens
+		delete nativeBase.maxOutputTokens
+		delete nativeBase.temperature
+		delete nativeBase.thinking
+		delete nativeBase.reasoningEffort
+		delete nativeBase.thinkingBudgetTokens
+	}
+	const ollamaProviderConfig = providerId === "ollama" ? resolveOllamaProviderConfig(configuration, modelId) : undefined
+	const legacyOllamaContext = Number(configuration.ollamaApiOptionsCtxNum?.trim())
+	const legacyOllamaLimit =
+		Number.isFinite(legacyOllamaContext) && legacyOllamaContext > 0
+			? ollamaProviderConfig?.modelInfo?.contextWindow
+			: undefined
+	const activeLocalSettings = nativeConfig?.modelId === modelId ? nativeConfig?.localInference : undefined
+	const savedLocalSettings = nativeManager?.getLocalModelSettings(sdkProviderId, modelId ?? "")
+	// A provider can be local without a saved model profile. Preserve legacy
+	// connection/model limits until a profile actually supplies controls.
+	const nativeSettings =
+		activeLocalSettings || savedLocalSettings
+			? resolveLocalInferenceSettings({
+					...activeLocalSettings,
+					...savedLocalSettings,
+					contextWindow: savedLocalSettings?.contextWindow ?? activeLocalSettings?.contextWindow ?? legacyOllamaLimit,
+				})
+			: undefined
 
 	const base: ProviderConfig = {
 		// Utility requests need the same native profile and discovered limits as
 		// chat. Legacy ApiConfiguration does not contain these settings.
-		...(nativeConfig ?? {}),
+		...nativeBase,
 		providerId: sdkProviderId,
 		modelId: modelId ?? "",
 		apiKey: apiKey ?? "",
@@ -162,7 +186,7 @@ export function buildSdkProviderConfig(
 		// (`num_ctx`) on the provider config; without this, standalone callers
 		// ignore an explicit Request Timeout setting and load models with
 		// Ollama's 4096-token server default.
-		...(providerId === "ollama" ? resolveOllamaProviderConfig(configuration, modelId) : {}),
+		...(ollamaProviderConfig ?? {}),
 		...(nativeSettings
 			? {
 					localInference: nativeSettings,

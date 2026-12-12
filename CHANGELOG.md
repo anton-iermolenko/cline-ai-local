@@ -1,6 +1,6 @@
 # Changelog
 
-## AI Local 2026.12.7
+## AI Local 2026.12.8
 
 ### Added
 
@@ -20,6 +20,8 @@
 - Terminal authentication tests explicitly disable Local-Only mode when exercising cloud sign-in, and verify that the default mode hides cloud sign-in. Release packaging retains the full CI validation gate.
 - Extension test fixtures follow the shared local settings UI and explicitly configure mocked cloud sign-in; connection-only settings do not acquire a model profile before a model is selected.
 - Hub UI tests isolate their discovery lock and SQLite data instead of sharing runner state.
+- Standalone utility handlers preserve explicit legacy Ollama context limits when no model profile exists, and do not borrow another model's saved controls or invent an undiscovered context.
+- Recorded standalone integration sessions explicitly opt into mocked cloud authentication in isolated storage.
 
 
 ## AI Local 2026.12.4
