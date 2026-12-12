@@ -387,6 +387,11 @@ export const e2e = test
 				// Create isolated Cline data directory for this test
 				const clineTestDir = mkdtempSync(path.join(os.tmpdir(), "cline-e2e-"))
 				const clineDataDir = path.join(clineTestDir, "data")
+				// This suite exercises mocked cloud authentication. Opt out in its
+				// isolated fixture; the product's Local-Only default stays enabled.
+				const globalSettingsPath = path.join(clineDataDir, "settings", "global-settings.json")
+				mkdirSync(path.dirname(globalSettingsPath), { recursive: true })
+				writeFileSync(globalSettingsPath, JSON.stringify({ localOnlyProviders: false }))
 
 				const app = await _electron.launch({
 					executablePath,
@@ -398,6 +403,7 @@ export const e2e = test
 						// Prevent OAuth E2E from launching a browser that can outlive VS Code on Linux.
 						CLINE_CAPTURE_BROWSER: "true",
 						CLINE_DIR: clineTestDir, // Isolate test data from user's ~/.cline
+						CLINE_GLOBAL_SETTINGS_PATH: globalSettingsPath,
 						CLINE_DATA_DIR: clineDataDir, // Keep SDK/shared storage off the user's real Cline data dir
 						GRPC_RECORDER_FILE_NAME: E2ETestHelper.generateTestFileName(testInfo.title, testInfo.project.name),
 						// GRPC_RECORDER_ENABLED: "true",

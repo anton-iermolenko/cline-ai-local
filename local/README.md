@@ -16,7 +16,7 @@ Do not edit source concurrently with a release build. The helper locks out a sec
 
 ## Hosted release packaging
 
-The **AI Local GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions first runs the SDK quality checks and Linux/Windows test workflow. After it passes, packaging checks out that exact commit, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
+The **AI Local GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions waits for successful SDK/CLI Linux/Windows checks, extension unit/integration tests and extension end-to-end tests for that exact commit on `local-main` (or an explicit manual retry on the tag). It reuses those results instead of launching a duplicate test matrix. Missing, failed or cancelled checks block publication. After validation passes, packaging fetches only the release tag, `local-main` ancestry and upstream `main`, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
 
 ## Optional workstation packaging
 
@@ -68,6 +68,8 @@ commit and fresh artifact hashes, and leaves the existing tag untouched. Do not
 tag these testing iterations; increment the version for the next release.
 
 Push the integrated `local-main` branch and the annotated release tag to the fork. The fork's GitHub Actions release workflow rebuilds that source on Linux amd64, verifies both clients, and uploads the CLI archive, VSIX and SHA-256 checksums to GitHub Releases. The Linux amd64 CLI uses Bun's baseline x64 target. The archive includes the executable, version metadata, license and source provenance.
+
+Release attempts for the same tag are serialized; pushing newer branch work does not automatically cancel a packaging job. If branch validation was superseded, manually rerun the required workflows on the exact release tag before retrying publication.
 
 If publication fails before a release is created, retry **AI Local GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication reads the tag annotation into a notes file so the GitHub CLI can use it with an explicit repository.
 

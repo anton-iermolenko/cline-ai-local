@@ -370,6 +370,15 @@ export class ProviderSettingsManager {
 		return { providers: { ...this.state.providers }, lastUsedProvider: this.state.lastUsedProvider }
 	}
 
+	// Connection/catalog fixtures have no prepared runtime model profile.
+	getProviderConfig(_providerId: string): undefined {
+		return undefined
+	}
+
+	getLocalModelProfileId(_providerId: string): "default" {
+		return "default"
+	}
+
 	getProviderSettings(providerId: string): Record<string, unknown> | undefined {
 		return this.state.providers[providerId]
 	}

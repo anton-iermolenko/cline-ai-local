@@ -67,6 +67,8 @@ Bootstrap rules, expert tools and notification hooks are opt-in setup material. 
 
 The 2026.10.3 release also stamps source-bundled desktop backends with the same SDK fingerprint as the CLI ([build definitions](../apps/examples/desktop-app/scripts/runtime-define-args.ts)). The compiled startup suite checks starting and reusing a Hub, proxy handling, and discovery recovery. Hub server fixtures isolate their real session/SQLite stores as well as discovery; cold CLI module-import checks have explicit startup budgets. CI provisions Python explicitly for real hook execution; native input allowances preserve their configured total context, while general-provider context overrides still reach Ollama num_ctx. Corrupt-history assertions follow the sanitized rejection contract.
 
+Fork CI pins active actions to Node 24-based releases, limits builds to relevant paths and keeps upstream-only desktop and npm packaging checks optional. Release publication reuses successful SDK and extension checks for the exact tagged source, and fetches only release history and the two main branches. See [CI policy](../LOCAL_DEVELOPMENT.md#fork-github-actions) and [release validation](../local/ci/require_validation.py).
+
 ## Keep this inventory current
 
 For a user-facing fork change, review the merged commits and final source, then update the relevant entry here. Update the root README when the public feature set or positioning changes; keep implementation details and supporting commit references here. Replace obsolete descriptions when an approach is superseded. A bug-fix commit does not automatically warrant another headline feature.

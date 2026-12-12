@@ -1,5 +1,5 @@
 import { ApiConfiguration } from "@shared/api"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { ExtensionStateContextProvider, useExtensionState } from "@/context/ExtensionStateContext"
 import { useProviderListings } from "@/hooks/useProviderListings"
@@ -223,36 +223,33 @@ describe("OpenApiInfoOptions", () => {
 		})
 	})
 
-	it("renders OpenAI Supports Images input", () => {
+	it("renders the shared OpenAI-compatible image capability control", () => {
 		render(
 			<ExtensionStateContextProvider>
 				<ApiOptions currentMode="plan" showModelOptions={true} />
 			</ExtensionStateContextProvider>,
 		)
-		fireEvent.click(screen.getByText("Model Configuration"))
-		const apiKeyInput = screen.getByText("Supports Images")
+		const apiKeyInput = screen.getByText("Image inputs")
 		expect(apiKeyInput).toBeInTheDocument()
 	})
 
-	it("renders OpenAI Context Window Size input", () => {
+	it("renders the shared OpenAI-compatible context control", () => {
 		render(
 			<ExtensionStateContextProvider>
 				<ApiOptions currentMode="plan" showModelOptions={true} />
 			</ExtensionStateContextProvider>,
 		)
-		fireEvent.click(screen.getByText("Model Configuration"))
-		const orgIdInput = screen.getByText("Context Window Size")
+		const orgIdInput = screen.getByText("Maximum context size (tokens)")
 		expect(orgIdInput).toBeInTheDocument()
 	})
 
-	it("renders OpenAI Max Output Tokens input", () => {
+	it("renders the shared OpenAI-compatible output control", () => {
 		render(
 			<ExtensionStateContextProvider>
 				<ApiOptions currentMode="plan" showModelOptions={true} />
 			</ExtensionStateContextProvider>,
 		)
-		fireEvent.click(screen.getByText("Model Configuration"))
-		const modelInput = screen.getByText("Max Output Tokens")
+		const modelInput = screen.getByText("Normal output tokens (including thinking)")
 		expect(modelInput).toBeInTheDocument()
 	})
 })

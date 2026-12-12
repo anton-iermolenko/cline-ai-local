@@ -15,14 +15,33 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ai-local-release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   validate:
     if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
-    uses: ./.github/workflows/sdk-test.yml
-    with:
-      source_ref: ${{ inputs.release_tag || github.ref }}
+    environment:
+      name: ci-quiet-period
+      deployment: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     permissions:
       contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Check release validation gate
+        run: python3 -B -m unittest discover -s local/ci -p 'test_*.py'
+      - name: Require successful SDK and extension checks for tagged source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: python3 -B local/ci/require_validation.py
 
   release:
     needs: validate
@@ -31,25 +50,28 @@ jobs:
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.release_tag || github.ref }}
-          fetch-depth: 0
+          fetch-depth: 1
+          show-progress: false
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.2'
       - name: Verify release tag and source
         id: version
         run: |
+          # Fetch only release ancestry and local-main, never every fork branch.
+          git fetch --quiet --no-tags --unshallow origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG" +refs/heads/local-main:refs/remotes/origin/local-main
           version=$(python3 -c 'import json; print(json.load(open("local/release.json"))["version"])')
           test "$RELEASE_TAG" = "fork/$version"
           test "$(git cat-file -t "refs/tags/$RELEASE_TAG")" = tag
           git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
-          git fetch --no-tags https://github.com/cline/cline.git +main:refs/remotes/origin/main
+          git fetch --quiet --no-tags https://github.com/cline/cline.git +refs/heads/main:refs/remotes/origin/main
           git switch -C local-main
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Build and verify release
@@ -75,15 +97,17 @@ jobs:
     if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(github.ref_name, 'searxng/')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          show-progress: false
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.2'
       - name: Build and verify the plugin archive
         run: |
+          git fetch --quiet --no-tags --unshallow origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME" +refs/heads/local-main:refs/remotes/origin/local-main
           test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
           git merge-base --is-ancestor HEAD refs/remotes/origin/local-main
           git switch -C local-main
