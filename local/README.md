@@ -6,7 +6,7 @@ Both clients are built from the clean primary `local-main` checkout using the sa
 
 [`release.json`](release.json) owns the fork version, display name and description. Use `year.month.release`, with no leading zeroes: `2026.10.1`, `2026.10.2`, then `2026.11.1`. Increment for each new release, whether it includes fork fixes, an upstream merge, or both. Both clients receive the same release number. Core's package version remains its upstream SDK version.
 
-Upstream merges do not automatically create a fork release. Integrate, validate, choose the release number, commit, and build both clients. Once the artifacts pass verification, create an annotated tag `fork/<version>` on that source commit. Never move an existing release tag or reuse its version for another source commit. Rebuilds of the same tagged source must still retain their own artifact hashes and build time.
+Upstream merges do not automatically create a fork release. Integrate, validate, choose the release number and commit. Push an annotated tag `fork/<version>` on that source commit to let GitHub Actions build, verify and publish both clients. A duplicate workstation package build is optional. Never move an existing release tag or reuse its version for another source commit. Rebuilds of the same tagged source must still retain their own artifact hashes and build time.
 
 The upstream CLI and extension manifests remain unchanged in committed source. The release helper temporarily stamps their version, display name and description during the build, and restores their exact original bytes on success, compiler failure or a handled interruption. The CLI keeps its package and executable names. Fork VSIX builds use the fixed identity **`aiermolenko.klynt`** (publisher `aiermolenko`, package `klynt`), with separate command, view and VS Code configuration namespaces. Callback URIs and walkthrough links derive from the active manifest identity.
 
@@ -14,7 +14,11 @@ The new VSIX installs separately from upstream `saoudrizwan.claude-dev` and earl
 
 Do not edit source concurrently with a release build. The helper locks out a second release build in the same checkout. A forced process kill or machine shutdown cannot run cleanup; if that happens, review and restore the two package manifests and extension README before trying again.
 
-## Build both clients
+## Hosted release packaging
+
+The **AI Local GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions checks out that exact commit, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
+
+## Optional workstation packaging
 
 Requirements: Linux, Bun 1.4.2, Node >=22, Python 3 and Git. Inspect the planned identity without building:
 
@@ -51,7 +55,7 @@ the plugin archive and its SHA-256 for use in the tap.
 
 Matching `source-provenance.json` files accompany both clients and are included inside the VSIX. They record the fork version and source/tree identity, the latest common ancestor with upstream `origin/main`, original upstream manifest versions, build time and Core runtime fingerprint. Provenance contains no workstation paths or credentials. Build artifacts and dependencies remain untracked.
 
-After verification, tag the exact built commit, for example:
+After source validation, tag the exact integrated commit for hosted packaging, for example:
 
 ```sh
 git tag -a fork/2026.10.1 -m "Cline / AI Local 2026.10.1"

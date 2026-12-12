@@ -3,6 +3,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+	hasLocalInferenceTokenCounter,
 	type LocalInferenceEngine,
 	type LocalInferenceSettings,
 	localInferenceUrl,
@@ -211,14 +212,7 @@ export function normalizeLocalInferenceRequest(
 }
 
 export function nativeCountingEnabled(options: NativeCountOptions): boolean {
-	if (options.engine === "litellm")
-		return options.settings.useServerTokenCounter === true;
-	// Native providers declare their count API; an explicit server capability can
-	// describe a deployment without it. A failed declared API never changes this.
-	return (
-		["vllm", "llama.cpp", "qengine", "ninfer"].includes(options.engine) &&
-		options.settings.inputTokenCounting !== false
-	);
+	return hasLocalInferenceTokenCounter(options.engine, options.settings);
 }
 
 /** Native controls still apply when a deployment declares no counting API. */

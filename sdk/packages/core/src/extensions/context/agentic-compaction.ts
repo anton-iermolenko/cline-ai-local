@@ -1,5 +1,5 @@
 import type { BasicLogger } from "@cline/shared";
-import { isLocalHostingProvider } from "@cline/shared";
+import { hasLocalInferenceTokenCounter } from "@cline/shared";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type {
 	CoreCompactionContext,
@@ -231,8 +231,10 @@ export async function runAgenticCompaction(options: {
 		summarizerProviderConfig.knownModels?.[summarizerProviderConfig.modelId];
 	if (
 		typeof summaryInfo?.metadata?.inputTokenCountUrl === "string" ||
-		(isLocalHostingProvider(summarizerProviderConfig.providerId) &&
-			summarizerProviderConfig.localInference?.inputTokenCounting !== false)
+		hasLocalInferenceTokenCounter(
+			summarizerProviderConfig.providerId,
+			summarizerProviderConfig.localInference,
+		)
 	) {
 		const folded = messagesToSummarize;
 		const fileOps = extractFileOps(folded);

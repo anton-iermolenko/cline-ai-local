@@ -172,6 +172,18 @@ export function localInferenceEngine(
 		: undefined;
 }
 
+/** Declared counting APIs are separate from local provider/profile support. */
+export function hasLocalInferenceTokenCounter(
+	provider: string,
+	settings?: LocalInferenceSettings,
+): boolean {
+	if (provider === "litellm") return settings?.useServerTokenCounter === true;
+	return (
+		["vllm", "llamacpp", "llama.cpp", "qengine", "ninfer"].includes(provider) &&
+		settings?.inputTokenCounting !== false
+	);
+}
+
 /** Retain reverse proxy mount paths when finding versionless native endpoints. */
 export function localInferenceUrl(baseUrl: string, route: string): string {
 	const base = new URL(baseUrl);

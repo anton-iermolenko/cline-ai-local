@@ -931,7 +931,6 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 	},
 	{
 		id: "litellm",
-		modelsSourceUrl: "/v1/models",
 		name: "LiteLLM",
 		description: "Self-hosted LLM proxy",
 		// No `protocol` override: LiteLLM's OpenAI-compatible surface is Chat
