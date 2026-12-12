@@ -80,6 +80,12 @@ async function main(): Promise<void> {
 
 	const extensionsDir = path.join(distDir, "vsce-extension")
 	const userDataDir = mkdtempSync(path.join(os.tmpdir(), "vsce"))
+	// Recorded sessions exercise mocked cloud authentication, so their private
+	// fixture explicitly opts out of the product's Local-Only default.
+	const clineDataDir = path.join(userDataDir, "data")
+	const globalSettingsPath = path.join(clineDataDir, "settings", "global-settings.json")
+	fs.mkdirSync(path.dirname(globalSettingsPath), { recursive: true })
+	fs.writeFileSync(globalSettingsPath, JSON.stringify({ localOnlyProviders: false }))
 	const clineTestWorkspace = mkdtempSync(path.join(os.tmpdir(), "cline-test-workspace-"))
 
 	console.log("Starting HostBridge test server...")
@@ -135,6 +141,12 @@ async function main(): Promise<void> {
 			E2E_TEST,
 			CLINE_ENVIRONMENT,
 			CLINE_DIR: userDataDir,
+			CLINE_DATA_DIR: clineDataDir,
+			CLINE_DB_DATA_DIR: path.join(clineDataDir, "db"),
+			CLINE_SESSION_DATA_DIR: path.join(clineDataDir, "sessions"),
+			CLINE_GLOBAL_SETTINGS_PATH: globalSettingsPath,
+			CLINE_PROVIDER_SETTINGS_PATH: path.join(clineDataDir, "settings", "providers.json"),
+			CLINE_MCP_SETTINGS_PATH: path.join(clineDataDir, "settings", "cline_mcp_settings.json"),
 			INSTALL_DIR: extensionsDir,
 		},
 		stdio: "inherit",
