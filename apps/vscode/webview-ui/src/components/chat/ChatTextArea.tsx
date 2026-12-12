@@ -1,4 +1,9 @@
-import { LOCAL_MODEL_PROFILE_SHORT_LABELS, type LocalModelProfileId, LocalModelProfileIdSchema } from "@cline/shared"
+import {
+	isLocalHostingProvider,
+	LOCAL_MODEL_PROFILE_SHORT_LABELS,
+	type LocalModelProfileId,
+	LocalModelProfileIdSchema,
+} from "@cline/shared"
 import { mentionRegex, mentionRegexGlobal } from "@shared/context-mentions"
 import { StringRequest } from "@shared/proto/cline/common"
 import { FileSearchRequest, FileSearchType, RelativePathsRequest } from "@shared/proto/cline/file"
@@ -282,7 +287,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 		useEffect(() => {
 			let cancelled = false
 			setLocalModelProfile(undefined)
-			if (selectedProvider === "vllm" || selectedProvider === "llamacpp" || selectedProvider === "qengine") {
+			if (isLocalHostingProvider(selectedProvider)) {
 				void ModelsServiceClient.readProviderConfig(StringRequest.create({ value: selectedProvider }))
 					.then((config) => {
 						if (

@@ -6,11 +6,11 @@ import type {
 } from "@cline/shared";
 import { wrapLanguageModel } from "ai";
 import { resolveApiKey } from "../http";
+import { localMessagesReasoningReplayMiddleware } from "./local-messages-reasoning";
 import {
 	createMiniMaxThinkingFetch,
 	miniMaxThinkingDisabledMiddleware,
 } from "./minimax-thinking";
-import { qengineReasoningReplayMiddleware } from "./qengine-reasoning";
 import type { ProviderFactoryResult } from "./types";
 
 export async function createAnthropicProviderModule(
@@ -26,8 +26,9 @@ export async function createAnthropicProviderModule(
 		apiKey,
 		baseURL: config.baseUrl,
 		headers: {
-			...(context.provider.metadata?.localInferenceEngine === "qengine" &&
-			resolvedApiKey
+			...(["qengine", "ninfer"].includes(
+				context.provider.metadata?.localInferenceEngine ?? "",
+			) && resolvedApiKey
 				? { Authorization: `Bearer ${resolvedApiKey}` }
 				: {}),
 			...config.headers,
@@ -59,10 +60,14 @@ export async function createAnthropicProviderModule(
 		operations: {
 			language: (modelId) => {
 				const model = provider(modelId);
-				if (context.provider.metadata?.localInferenceEngine === "qengine")
+				if (
+					["qengine", "ninfer"].includes(
+						context.provider.metadata?.localInferenceEngine ?? "",
+					)
+				)
 					return wrapLanguageModel({
 						model: model as LanguageModelV4,
-						middleware: qengineReasoningReplayMiddleware,
+						middleware: localMessagesReasoningReplayMiddleware,
 					});
 				return isMiniMax
 					? wrapLanguageModel({

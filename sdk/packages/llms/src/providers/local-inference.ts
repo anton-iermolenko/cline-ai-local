@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
 	COMPACTION_MODEL_PROFILE_ID,
+	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
 	type LocalInferenceEngine,
 	type LocalInferenceSettings,
@@ -28,7 +29,9 @@ export function normalizeLocalInferenceRequest(
 ): Record<string, unknown> {
 	settings = resolveLocalInferenceSettings(settings);
 	resolveLocalModelBudget(settings);
+	if (engine === "ollama") return normalizeOllamaRequest(body, settings);
 	const out = { ...body };
+	if (engine === "ninfer") delete out.thinking;
 	if (engine === "qengine") {
 		// Count and generate the same native Messages payload. Server loop recovery
 		// can rewrite the prompt only during generation; Cline owns that recovery.
@@ -66,7 +69,11 @@ export function normalizeLocalInferenceRequest(
 		frequencyPenalty: "frequency_penalty",
 		repeatPenalty: engine === "vllm" ? "repetition_penalty" : "repeat_penalty",
 	})) {
-		if (engine === "qengine" && key === "repeatPenalty") continue;
+		if (
+			(engine === "qengine" || engine === "ninfer") &&
+			key === "repeatPenalty"
+		)
+			continue;
 		const value = settings[key as keyof LocalInferenceSettings];
 		if (value !== undefined && out[wire] === undefined) out[wire] = value;
 	}
@@ -75,8 +82,13 @@ export function normalizeLocalInferenceRequest(
 	if (typeof supplied === "number")
 		out.max_tokens = Math.min(supplied, settings.maxOutputTokens ?? supplied);
 	delete out.max_completion_tokens;
-	if (settings.supportsReasoning === false) {
+	const generic = ["lmstudio", "litellm", "openai-compatible"].includes(engine);
+	const format =
+		settings.reasoningFormat ??
+		(engine === "litellm" ? "thinking" : "chat-template");
+	if (settings.supportsReasoning === false || (generic && format === "none")) {
 		// Keep stored controls recoverable without sending unsupported parameters.
+		delete out.thinking;
 		delete out.reasoning_effort;
 		delete out.thinking_token_budget;
 		delete out.thinking_budget;
@@ -84,22 +96,47 @@ export function normalizeLocalInferenceRequest(
 		delete kwargs.enable_thinking;
 		delete kwargs.reasoning_effort;
 	} else {
-		const effort = settings.reasoningEffort ?? out.reasoning_effort;
+		const effort =
+			settings.reasoningEffort ??
+			(settings.thinking === true && out.reasoning_effort === "none"
+				? undefined
+				: out.reasoning_effort);
 		const enabled =
 			settings.thinking ??
 			(effort === "none" || settings.thinkingBudgetTokens === 0
 				? false
 				: undefined);
-		if (enabled !== undefined) kwargs.enable_thinking = enabled;
+		if (enabled !== undefined && (!generic || format === "chat-template"))
+			kwargs.enable_thinking = enabled;
 		if (effort !== undefined) {
 			out.reasoning_effort = enabled === false ? "none" : effort;
 			// vLLM merges this field during chat inference; tokenize has no top-level effort.
-			kwargs.reasoning_effort = out.reasoning_effort;
+			if (!generic || format === "chat-template")
+				kwargs.reasoning_effort = out.reasoning_effort;
 		}
 		if (enabled === false) {
 			out.reasoning_effort = "none";
-			kwargs.reasoning_effort = "none";
+			if (!generic || format === "chat-template")
+				kwargs.reasoning_effort = "none";
 		}
+		if (
+			generic &&
+			format === "thinking" &&
+			enabled === true &&
+			settings.thinkingBudgetTokens === undefined
+		)
+			throw new Error(
+				"Thinking-object format requires a positive token budget to enable thinking",
+			);
+		if (
+			generic &&
+			format === "reasoning-effort" &&
+			enabled === true &&
+			effort === undefined
+		)
+			throw new Error(
+				"Choose a supported reasoning effort to enable thinking on this server",
+			);
 		if (settings.thinkingBudgetTokens !== undefined || enabled === false) {
 			const budget = enabled === false ? 0 : settings.thinkingBudgetTokens!;
 			if (
@@ -110,16 +147,50 @@ export function normalizeLocalInferenceRequest(
 				throw new Error(
 					"Thinking budget must leave room within the total output allowance",
 				);
-			out[
-				engine === "qengine"
-					? "thinking_budget"
-					: engine === "vllm"
-						? "thinking_token_budget"
-						: "reasoning_budget_tokens"
-			] = budget;
+			if (engine === "ninfer") {
+				if (budget > 0) {
+					if (budget < 1024)
+						throw new Error(
+							"ninfer-all Messages thinking budget must be at least 1,024 tokens",
+						);
+					out.thinking = { type: "enabled", budget_tokens: budget };
+				} else out.thinking = { type: "disabled" };
+			} else if (generic) {
+				if (format === "thinking")
+					out.thinking =
+						enabled === false
+							? { type: "disabled" }
+							: { type: "enabled", budget_tokens: budget };
+				else if (
+					settings.thinkingBudgetField &&
+					settings.thinkingBudgetField !== "none"
+				)
+					out[settings.thinkingBudgetField] = budget;
+				else if (budget > 0)
+					throw new Error(
+						"Select a supported provider thinking budget field before setting a token budget",
+					);
+			} else
+				out[
+					engine === "qengine"
+						? "thinking_budget"
+						: engine === "vllm"
+							? "thinking_token_budget"
+							: "reasoning_budget_tokens"
+				] = budget;
 		}
 	}
-	if (settings.profileId === COMPACTION_MODEL_PROFILE_ID)
+	if (engine === "ninfer") {
+		delete out.reasoning_effort;
+		if (settings.thinking === false) out.thinking = { type: "disabled" };
+		if (settings.preserveThinking !== undefined)
+			kwargs.preserve_thinking = settings.preserveThinking;
+	}
+	if (generic && format === "thinking") delete out.reasoning_effort;
+	if (
+		settings.profileId === COMPACTION_MODEL_PROFILE_ID &&
+		(!generic || format === "chat-template")
+	)
 		kwargs.enable_thinking = false;
 	if (Object.keys(kwargs).length) out.chat_template_kwargs = kwargs;
 	else delete out.chat_template_kwargs;
@@ -140,9 +211,14 @@ export function normalizeLocalInferenceRequest(
 }
 
 export function nativeCountingEnabled(options: NativeCountOptions): boolean {
+	if (options.engine === "litellm")
+		return options.settings.useServerTokenCounter === true;
 	// Native providers declare their count API; an explicit server capability can
 	// describe a deployment without it. A failed declared API never changes this.
-	return options.settings.inputTokenCounting !== false;
+	return (
+		["vllm", "llama.cpp", "qengine", "ninfer"].includes(options.engine) &&
+		options.settings.inputTokenCounting !== false
+	);
 }
 
 /** Native controls still apply when a deployment declares no counting API. */
@@ -157,7 +233,11 @@ export function createLocalInferenceFetch(
 				: new Request(String(input), init);
 		if (
 			!new URL(request.url).pathname.endsWith(
-				options.engine === "qengine" ? "/messages" : "/chat/completions",
+				options.engine === "qengine" || options.engine === "ninfer"
+					? "/messages"
+					: options.engine === "ollama"
+						? "/chat"
+						: "/chat/completions",
 			)
 		)
 			return delegate(input, init);
@@ -221,11 +301,13 @@ export async function countLocalInferenceRequest(
 			},
 		);
 	const route =
-		engine === "qengine"
-			? "/v1/messages/count_tokens"
-			: engine === "vllm"
-				? "/tokenize"
-				: "/v1/chat/completions/input_tokens";
+		engine === "litellm"
+			? "/utils/token_counter"
+			: engine === "qengine" || engine === "ninfer"
+				? "/v1/messages/count_tokens"
+				: engine === "vllm"
+					? "/tokenize"
+					: "/v1/chat/completions/input_tokens";
 	const response = await fetcher(localInferenceUrl(options.baseUrl, route), {
 		method: "POST",
 		headers,
@@ -259,7 +341,13 @@ export async function countLocalInferenceRequest(
 		throw new Error("Native counter response is too large");
 	const raw = JSON.parse(text) as Record<string, unknown>;
 	const inputTokens = integer(
-		raw[engine === "vllm" ? "count" : "input_tokens"],
+		raw[
+			engine === "vllm"
+				? "count"
+				: engine === "litellm"
+					? "total_tokens"
+					: "input_tokens"
+		],
 		"input tokens",
 		0,
 	);
@@ -271,10 +359,13 @@ export async function countLocalInferenceRequest(
 	)
 		throw new Error("Native counter returned invalid token IDs");
 	let liveContext =
-		raw.max_model_len ?? raw.context_window ?? raw.contextWindow;
+		(engine === "litellm" ? settings.contextWindow : undefined) ??
+		raw.max_model_len ??
+		raw.context_window ??
+		raw.contextWindow;
 	let serverInputLimit: number | undefined;
 	if (
-		(engine === "llama.cpp" || engine === "qengine") &&
+		(engine === "llama.cpp" || engine === "qengine" || engine === "ninfer") &&
 		liveContext === undefined
 	) {
 		const catalog = await fetcher(
@@ -291,7 +382,7 @@ export async function countLocalInferenceRequest(
 			data?: Record<string, unknown>[];
 		};
 		const model = listing.data?.find((m) => m.id === body.model);
-		if (engine === "qengine") {
+		if (engine === "qengine" || engine === "ninfer") {
 			liveContext = model?.max_model_len;
 			if (model?.max_prompt_tokens != null)
 				serverInputLimit = integer(model.max_prompt_tokens, "prompt capacity");
@@ -327,7 +418,7 @@ export async function countLocalInferenceRequest(
 		createHash("sha256").update(JSON.stringify(value)).digest("hex");
 	return {
 		inputTokens,
-		source: "tokenized",
+		source: engine === "litellm" ? "bounded" : "tokenized",
 		fingerprint: digest(countBody),
 		budgetRevision: digest({
 			engine,
@@ -343,7 +434,47 @@ export async function countLocalInferenceRequest(
 		maxOutputTokens,
 		compactionBufferTokens:
 			settings.compaction?.bufferTokens ??
-			DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS,
+			(engine === "litellm"
+				? DEFAULT_COMPACTION_BUFFER_TOKENS
+				: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
 		serverBoundaryTokens,
 	};
+}
+
+/** Ollama's options object is independent of the OpenAI sampler fields. */
+function normalizeOllamaRequest(
+	body: Record<string, unknown>,
+	settings: LocalInferenceSettings,
+): Record<string, unknown> {
+	const out = { ...body };
+	const options = { ...((body.options as Record<string, unknown>) ?? {}) };
+	for (const [key, wire] of Object.entries({
+		contextWindow: "num_ctx",
+		maxOutputTokens: "num_predict",
+		temperature: "temperature",
+		topP: "top_p",
+		topK: "top_k",
+		minP: "min_p",
+		repeatPenalty: "repeat_penalty",
+		presencePenalty: "presence_penalty",
+		frequencyPenalty: "frequency_penalty",
+	})) {
+		const value = settings[key as keyof LocalInferenceSettings];
+		if (value !== undefined) options[wire] = value;
+	}
+	if (settings.supportsReasoning !== false) {
+		if (
+			settings.thinking === false ||
+			settings.reasoningEffort === "none" ||
+			settings.thinkingBudgetTokens === 0
+		)
+			out.think = false;
+		else if (settings.reasoningEffort) out.think = settings.reasoningEffort;
+		else if (settings.thinking !== undefined) out.think = settings.thinking;
+		if (settings.thinkingBudgetTokens && settings.thinking !== false)
+			throw new Error(
+				"Ollama does not expose a thinking token budget; use thinking or reasoning effort",
+			);
+	} else delete out.think;
+	return { ...out, options };
 }

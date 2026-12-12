@@ -129,10 +129,14 @@ export function LocalInferenceSettingsForm({
 		setError(undefined)
 		setFieldDrafts({})
 	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
+	const estimated = ["ollama", "lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
+	const generic = ["lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const profile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const thinkingLocked = profile === COMPACTION_MODEL_PROFILE_ID
-	const effective = resolveLocalInferenceSettings(applyLocalModelProfile(settings, profile))
+	const effective = resolveLocalInferenceSettings(
+		applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...settings }, profile),
+	)
 	const editedFields = localInferenceUserOverrides(settings)
 	const active = (key: LocalInferenceOverrideField) =>
 		!(settings.disabledOverrides ?? []).includes(key) &&
@@ -142,7 +146,7 @@ export function LocalInferenceSettingsForm({
 	let budget: LocalModelBudget | undefined
 	let budgetError: string | undefined
 	try {
-		budget = resolveLocalModelBudget(settings)
+		budget = resolveLocalModelBudget({ ...(estimated ? { inputTokenCounting: false } : {}), ...settings })
 		if (
 			effective.supportsReasoning !== false &&
 			effective.thinking !== false &&
@@ -249,7 +253,10 @@ export function LocalInferenceSettingsForm({
 			</label>
 		)
 	}
-	const select = (key: "supportsVision" | "supportsReasoning" | "thinking", label: string) => (
+	const select = (
+		key: "supportsVision" | "supportsTools" | "supportsReasoning" | "thinking" | "preserveThinking" | "useServerTokenCounter",
+		label: string,
+	) => (
 		<label key={key} style={{ display: "grid", gap: 4 }}>
 			<select
 				aria-label={label}
@@ -270,8 +277,8 @@ export function LocalInferenceSettingsForm({
 				}}
 				value={effective[key] === undefined ? "" : String(effective[key])}>
 				<option value="">Server default / unknown</option>
-				<option value="true">{key === "thinking" ? "On" : "Supported"}</option>
-				<option value="false">{key === "thinking" ? "Off" : "Unsupported"}</option>
+				<option value="true">{key === "thinking" || key === "preserveThinking" ? "On" : "Supported"}</option>
+				<option value="false">{key === "thinking" || key === "preserveThinking" ? "Off" : "Unsupported"}</option>
 			</select>
 			<span>{label}</span>
 		</label>
@@ -345,7 +352,8 @@ export function LocalInferenceSettingsForm({
 						<h4>Thinking for normal conversation</h4>
 						<div style={grid}>
 							{select("thinking", "Thinking")}
-							{numeric("thinkingBudgetTokens", "Thinking token budget", effective.thinkingBudgetTokens)}
+							{config?.providerId !== "ollama" &&
+								numeric("thinkingBudgetTokens", "Thinking token budget", effective.thinkingBudgetTokens)}
 							<label style={{ display: "grid", gap: 4 }}>
 								<input
 									aria-label="Reasoning effort"
@@ -378,12 +386,83 @@ export function LocalInferenceSettingsForm({
 						<p style={hint}>Thinking consumes part of normal output. Compaction summaries request thinking off.</p>
 					</>
 				)}
+				{config?.providerId === "ollama" && (
+					<p style={hint}>
+						Ollama supports thinking on/off and model-specific effort levels, but has no thinking token budget. Some
+						models cannot disable thinking; Ollama uses their lowest supported level.
+					</p>
+				)}
+				{config?.providerId === "litellm" && (
+					<>
+						<div style={grid}>{select("useServerTokenCounter", "LiteLLM server token counter")}</div>
+						<p style={hint}>
+							Uses /utils/token_counter for complete messages and tools. LiteLLM can estimate counts; conservative
+							margins remain enabled. A failed declared counter stops the request.
+						</p>
+					</>
+				)}
+				{config?.providerId === "ninfer" && (
+					<div style={grid}>{select("preserveThinking", "Preserve thinking history")}</div>
+				)}
+				{generic && (
+					<>
+						<h4>Provider-specific reasoning transport</h4>
+						<p style={hint}>
+							Choose the request format your server supports. Thinking-object format requires a token budget when
+							enabled; reasoning-effort format requires an effort. Unsupported controls may be rejected by the
+							server.
+						</p>
+						<div style={grid}>
+							{(
+								[
+									[
+										"reasoningFormat",
+										"Thinking request format",
+										["chat-template", "thinking", "reasoning-effort", "none"],
+									],
+									[
+										"thinkingBudgetField",
+										"Thinking budget field",
+										["none", "thinking_budget", "thinking_token_budget", "reasoning_budget_tokens"],
+									],
+								] as const
+							).map(([key, label, values]) => (
+								<label key={key}>
+									<select
+										aria-label={label}
+										disabled={disabled}
+										onChange={(event) => {
+											const next = mark({ ...settings, [key]: event.target.value }, key)
+											setSettings(next)
+											void save(next)
+										}}
+										style={inputStyle}
+										value={
+											effective[key] ??
+											(key === "reasoningFormat"
+												? config?.providerId === "litellm"
+													? "thinking"
+													: "chat-template"
+												: "none")
+										}>
+										{values.map((value) => (
+											<option key={value} value={value}>
+												{value}
+											</option>
+										))}
+									</select>
+									<span>{label}</span>
+								</label>
+							))}
+						</div>
+					</>
+				)}
 				<h4>Counting margin</h4>
 				{numeric(
 					"compaction.bufferTokens",
 					"Counting margin (tokens)",
 					effective.compaction?.bufferTokens ??
-						(effective.inputTokenCounting === false
+						(estimated || effective.inputTokenCounting === false
 							? DEFAULT_COMPACTION_BUFFER_TOKENS
 							: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
 					"Adjustment if preflight and final token counts differ.",
@@ -391,12 +470,13 @@ export function LocalInferenceSettingsForm({
 				<h4>Sampling & penalties</h4>
 				<div style={grid}>
 					{samplingFields
-						.filter(([key]) => config?.providerId !== "qengine" || key !== "repeatPenalty")
+						.filter(([key]) => !["qengine", "ninfer"].includes(config?.providerId ?? "") || key !== "repeatPenalty")
 						.map(([key, label]) => numeric(key, label, effective[key]))}
 				</div>
 				<h4 style={{ marginTop: 32 }}>Model capabilities</h4>
 				<div style={grid}>
 					{select("supportsVision", "Image inputs")}
+					{select("supportsTools", "Tool calling")}
 					{select("supportsReasoning", "Reasoning support")}
 				</div>
 			</details>

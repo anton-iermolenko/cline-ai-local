@@ -1,6 +1,6 @@
 import { listLocalProviders, type ModelCatalogConfig, resolveProviderConfig } from "@cline/core"
 import { type ProviderConfig, resolveProviderUsageCostDisplay } from "@cline/llms"
-import { type ProviderListItem } from "@cline/shared"
+import { isLocalHostingProvider, type ProviderListItem } from "@cline/shared"
 import { getProviderSettingsManager } from "../provider-migration"
 import type {
 	CatalogError,
@@ -208,7 +208,7 @@ async function resolveSdkModels(
 		sdkProviderId,
 		{
 			...DEFAULT_MODEL_CATALOG_CONFIG,
-			...(["vllm", "llamacpp", "qengine"].includes(sdkProviderId) ? { failOnError: true } : {}),
+			...(isLocalHostingProvider(sdkProviderId) ? { failOnError: true } : {}),
 		},
 		toSdkProviderConfig(config, selection),
 	)

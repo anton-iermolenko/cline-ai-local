@@ -1,5 +1,5 @@
 import { getLocalModelDefaults, localModelProfileKey } from "@cline/core"
-import { type LocalInferenceSettings, localInferenceUserOverrides } from "@cline/shared"
+import { isLocalHostingProvider, type LocalInferenceSettings, localInferenceUserOverrides } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import { StateManager } from "@/core/storage/StateManager"
 import { getProviderSettingsManager } from "../provider-migration"
@@ -212,12 +212,13 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 			return {}
 		}
 
-		const localInference = settings.localInference as LocalInferenceSettings | undefined
+		const savedLocalInference = settings.localInference as LocalInferenceSettings | undefined
 		const localDefaults = getLocalModelDefaults(
 			readString(settings, "baseUrl"),
 			readString(settings, "model") ?? "",
-			providerId.toString(),
+			toSdkProviderId(providerId),
 		)
+		const localInference = savedLocalInference ?? localDefaults
 		return {
 			apiKey: readString(settings, "apiKey"),
 			localInference: localInference
@@ -228,10 +229,10 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 					}
 				: undefined,
 			localInferenceModelId: readString(settings, "model"),
-			localInferenceProfile: ["vllm", "llamacpp", "qengine"].includes(providerId.toString())
+			localInferenceProfile: isLocalHostingProvider(providerId.toString())
 				? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
 				: undefined,
-			localInferenceScope: ["vllm", "llamacpp", "qengine"].includes(providerId.toString())
+			localInferenceScope: isLocalHostingProvider(providerId.toString())
 				? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
 				: undefined,
 			baseUrl: readString(settings, "baseUrl"),

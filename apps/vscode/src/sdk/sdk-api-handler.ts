@@ -1,3 +1,4 @@
+import { isLocalHostingProvider } from "@cline/shared"
 // Replaces classic src/core/api buildApiHandler (see origin/main).
 //
 // Builds an SDK ApiHandler (from `@cline/llms`) directly from the extension's
@@ -132,7 +133,7 @@ export function buildSdkProviderConfig(
 	const vertexProviderConfig = providerId === "vertex" ? resolveVertexProviderConfig(configuration) : undefined
 	const sdkProviderId = toSdkProviderId(providerId)
 	const headers = resolveRequestHeaders(sdkProviderId, options?.client)
-	const nativeManager = ["vllm", "llamacpp", "qengine"].includes(sdkProviderId) ? getProviderSettingsManager() : undefined
+	const nativeManager = isLocalHostingProvider(sdkProviderId) ? getProviderSettingsManager() : undefined
 	const nativeConfig = nativeManager?.getProviderConfig(sdkProviderId)
 	const nativeSettings = nativeManager
 		? resolveLocalInferenceSettings({

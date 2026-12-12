@@ -35,6 +35,10 @@ export const LOCAL_INFERENCE_OVERRIDE_FIELDS = [
 	"thinking",
 	"reasoningEffort",
 	"thinkingBudgetTokens",
+	"preserveThinking",
+	"useServerTokenCounter",
+	"reasoningFormat",
+	"thinkingBudgetField",
 	"compaction.bufferTokens",
 	"compaction.targetTokens",
 	"compaction.summaryTokens",
@@ -79,6 +83,20 @@ export const LocalInferenceSettingsSchema = z
 		frequencyPenalty: z.number().min(-2).max(2).optional(),
 		repeatPenalty: z.number().positive().optional(),
 		thinking: z.boolean().optional(),
+		preserveThinking: z.boolean().optional(),
+		/** LiteLLM server counting can use a local tokenizer, so it keeps estimated margins. */
+		useServerTokenCounter: z.boolean().optional(),
+		reasoningFormat: z
+			.enum(["chat-template", "thinking", "reasoning-effort", "none"])
+			.optional(),
+		thinkingBudgetField: z
+			.enum([
+				"thinking_budget",
+				"thinking_token_budget",
+				"reasoning_budget_tokens",
+				"none",
+			])
+			.optional(),
 		reasoningEffort: z.string().min(1).max(64).optional(),
 		thinkingBudgetTokens: z.number().int().nonnegative().optional(),
 		/** Capability declaration, not a health probe or an outage fallback switch. */
@@ -125,6 +143,7 @@ export function applyLocalModelProfile(
 export function isLocalHostingProvider(provider: string): boolean {
 	return [
 		"qengine",
+		"ninfer",
 		"vllm",
 		"llamacpp",
 		"ollama",
@@ -134,17 +153,23 @@ export function isLocalHostingProvider(provider: string): boolean {
 		"openai",
 	].includes(provider);
 }
-export type LocalInferenceEngine = "vllm" | "llama.cpp" | "qengine";
+export type LocalInferenceEngine =
+	| "vllm"
+	| "llama.cpp"
+	| "qengine"
+	| "ninfer"
+	| "ollama"
+	| "lmstudio"
+	| "litellm"
+	| "openai-compatible";
 export function localInferenceEngine(
 	provider: string,
 ): LocalInferenceEngine | undefined {
-	return provider === "qengine"
-		? "qengine"
-		: provider === "vllm"
-			? "vllm"
-			: provider === "llamacpp"
-				? "llama.cpp"
-				: undefined;
+	if (provider === "llamacpp") return "llama.cpp";
+	if (provider === "openai") return "openai-compatible";
+	return isLocalHostingProvider(provider)
+		? (provider as LocalInferenceEngine)
+		: undefined;
 }
 
 /** Retain reverse proxy mount paths when finding versionless native endpoints. */

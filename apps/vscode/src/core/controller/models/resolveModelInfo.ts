@@ -1,4 +1,4 @@
-import { resolveLocalModelBudget } from "@cline/shared"
+import { isLocalHostingProvider, resolveLocalModelBudget } from "@cline/shared"
 import type { ProviderModelsResult } from "@/sdk/model-catalog/contracts"
 import { providerAllowsCustomModelIds } from "@/sdk/model-catalog/custom-model-ids"
 import { ResolveModelInfoRequest, ResolveModelInfoResponse } from "@/shared/proto/cline/models"
@@ -45,7 +45,7 @@ export async function resolveModelInfo(
 	const store = controller.getProviderConfigStore()
 	// Native model limits belong to the selected local profile, not a catalog
 	// fallback (which may fabricate a 128K context for an arbitrary model id).
-	if (["vllm", "llamacpp", "qengine"].includes(providerId)) {
+	if (isLocalHostingProvider(providerId)) {
 		const config = store.read(providerId)
 		const modelId = requestedModelId || config.localInferenceModelId
 		if (modelId && config.localInferenceModelId === modelId && config.localInference?.contextWindow) {

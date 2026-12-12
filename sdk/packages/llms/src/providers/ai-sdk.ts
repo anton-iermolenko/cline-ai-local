@@ -2179,7 +2179,14 @@ function createAiSdkProvider(
 			// Multi-protocol HTTP gateways declare model adapters in models.dev.
 			// Keep native and local CLI transports authoritative for their models.
 			const kind = resolveModelProviderKind(defaultKind, context);
-			const nativeEngine = context.provider.metadata?.localInferenceEngine;
+			const declaredEngine = context.provider.metadata?.localInferenceEngine;
+			const nativeEngine =
+				declaredEngine &&
+				(["vllm", "llama.cpp", "qengine", "ninfer"].includes(declaredEngine) ||
+					config.options?.localInference ||
+					context.model.metadata?.localInference)
+					? declaredEngine
+					: undefined;
 			const nativeSettings = {
 				...((config.options?.localInference ??
 					context.model.metadata?.localInference ??
@@ -2204,16 +2211,17 @@ function createAiSdkProvider(
 							config.options?.continueAssistantMessage === true,
 					}
 				: undefined;
-			const countEndpoint =
-				native && nativeCountingEnabled(native)
-					? config.baseUrl
-					: context.model.metadata?.inputTokenCountUrl;
+			const nativeCounter =
+				native && nativeCountingEnabled(native) ? native : undefined;
+			const countEndpoint = nativeCounter
+				? config.baseUrl
+				: context.model.metadata?.inputTokenCountUrl;
 			if (request.inputTokenCountOnly && typeof countEndpoint !== "string") {
 				yield { type: "finish", reason: "stop" };
 				return;
 			}
 			let measuredInput: RequestInputTokenCount | undefined;
-			const countingFetch =
+			let countingFetch =
 				typeof countEndpoint === "string"
 					? createInputTokenCountFetch(
 							config.fetch ?? globalThis.fetch,
@@ -2222,7 +2230,7 @@ function createAiSdkProvider(
 							(count) => {
 								measuredInput = count;
 							},
-							native,
+							nativeCounter,
 						)
 					: native
 						? createLocalInferenceFetch(
@@ -2230,6 +2238,11 @@ function createAiSdkProvider(
 								native,
 							)
 						: config.fetch;
+			if (native && !nativeCounter && typeof countEndpoint === "string")
+				countingFetch = createLocalInferenceFetch(
+					countingFetch ?? config.fetch ?? globalThis.fetch,
+					native,
+				);
 			const log = request.inputTokenCountOnly ? undefined : context.logger;
 			let stream: AiSdkStreamResult | undefined;
 			const capturedError: { current: CapturedStreamError | undefined } = {

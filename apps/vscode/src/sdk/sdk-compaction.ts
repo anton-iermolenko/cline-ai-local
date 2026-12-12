@@ -1,3 +1,4 @@
+import { isLocalHostingProvider } from "@cline/shared"
 // Replaces classic manual-condense handling from src/core/task (see origin/main)
 //
 // Manual context compaction for the VSCode SDK adapter. This mirrors the CLI's
@@ -95,9 +96,7 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 		},
 		{
 			mode: "manual",
-			providerSettingsManager: ["vllm", "llamacpp", "qengine"].includes(input.config.providerId)
-				? getProviderSettingsManager()
-				: undefined,
+			providerSettingsManager: isLocalHostingProvider(input.config.providerId) ? getProviderSettingsManager() : undefined,
 		},
 	)
 	if (!compact) {

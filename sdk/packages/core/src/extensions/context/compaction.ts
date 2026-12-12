@@ -2,6 +2,7 @@ import {
 	COMPACTION_MODEL_PROFILE_ID,
 	DEFAULT_COMPACTION_BUFFER_TOKENS,
 	estimateRequestInputTokens,
+	isLocalHostingProvider,
 	type RequestInputTokenCount,
 	resolveAutoCompactionTargetTokens,
 	resolveLocalInferenceSettings,
@@ -287,7 +288,7 @@ export function createContextCompactionPrepareTurn(
 	const localSettings = config.providerConfig?.localInference
 		? resolveLocalInferenceSettings(config.providerConfig.localInference)
 		: undefined;
-	const isLocal = ["vllm", "llamacpp", "qengine"].includes(
+	const isLocal = isLocalHostingProvider(
 		config.providerId ?? config.providerConfig?.providerId ?? "",
 	);
 	if (isLocal && !localSettings?.contextWindow)
@@ -311,9 +312,7 @@ export function createContextCompactionPrepareTurn(
 		const countRequest =
 			context.countRequestInputTokens ??
 			(typeof context.model.info?.metadata?.inputTokenCountUrl !== "string" &&
-			!["vllm", "llamacpp", "qengine"].includes(
-				context.model.provider ?? config.providerId ?? "",
-			)
+			!isLocalHostingProvider(context.model.provider ?? config.providerId ?? "")
 				? async () => undefined
 				: async (
 						messages: CoreCompactionContext["messages"],

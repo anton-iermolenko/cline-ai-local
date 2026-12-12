@@ -317,8 +317,26 @@ export class ProviderSettingsManager {
 				const slotChanged = selected !== slots.selected;
 				const defaults = () =>
 					localModelProfiles[key] ??
-					getLocalModelDefaults(validatedSettings.baseUrl, model, providerId) ??
-					{};
+					mergeLocalDefaults(
+						getLocalModelDefaults(validatedSettings.baseUrl, model, providerId),
+						{
+							...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
+								providerId,
+							)
+								? { inputTokenCounting: false }
+								: {}),
+							...(oldKey === undefined || oldKey === key
+								? {
+										contextWindow: validatedSettings.contextWindow,
+										maxOutputTokens: validatedSettings.maxTokens,
+										thinking: validatedSettings.reasoning?.enabled,
+										reasoningEffort: validatedSettings.reasoning?.effort,
+										thinkingBudgetTokens:
+											validatedSettings.reasoning?.budgetTokens,
+									}
+								: {}),
+						},
+					);
 				if (
 					(modelChanged && oldKey !== undefined) ||
 					slotChanged ||
@@ -542,7 +560,14 @@ export class ProviderSettingsManager {
 					? defaultSettings
 					: slots?.[profileId];
 		const settings = applyLocalModelProfile(
-			structuredClone(saved ?? defaultSettings),
+			{
+				...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
+					config.providerId,
+				)
+					? { inputTokenCounting: false }
+					: {}),
+				...structuredClone(saved ?? defaultSettings),
+			},
 			profileId,
 		);
 		if (entry && profileId !== "default" && !slots?.[profileId]) {
@@ -590,8 +615,16 @@ export class ProviderSettingsManager {
 		const config = toProviderConfig({ ...settings, localInference }, options);
 		applyLocalModelLimits(config, this);
 		if (localInferenceEngine(providerId) && settings.model) {
-			const local = config.localInference ?? {};
 			const previousModel = config.knownModels?.[settings.model];
+			const local = {
+				...config.localInference,
+				contextWindow:
+					config.localInference?.contextWindow ?? previousModel?.contextWindow,
+				inputTokenCounting:
+					config.localInference?.inputTokenCounting ??
+					["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId),
+			};
+			config.localInference = local;
 			config.knownModels = {
 				...config.knownModels,
 				[settings.model]: localInferenceModelInfo(
@@ -623,4 +656,16 @@ export class ProviderSettingsManager {
 			// Ignore errors
 		}
 	}
+}
+
+function mergeLocalDefaults(
+	discovered: import("@cline/shared").LocalInferenceSettings | undefined,
+	legacy: import("@cline/shared").LocalInferenceSettings,
+): import("@cline/shared").LocalInferenceSettings {
+	return {
+		...discovered,
+		...Object.fromEntries(
+			Object.entries(legacy).filter(([, value]) => value !== undefined),
+		),
+	};
 }

@@ -35,7 +35,7 @@ describe("native model controls", () => {
 		expect(screen.getByLabelText(summaryLabel)).toHaveStyle({ fontStyle: "italic" })
 		expect(screen.getByLabelText(summaryLabel)).toBeEnabled()
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
-		expect(screen.queryByLabelText("Tool calling")).not.toBeInTheDocument()
+		expect(screen.getByLabelText("Tool calling")).toBeEnabled()
 		expect(screen.getByText("Minimum iteration reserve").nextElementSibling).toHaveTextContent("20,000")
 		expect(screen.getByText("Additional iteration space").nextElementSibling).toHaveTextContent("57,871")
 		expect(screen.getByText("Total iteration space").nextElementSibling).toHaveTextContent("77,871")
@@ -300,4 +300,19 @@ it("explains counting discrepancies and shows the larger default without preflig
 	expect(screen.getByLabelText("Counting margin (tokens)")).toHaveValue(2048)
 	expect(screen.getByText("Adjustment if preflight and final token counts differ.")).toBeInTheDocument()
 	expect(screen.queryByText("Counting margin (tokens)")).not.toBeInTheDocument()
+})
+
+describe("provider-specific local controls", () => {
+	it.each(["ollama", "lmstudio", "litellm", "openai"])("shows estimated counting for %s", (providerId) => {
+		render(<LocalInferenceSettingsForm config={{ ...config(), providerId }} selectedModelId="A" write={vi.fn()} />)
+		expect(screen.getByText(/estimated; 2,048 tokens per image/)).toBeInTheDocument()
+		if (providerId === "ollama") expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
+		else expect(screen.getByLabelText("Thinking request format")).toBeEnabled()
+	})
+	it("offers ninfer history preservation and native counting", () => {
+		render(<LocalInferenceSettingsForm config={{ ...config(), providerId: "ninfer" }} selectedModelId="A" write={vi.fn()} />)
+		expect(screen.getByLabelText("Preserve thinking history")).toBeEnabled()
+		expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		expect(screen.getByText(/native preflight/)).toBeInTheDocument()
+	})
 })

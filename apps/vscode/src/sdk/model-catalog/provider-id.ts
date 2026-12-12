@@ -14,6 +14,7 @@ const KNOWN_API_PROVIDERS = {
 	vllm: true,
 	llamacpp: true,
 	qengine: true,
+	ninfer: true,
 	anthropic: true,
 	"claude-code": true,
 	openrouter: true,

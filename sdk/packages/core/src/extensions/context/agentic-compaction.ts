@@ -1,4 +1,5 @@
 import type { BasicLogger } from "@cline/shared";
+import { isLocalHostingProvider } from "@cline/shared";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type {
 	CoreCompactionContext,
@@ -230,9 +231,7 @@ export async function runAgenticCompaction(options: {
 		summarizerProviderConfig.knownModels?.[summarizerProviderConfig.modelId];
 	if (
 		typeof summaryInfo?.metadata?.inputTokenCountUrl === "string" ||
-		(["vllm", "llamacpp", "qengine"].includes(
-			summarizerProviderConfig.providerId,
-		) &&
+		(isLocalHostingProvider(summarizerProviderConfig.providerId) &&
 			summarizerProviderConfig.localInference?.inputTokenCounting !== false)
 	) {
 		const folded = messagesToSummarize;

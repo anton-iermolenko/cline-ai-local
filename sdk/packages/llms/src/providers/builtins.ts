@@ -789,6 +789,21 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		metadata: { apiKeyOptional: true, localInferenceEngine: engine },
 	})),
 	{
+		id: "ninfer",
+		name: "ninfer-all",
+		family: "anthropic",
+		protocol: "anthropic",
+		client: "anthropic",
+		description:
+			"ninfer-all native local inference and expanded token counting",
+		docsUrl:
+			"https://github.com/iamwavecut/ninfer-all/blob/master/docs/serving.md",
+		modelsSourceUrl: "/v1/models",
+		apiKeyEnv: [],
+		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: 900000 },
+		metadata: { apiKeyOptional: true, localInferenceEngine: "ninfer" },
+	},
+	{
 		id: "qengine",
 		name: "QEngine",
 		family: "anthropic",
@@ -830,6 +845,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 	},
 	{
 		id: "openai-compatible",
+		modelsSourceUrl: "/v1/models",
 		name: "OpenAI Compatible",
 		description: "OpenAI-compatible chat completions endpoint",
 		family: "openai-compatible",
@@ -839,7 +855,10 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		apiKeyEnv: ["OPENAI_API_KEY"],
 		defaults: { baseUrl: "https://api.openai.com/v1" },
 		// Self-hosted endpoints (vLLM, llama.cpp, LM Studio) run without a key.
-		metadata: { apiKeyOptional: true },
+		metadata: {
+			apiKeyOptional: true,
+			localInferenceEngine: "openai-compatible",
+		},
 	},
 	cline,
 	clinePass,
@@ -912,6 +931,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 	},
 	{
 		id: "litellm",
+		modelsSourceUrl: "/v1/models",
 		name: "LiteLLM",
 		description: "Self-hosted LLM proxy",
 		// No `protocol` override: LiteLLM's OpenAI-compatible surface is Chat
@@ -924,7 +944,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		defaultModelId: "gpt-5.4",
 		apiKeyEnv: ["LITELLM_API_KEY"],
 		defaults: { baseUrl: "http://localhost:4000/v1" },
-		metadata: { apiKeyOptional: true },
+		metadata: { apiKeyOptional: true, localInferenceEngine: "litellm" },
 	},
 	{
 		id: "vercel-ai-gateway",
@@ -1126,7 +1146,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		modelsFactory: () => ({}),
 		defaults: { baseUrl: "http://localhost:11434" },
 		modelsSourceUrl: "http://localhost:11434/api/tags",
-		metadata: { apiKeyOptional: true },
+		metadata: { apiKeyOptional: true, localInferenceEngine: "ollama" },
 	},
 	{
 		id: "lmstudio",
@@ -1138,7 +1158,7 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		modelsProviderId: "lmstudio",
 		defaults: { baseUrl: "http://localhost:1234/v1" },
 		modelsSourceUrl: "http://localhost:1234/v1/models",
-		metadata: { apiKeyOptional: true },
+		metadata: { apiKeyOptional: true, localInferenceEngine: "lmstudio" },
 	},
 	{
 		id: "oca",

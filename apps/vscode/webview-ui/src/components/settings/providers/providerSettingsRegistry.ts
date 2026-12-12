@@ -36,6 +36,7 @@ const CUSTOM_PROVIDER_SETTINGS_IDS = new Set([
 ])
 
 const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPresentationOverride> = {
+	ninfer: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
 	vllm: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8000/v1" } },
 	llamacpp: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
 	qengine: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
