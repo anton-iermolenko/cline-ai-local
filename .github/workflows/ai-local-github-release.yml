@@ -16,7 +16,16 @@ permissions:
   contents: write
 
 jobs:
+  validate:
+    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    uses: ./.github/workflows/sdk-test.yml
+    with:
+      source_ref: ${{ inputs.release_tag || github.ref }}
+    permissions:
+      contents: read
+
   release:
+    needs: validate
     if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
     runs-on: ubuntu-24.04
     env:
