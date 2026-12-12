@@ -229,12 +229,14 @@ function readProviderSettings(providerId: ProviderId): ConfigParts {
 					}
 				: undefined,
 			localInferenceModelId: readString(settings, "model"),
-			localInferenceProfile: isLocalHostingProvider(providerId.toString())
-				? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
-				: undefined,
-			localInferenceScope: isLocalHostingProvider(providerId.toString())
-				? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
-				: undefined,
+			localInferenceProfile:
+				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
+					? getProviderSettingsManager().getLocalModelProfileId(toSdkProviderId(providerId))
+					: undefined,
+			localInferenceScope:
+				isLocalHostingProvider(providerId.toString()) && readString(settings, "model")
+					? localModelProfileKey(readString(settings, "baseUrl"), readString(settings, "model") ?? "")
+					: undefined,
 			baseUrl: readString(settings, "baseUrl"),
 			apiLine: readString(settings, "apiLine"),
 			headers: readHeaders(settings, "headers"),

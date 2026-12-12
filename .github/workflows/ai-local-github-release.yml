@@ -22,6 +22,9 @@ concurrency:
 jobs:
   validate:
     if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    environment:
+      name: ci-quiet-period
+      deployment: false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:

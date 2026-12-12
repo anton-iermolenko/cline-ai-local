@@ -1,11 +1,22 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { HubUINotifyPayload } from "@cline/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+	resolveClineDir,
+	resolveDocumentsClineDirectoryPath,
+	setClineDir,
+	setHomeDir,
+} from "@cline/shared/storage";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import corePackage from "../../../package.json";
+import { SqliteSessionStore } from "../../services/storage/sqlite-session-store";
 import { SessionSource } from "../../types/common";
 import { HubSessionClient } from "../client/session-client";
 import { HubUIClient } from "../client/ui-client";
 import { createLocalHubScheduleRuntimeHandlers } from "../daemon/runtime-handlers";
-import { startHubServer } from "../daemon/start-shared-server";
+import { createInMemoryHubOwnerContext } from "../discovery";
+import { startHubWebSocketServer as startHubServer } from "../server";
 
 function waitForEvent<T>(
 	subscribe: (resolve: (payload: T) => void) => () => void,
@@ -14,7 +25,7 @@ function waitForEvent<T>(
 		const timeout = setTimeout(() => {
 			unsubscribe();
 			reject(new Error("Timed out waiting for hub UI event"));
-		}, 1_000);
+		}, 5_000);
 		const unsubscribe = subscribe((payload) => {
 			clearTimeout(timeout);
 			unsubscribe();
@@ -25,17 +36,70 @@ function waitForEvent<T>(
 
 describe("hub UI events", () => {
 	const servers: Array<{ close(): Promise<void> }> = [];
+	const stores = new Set<SqliteSessionStore>();
+	const originalClineDir = resolveClineDir();
+	const originalHome = dirname(dirname(resolveDocumentsClineDirectoryPath()));
+	const storageKeys = [
+		"CLINE_DATA_DIR",
+		"CLINE_DB_DATA_DIR",
+		"CLINE_SESSION_DATA_DIR",
+		"CLINE_TASKS_DB_PATH",
+		"CLINE_CRON_DB_PATH",
+		"CLINE_CONNECTORS_DB_PATH",
+		"CLINE_PROVIDER_SETTINGS_PATH",
+		"CLINE_GLOBAL_SETTINGS_PATH",
+		"CLINE_MCP_SETTINGS_PATH",
+		"CLINE_HUB_DISCOVERY_PATH",
+	] as const;
+	let root = "";
+	let storageEnv: Record<string, string | undefined> = {};
+	let restoreStoreProbe = () => {};
+
+	beforeEach(async () => {
+		// UI transport tests must not share the runner's default Hub lock/history.
+		root = await mkdtemp(join(tmpdir(), "hub-ui-events-"));
+		storageEnv = Object.fromEntries(
+			storageKeys.map((key) => [key, process.env[key]]),
+		);
+		for (const key of storageKeys) delete process.env[key];
+		process.env.CLINE_DATA_DIR = join(root, "data");
+		setHomeDir(root);
+		setClineDir(join(root, ".cline"));
+		const getRawDb = SqliteSessionStore.prototype.getRawDb;
+		const probe = vi
+			.spyOn(SqliteSessionStore.prototype, "getRawDb")
+			.mockImplementation(function (this: SqliteSessionStore) {
+				stores.add(this);
+				return getRawDb.call(this);
+			});
+		restoreStoreProbe = () => probe.mockRestore();
+	});
 
 	afterEach(async () => {
-		for (const server of servers.splice(0)) {
+		for (const server of servers.splice(0))
 			await server.close().catch(() => {});
+		for (const store of stores) store.close();
+		stores.clear();
+		restoreStoreProbe();
+		setHomeDir(originalHome);
+		setClineDir(originalClineDir);
+		for (const key of storageKeys) {
+			if (storageEnv[key] === undefined) delete process.env[key];
+			else process.env[key] = storageEnv[key];
 		}
+		await rm(root, {
+			recursive: true,
+			force: true,
+			maxRetries: 5,
+			retryDelay: 100,
+		});
 	});
 
 	it("broadcasts ui.notify event to subscribed clients", async () => {
 		// Start a real hub server
 		const server = await startHubServer({
 			port: 0,
+			owner: createInMemoryHubOwnerContext(root),
 			runtimeHandlers: createLocalHubScheduleRuntimeHandlers(),
 		});
 		servers.push(server);
@@ -75,11 +139,12 @@ describe("hub UI events", () => {
 		expect(payload.title).toBe("Test Notification");
 		expect(payload.body).toBe("Hello from hub UI events test");
 		expect(payload.severity).toBe("info");
-	}, 10_000);
+	});
 
 	it("broadcasts ui.show_window event to subscribed clients", async () => {
 		const server = await startHubServer({
 			port: 0,
+			owner: createInMemoryHubOwnerContext(root),
 			runtimeHandlers: createLocalHubScheduleRuntimeHandlers(),
 		});
 		servers.push(server);
@@ -107,11 +172,12 @@ describe("hub UI events", () => {
 		await expect(received).resolves.toEqual({ focus: true });
 		sender.close();
 		receiver.close();
-	}, 10_000);
+	});
 
 	it("receives hub.client.registered events when clients connect", async () => {
 		const server = await startHubServer({
 			port: 0,
+			owner: createInMemoryHubOwnerContext(root),
 			runtimeHandlers: createLocalHubScheduleRuntimeHandlers(),
 		});
 		servers.push(server);
@@ -175,7 +241,7 @@ describe("hub UI events", () => {
 			monitor.close();
 			newClient.close();
 		}
-	}, 10_000);
+	});
 
 	it("lists connected clients and sessions for initial UI hydration", async () => {
 		const sessionRecord = {
@@ -196,6 +262,7 @@ describe("hub UI events", () => {
 		};
 		const server = await startHubServer({
 			port: 0,
+			owner: createInMemoryHubOwnerContext(root),
 			runtimeHandlers: createLocalHubScheduleRuntimeHandlers(),
 			sessionHost: {
 				subscribe: () => () => {},
@@ -267,5 +334,5 @@ describe("hub UI events", () => {
 		expect(
 			sessions.some((session) => session.workspaceRoot === "/tmp/project"),
 		).toBe(true);
-	}, 10_000);
+	});
 });

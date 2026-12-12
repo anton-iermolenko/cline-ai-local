@@ -1,6 +1,6 @@
 # Changelog
 
-## AI Local 2026.12.6
+## AI Local 2026.12.7
 
 ### Added
 
@@ -12,11 +12,14 @@
 ### Changed
 
 - Ollama, LM Studio and LiteLLM configuration now uses the shared local-model settings approach, with server-reported facts and explicit overrides. Providers without a standard native preflight API retain estimated counting.
+- Fork CI uses pinned Node 24-based actions, skips unrelated builds and upstream-only packaging checks, and reuses exact-source SDK and extension validation before release packaging.
 
 
 ### Fixed
 
 - Terminal authentication tests explicitly disable Local-Only mode when exercising cloud sign-in, and verify that the default mode hides cloud sign-in. Release packaging retains the full CI validation gate.
+- Extension test fixtures follow the shared local settings UI and explicitly configure mocked cloud sign-in; connection-only settings do not acquire a model profile before a model is selected.
+- Hub UI tests isolate their discovery lock and SQLite data instead of sharing runner state.
 
 
 ## AI Local 2026.12.4

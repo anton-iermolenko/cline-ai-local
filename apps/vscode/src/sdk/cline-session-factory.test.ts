@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
 	const providerSettingsManager = {
 		getFilePath: vi.fn(() => path.join(tempDir, "settings", "providers.json")),
 		getLastUsedProviderSettings: vi.fn(() => undefined),
+		getProviderConfig: vi.fn(() => undefined),
 		getProviderSettings: vi.fn((_providerId?: string) => undefined),
 		saveProviderSettings: vi.fn(),
 	}
@@ -164,11 +165,9 @@ describe("getDefaultModelIdForProvider", () => {
 		expect(getDefaultModelIdForProvider("lmstudio")).toBeUndefined()
 	})
 
-	it("resolves the OpenAI Compatible default through the extension's openai alias", () => {
-		// The extension stores the OpenAI Compatible provider as "openai" while
-		// the SDK catalog keys it as "openai-compatible". toSdkProviderId bridges
-		// the two so the catalog default-model lookup resolves.
-		expect(getDefaultModelIdForProvider("openai")).toBe("gpt-4o")
+	it("does not invent a cloud default for the OpenAI Compatible local endpoint", () => {
+		expect(getDefaultModelIdForProvider("openai")).toBeUndefined()
+		expect(getDefaultModelIdForProvider("openai-compatible")).toBeUndefined()
 	})
 })
 
