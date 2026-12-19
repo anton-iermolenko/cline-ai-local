@@ -99,7 +99,7 @@ export const ChatMessageList = forwardRef<
 					// Single source of truth for the entry's mode: the glyph accent
 					// and the markdown accent must never diverge.
 					const entryMode = entry.mode ?? props.uiMode ?? "act";
-					return (
+					const content = (
 						<ChatEntryView
 							key={key}
 							entry={entry}
@@ -110,6 +110,16 @@ export const ChatMessageList = forwardRef<
 							}
 							theme={theme}
 						/>
+					);
+					return entry.actorLabel ? (
+						<box key={key} flexDirection="column">
+							<text fg={getThemeModeAccent(theme, entryMode)}>
+								[{entry.actorLabel}]
+							</text>
+							{content}
+						</box>
+					) : (
+						content
 					);
 				})}
 				{props.isStreaming && (

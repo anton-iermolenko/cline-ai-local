@@ -21,6 +21,37 @@ describe("subscribeToAgentEvents", () => {
 		...(usage ? { usage } : {}),
 	});
 
+	it("labels coordinator and worker events and deduplicates each session separately", () => {
+		const sessionManager = {
+			subscribe: (listener: (event: unknown) => void) => {
+				for (const sessionId of ["worker", "worker", "coord"]) {
+					listener({
+						type: "agent_event",
+						payload: { sessionId, event: done({ iterations: 2 }) },
+					});
+				}
+				return () => {};
+			},
+		};
+		const onAgentEvent = vi.fn();
+		subscribeToAgentEvents(sessionManager, onAgentEvent, undefined, (id) =>
+			id === "worker"
+				? { label: "market1", worker: true }
+				: { label: "coord", worker: false },
+		);
+		expect(onAgentEvent).toHaveBeenCalledTimes(2);
+		expect(onAgentEvent).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining({
+				goalActor: { label: "market1", worker: true },
+			}),
+		);
+		expect(onAgentEvent).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({ goalActor: { label: "coord", worker: false } }),
+		);
+	});
+
 	it("suppresses duplicate structured done events", () => {
 		const sessionManager = {
 			subscribe: vi.fn((listener: (event: unknown) => void) => {

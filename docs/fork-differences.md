@@ -75,4 +75,4 @@ For a user-facing fork change, review the merged commits and final source, then 
 
 ## Goal teams
 
-The CLI can open `/goal <goal.md>` in the terminal UI or launch `--goal <goal.md>` from the shell. Each Markdown goal runs with an explicit roster of persistent Act sessions, role messages, and published artifact snapshots. Roles get private Git checkouts and tool directories under the launch folder. See the [goal teams guide](cli/goal-team.md).
+The CLI can open `/goal <goal.md>` in the terminal UI or launch `--goal <goal.md>` from the shell. Each Markdown goal runs with an explicit roster of persistent Act sessions, role messages, and published artifact snapshots. Roles get private Git checkouts and tool directories under the launch folder. Live TUI output and shared History identify the coordinator and each worker by a short label. See the [goal teams guide](cli/goal-team.md).

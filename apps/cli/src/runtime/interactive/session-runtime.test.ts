@@ -172,6 +172,7 @@ function makeManager() {
 function makeGoal() {
 	return {
 		coordinatorSessionId: "saved-goal",
+		refreshHistoryTitles: vi.fn(async () => {}),
 		prompt: "Goal instructions",
 		matches: vi.fn(async () => true),
 		tools: vi.fn(() => [{ ...makeSwitchToActModeTool(), name: "goal_assign" }]),
@@ -299,6 +300,7 @@ describe("createInteractiveSessionRuntime", () => {
 		expect(chat.stop).toHaveBeenCalledExactlyOnceWith("session-1");
 		expect(chat.dispose).toHaveBeenCalledOnce();
 		expect(runtime.getActiveSessionId()).toBe(goal.coordinatorSessionId);
+		expect(goal.refreshHistoryTitles).toHaveBeenCalledWith(local);
 		await expect(runtime.openGoal("goal.md")).resolves.toEqual({
 			prompt: goal.prompt,
 		});

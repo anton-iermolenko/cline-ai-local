@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir, realpath } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
-import { join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import {
 	type ClineCore,
 	createShellExecutor,
@@ -51,9 +51,13 @@ function createGoalTool<Schema extends z.ZodType, Result>(definition: {
 
 const status = z.enum(["idle", "working", "done", "blocked", "interrupted"]);
 const note = z.string().trim().min(1).max(1600);
+const actorLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,7}$/);
 const memberSchema = z.object({
 	sessionId: z.string(),
 	checkoutId: z.string().uuid(),
+	instance: z.number().int().positive().default(1),
+	defaultLabel: actorLabel.optional(),
+	label: actorLabel.optional(),
 	baseline: z.string().optional(),
 	status,
 	report: z.string().optional(),
@@ -86,6 +90,7 @@ function member(): Member {
 	return {
 		sessionId: createSessionId(),
 		checkoutId: randomUUID(),
+		instance: 1,
 		status: "idle",
 	};
 }
@@ -177,10 +182,33 @@ export class GoalTeam {
 					state.members[role.id] = {
 						...current,
 						sessionId: createSessionId(),
+						instance: current.instance + 1,
+						label: undefined,
+						defaultLabel: undefined,
 						status: "idle",
 						report: undefined,
 					};
 				}
+			}
+			const labels = new Set(["coord"]);
+			for (const member of Object.values(state.members)) {
+				for (const label of [member.label, member.defaultLabel]) {
+					if (label) labels.add(label.toLowerCase());
+				}
+			}
+			for (const [id, member] of Object.entries(state.members)) {
+				if (member.defaultLabel) continue;
+				const prefix = id.replaceAll("-", "");
+				const instance = member.instance.toString(36).slice(-4);
+				let label: string;
+				let collision = 0;
+				do {
+					const suffix = `-${instance}${collision ? collision.toString(36) : ""}`;
+					label = `${prefix.slice(0, 8 - suffix.length)}${suffix}`;
+					collision++;
+				} while (labels.has(label));
+				labels.add(label);
+				member.defaultLabel = label;
 			}
 			const goal = new GoalTeam(plan, repo, goalFile, directory, state, lock);
 			goal.save();
@@ -204,6 +232,36 @@ export class GoalTeam {
 
 	get coordinatorSessionId(): string {
 		return this.state.coordinatorSessionId;
+	}
+
+	getSessionActor(
+		sessionId: string,
+	): { label: string; worker: boolean } | undefined {
+		if (sessionId === this.coordinatorSessionId)
+			return { label: "coord", worker: false };
+		const match = Object.entries(this.state.members).find(
+			([, member]) => member.sessionId === sessionId,
+		);
+		if (!match) return undefined;
+		const [id, member] = match;
+		return {
+			label: member.label ?? member.defaultLabel ?? id.slice(0, 8),
+			worker: true,
+		};
+	}
+
+	private historyTitle(sessionId: string): string {
+		const label = this.getSessionActor(sessionId)?.label ?? "coord";
+		return `[${basename(this.repo)}][${basename(this.goalFile)}][${label}]`;
+	}
+
+	async refreshHistoryTitles(core: ClineCore): Promise<void> {
+		const ids = [
+			this.coordinatorSessionId,
+			...Object.values(this.state.members).map((member) => member.sessionId),
+		];
+		for (const id of ids)
+			await core.update(id, { title: this.historyTitle(id) });
 	}
 
 	get outcome(): "done" | "blocked" | undefined {
@@ -280,6 +338,8 @@ export class GoalTeam {
 					outcome: this.state.outcome,
 					members: this.plan.roles.map(({ id }) => ({
 						id,
+						label: this.getSessionActor(this.state.members[id].sessionId)
+							?.label,
 						status: this.state.members[id].status,
 						report: this.state.members[id].report,
 						pendingMessages: this.messages(id).length,
@@ -307,11 +367,12 @@ export class GoalTeam {
 			createGoalTool({
 				name: "goal_assign",
 				description:
-					"Wake one named role, deliver its messages, wait for its report. Reuses its conversation. Set refresh only to update a clean checkout to the coordinator's current commit.",
+					"Wake one named role, deliver its messages, wait for its report. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters, like market1. The first label stays with the worker session. Set refresh only to update a clean checkout to the coordinator's current commit.",
 				inputSchema: z.object({
 					role: roleId,
 					task: note,
 					refresh: z.boolean().optional(),
+					label: actorLabel.optional(),
 				}),
 				timeoutMs: 60 * 60 * 1000,
 				execute: async (input, ctx) => {
@@ -324,6 +385,7 @@ export class GoalTeam {
 						input.task,
 						input.refresh === true,
 						ctx.signal,
+						input.label,
 					);
 				},
 			}),
@@ -416,6 +478,7 @@ export class GoalTeam {
 		task: string,
 		refresh: boolean,
 		signal?: AbortSignal,
+		label?: string,
 	) {
 		if (this.running.has(role.id))
 			throw new Error(`${role.id} is already working.`);
@@ -425,6 +488,22 @@ export class GoalTeam {
 			);
 		signal?.throwIfAborted();
 		const active = this.state.members[role.id];
+		if (label && !active.label) {
+			const taken =
+				label.toLowerCase() === "coord" ||
+				Object.entries(this.state.members).some(
+					([id, member]) =>
+						id !== role.id &&
+						[member.label, member.defaultLabel].some(
+							(candidate) => candidate?.toLowerCase() === label.toLowerCase(),
+						),
+				);
+			if (taken)
+				throw new Error(
+					`Choose a unique worker label. ${label} is already in use.`,
+				);
+			active.label = label;
+		}
 		const home = join(this.directory, "roles", role.id, active.checkoutId);
 		const checkout = join(home, "repo");
 		this.running.add(role.id);
@@ -561,11 +640,17 @@ Read relevant state before editing, especially after a restart. Use tests and re
 					toolPolicies: policies,
 					initialMessages: prior ?? undefined,
 					interactive: true,
-					sessionMetadata: { goalRole: role.id },
+					sessionMetadata: {
+						goalRole: role.id,
+						title: this.historyTitle(active.sessionId),
+					},
 				});
 				this.liveSessions.set(active.sessionId, turn);
 			}
 			signal?.throwIfAborted();
+			await core.update(active.sessionId, {
+				title: this.historyTitle(active.sessionId),
+			});
 			const result = await core.send({
 				sessionId: active.sessionId,
 				prompt: formatUserInputBlock(
@@ -609,6 +694,7 @@ Read relevant state before editing, especially after a restart. Use tests and re
 		}
 		return {
 			role: role.id,
+			label: this.getSessionActor(active.sessionId)?.label,
 			status: active.status,
 			report: active.report,
 			waitingForDelivery: [

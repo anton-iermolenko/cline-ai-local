@@ -1,5 +1,4 @@
 import type {
-	AgentEvent,
 	AgentMode,
 	CheckpointEntry,
 	ClineSubscriptionPlan,
@@ -12,6 +11,7 @@ import type {
 } from "@cline/shared";
 import type { CliMigrationNotice } from "../kanban-migration/notice";
 import type {
+	InteractiveAgentEvent,
 	PendingPromptSnapshot,
 	PendingPromptSubmittedEvent,
 } from "../runtime/session-events";
@@ -80,6 +80,7 @@ export type ChatEntry = (
 	 * transcripts that predate mode stamping.
 	 */
 	mode?: AgentMode;
+	actorLabel?: string;
 };
 
 export interface InteractiveTurnResult {
@@ -176,7 +177,7 @@ export interface TuiProps {
 		options?: LoadInteractiveConfigDataOptions,
 	) => Promise<InteractiveConfigData | undefined>;
 	subscribeToEvents: (handlers: {
-		onAgentEvent: (event: AgentEvent) => void;
+		onAgentEvent: (event: InteractiveAgentEvent) => void;
 		onTeamEvent: (event: TeamEvent) => void;
 		onPendingPrompts: (event: PendingPromptSnapshot) => void;
 		onPendingPromptSubmitted: (event: PendingPromptSubmittedEvent) => void;

@@ -9,6 +9,9 @@ import type {
 export const getUIEventEmitter = () =>
 	new EventEmitter() as InteractiveEventBridge;
 
+export type GoalActor = { label: string; worker: boolean };
+export type InteractiveAgentEvent = AgentEvent & { goalActor?: GoalActor };
+
 export interface PendingPromptSnapshot {
 	sessionId: string;
 	prompts: Array<{
@@ -28,7 +31,7 @@ export interface PendingPromptSubmittedEvent {
 }
 
 interface InteractiveEventBridge {
-	on(event: "agent", listener: (event: AgentEvent) => void): this;
+	on(event: "agent", listener: (event: InteractiveAgentEvent) => void): this;
 	on(event: "team", listener: (event: TeamEvent) => void): this;
 	on(
 		event: "pending-prompts",
@@ -38,7 +41,7 @@ interface InteractiveEventBridge {
 		event: "pending-prompt-submitted",
 		listener: (event: PendingPromptSubmittedEvent) => void,
 	): this;
-	off(event: "agent", listener: (event: AgentEvent) => void): this;
+	off(event: "agent", listener: (event: InteractiveAgentEvent) => void): this;
 	off(event: "team", listener: (event: TeamEvent) => void): this;
 	off(
 		event: "pending-prompts",
@@ -48,7 +51,7 @@ interface InteractiveEventBridge {
 		event: "pending-prompt-submitted",
 		listener: (event: PendingPromptSubmittedEvent) => void,
 	): this;
-	emit(event: "agent", payload: AgentEvent): boolean;
+	emit(event: "agent", payload: InteractiveAgentEvent): boolean;
 	emit(event: "team", payload: TeamEvent): boolean;
 	emit(event: "pending-prompts", payload: PendingPromptSnapshot): boolean;
 	emit(
@@ -85,16 +88,18 @@ function doneEventCompletenessScore(event: AgentDoneEvent): number {
 
 export function subscribeToAgentEvents(
 	sessionManager: SessionManagerSubscriber,
-	onAgentEvent: (event: AgentEvent) => void,
+	onAgentEvent: (event: InteractiveAgentEvent) => void,
 	options?: RuntimeHostSubscribeOptions,
+	resolveGoalActor?: (sessionId: string) => GoalActor | undefined,
 ): () => void {
 	let hasSeenStructuredAgentEvent = false;
-	let lastDoneEvent: AgentDoneEvent | undefined;
-	const emitAgentEvent = (event: AgentEvent): void => {
+	const doneBySession = new Map<string | undefined, AgentDoneEvent>();
+	const emitAgentEvent = (event: AgentEvent, sessionId?: string): void => {
 		if (event.type === "iteration_start") {
-			lastDoneEvent = undefined;
+			doneBySession.delete(sessionId);
 		}
 		if (event.type === "done") {
+			const lastDoneEvent = doneBySession.get(sessionId);
 			if (
 				lastDoneEvent &&
 				doneEventCompletenessScore(event) <=
@@ -102,9 +107,10 @@ export function subscribeToAgentEvents(
 			) {
 				return;
 			}
-			lastDoneEvent = event;
+			doneBySession.set(sessionId, event);
 		}
-		onAgentEvent(event);
+		const goalActor = sessionId ? resolveGoalActor?.(sessionId) : undefined;
+		onAgentEvent(goalActor ? { ...event, goalActor } : event);
 	};
 	return sessionManager.subscribe((event: unknown) => {
 		const typedEvent = event as
@@ -114,7 +120,7 @@ export function subscribeToAgentEvents(
 		if (typedEvent.type === "agent_event") {
 			hasSeenStructuredAgentEvent = true;
 			const payload = typedEvent.payload as
-				| { event?: AgentEvent; teamRole?: string }
+				| { event?: AgentEvent; teamRole?: string; sessionId?: string }
 				| undefined;
 			// Skip teammate output because it would interleave with lead output on
 			// shared stdout, but keep usage events so session totals update live.
@@ -122,7 +128,7 @@ export function subscribeToAgentEvents(
 				payload?.event &&
 				(payload.teamRole !== "teammate" || payload.event.type === "usage")
 			) {
-				emitAgentEvent(payload.event);
+				emitAgentEvent(payload.event, payload.sessionId);
 			}
 			return;
 		}
@@ -140,12 +146,19 @@ export function subscribeToAgentEvents(
 		if (hasSeenStructuredAgentEvent) {
 			return;
 		}
-		const payload = chunkEvent.payload as { stream?: string; chunk?: string };
+		const payload = chunkEvent.payload as {
+			stream?: string;
+			chunk?: string;
+			sessionId?: string;
+		};
 		if (payload.stream !== "agent" || typeof payload.chunk !== "string") {
 			return;
 		}
 		try {
-			emitAgentEvent(JSON.parse(payload.chunk) as AgentEvent);
+			emitAgentEvent(
+				JSON.parse(payload.chunk) as AgentEvent,
+				payload.sessionId,
+			);
 		} catch {
 			// Best-effort event parsing path.
 		}

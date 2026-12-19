@@ -1,5 +1,4 @@
 import {
-	type AgentEvent,
 	type AgentHooks,
 	type CheckpointEntry,
 	type CoreSettingsListInput,
@@ -36,6 +35,7 @@ import type {
 	PendingPromptSubmittedEvent,
 } from "../session-events";
 import {
+	type InteractiveAgentEvent,
 	subscribeToAgentEvents,
 	subscribeToPendingPromptEvents,
 } from "../session-events";
@@ -106,7 +106,7 @@ export function createInteractiveSessionRuntime(input: {
 	askQuestionRef: AskQuestionRef;
 	resolveMistakeLimitDecision: Config["onConsecutiveMistakeLimitReached"];
 	switchToActModeTool: NonNullable<Config["extraTools"]>[number];
-	onAgentEvent: (event: AgentEvent) => void;
+	onAgentEvent: (event: InteractiveAgentEvent) => void;
 	onTeamEvent: (event: TeamEvent) => void;
 	onPendingPrompts: (event: PendingPromptSnapshot) => void;
 	onPendingPromptSubmitted: (event: PendingPromptSubmittedEvent) => void;
@@ -203,7 +203,12 @@ export function createInteractiveSessionRuntime(input: {
 	const bindSessionManager = (manager: CliCore, hooks: RuntimeHooks): void => {
 		sessionManager = manager;
 		runtimeHooks = hooks;
-		unsubscribeAgent = subscribeToAgentEvents(manager, input.onAgentEvent);
+		unsubscribeAgent = subscribeToAgentEvents(
+			manager,
+			input.onAgentEvent,
+			undefined,
+			(sessionId) => input.config.goalTeam?.getSessionActor(sessionId),
+		);
 		unsubscribePendingPrompts = subscribeToPendingPromptEvents(manager, {
 			onPendingPrompts: input.onPendingPrompts,
 			onPendingPromptSubmitted: input.onPendingPromptSubmitted,
@@ -546,6 +551,7 @@ export function createInteractiveSessionRuntime(input: {
 					interactive: true,
 					initialMessages: messages,
 				});
+				await goal.refreshHistoryTitles(manager);
 				if (shutdownRequested || generation !== sessionStartGeneration) {
 					throw new Error("Opening the goal was interrupted.");
 				}

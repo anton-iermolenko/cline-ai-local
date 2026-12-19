@@ -356,6 +356,7 @@ export async function runAgent(
 		});
 
 		activeSessionId = started.sessionId;
+		await goalTeam?.refreshHistoryTitles(sessionManager);
 		for (const warning of formatPluginIssueWarnings(started.pluginIssues)) {
 			writeWarn(warning);
 		}

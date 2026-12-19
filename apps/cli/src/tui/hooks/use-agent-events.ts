@@ -1,7 +1,8 @@
-import type { AgentEvent, TeamEvent } from "@cline/core";
+import type { TeamEvent } from "@cline/core";
 import { formatDisplayUserInput } from "@cline/shared";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type {
+	InteractiveAgentEvent,
 	PendingPromptSnapshot,
 	PendingPromptSubmittedEvent,
 } from "../../runtime/session-events";
@@ -117,7 +118,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 	);
 
 	const closeToolEntry = useCallback(
-		(event: AgentEvent & { type: "content_end" }) => {
+		(event: Extract<InteractiveAgentEvent, { type: "content_end" }>) => {
 			const error = event.error ?? undefined;
 			const output = event.output;
 			const result = {
@@ -129,7 +130,8 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 				updateEntry((entry) => {
 					if (
 						entry.kind !== "tool_call" ||
-						entry.toolCallId !== event.toolCallId
+						entry.toolCallId !== event.toolCallId ||
+						entry.actorLabel !== event.goalActor?.label
 					) {
 						return entry;
 					}
@@ -137,7 +139,11 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 				});
 			} else {
 				updateLastEntry((prev) => {
-					if (prev.kind !== "tool_call") return prev;
+					if (
+						prev.kind !== "tool_call" ||
+						prev.actorLabel !== event.goalActor?.label
+					)
+						return prev;
 					return { ...prev, streaming: false, result };
 				});
 			}
@@ -149,10 +155,14 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 	const knownPendingPromptIdsRef = useRef(new Set<string>());
 
 	const handleAgentEvent = useCallback(
-		(event: AgentEvent) => {
+		(event: InteractiveAgentEvent) => {
+			const actorLabel = event.goalActor?.label;
+			const worker = event.goalActor?.worker === true;
+			const appendAgentEntry = (entry: ChatEntry) =>
+				appendEntry(actorLabel ? { ...entry, actorLabel } : entry);
 			switch (event.type) {
 				case "iteration_start":
-					setIsRunning(true);
+					if (!worker) setIsRunning(true);
 					setIsStreaming(true);
 					closeInlineStream();
 					flushPendingCompactionEntries();
@@ -168,7 +178,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 							if (activeInlineStreamRef.current !== "text") {
 								closeInlineStream();
 								activeInlineStreamRef.current = "text";
-								appendEntry({
+								appendAgentEntry({
 									kind: "assistant_text",
 									text: event.text ?? "",
 									streaming: true,
@@ -190,7 +200,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 							if (activeInlineStreamRef.current !== "reasoning") {
 								closeInlineStream();
 								activeInlineStreamRef.current = "reasoning";
-								appendEntry({
+								appendAgentEntry({
 									kind: "reasoning",
 									text: reasoningBuffer.start(chunk),
 									streaming: true,
@@ -203,7 +213,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 						case "tool": {
 							closeInlineStream();
 							const toolName = event.toolName ?? "unknown_tool";
-							appendEntry({
+							appendAgentEntry({
 								kind: "tool_call",
 								toolCallId: event.toolCallId,
 								toolName,
@@ -232,7 +242,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 							const media = event.media;
 							if (!media) break;
 							const saved = materializeGeneratedMedia(media);
-							appendEntry({
+							appendAgentEntry({
 								kind: "assistant_media",
 								modality: media.modality,
 								mediaType: media.mediaType,
@@ -251,7 +261,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 					break;
 				}
 				case "done":
-					setIsRunning(false);
+					if (!worker) setIsRunning(false);
 					setIsStreaming(false);
 					closeInlineStream();
 					flushPendingCompactionEntries();
@@ -265,28 +275,30 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 					// to idle mid-run. Surface them only in verbose mode.
 					if (event.recoverable) {
 						if (verbose) {
-							appendEntry({
+							appendAgentEntry({
 								kind: "error",
 								text: formatCliErrorMessage(event.error, { modelId }),
 							});
 						}
 						break;
 					}
-					setIsRunning(false);
+					if (!worker) {
+						setIsRunning(false);
+						turnErrorReportedRef.current = true;
+						onTurnErrorReported(true);
+					}
 					setIsStreaming(false);
 					closeInlineStream();
 					flushPendingCompactionEntries();
 					finalizeDanglingCompactionEntry("failed");
-					turnErrorReportedRef.current = true;
-					onTurnErrorReported(true);
-					appendEntry({
+					appendAgentEntry({
 						kind: "error",
 						text: formatCliErrorMessage(event.error, { modelId }),
 					});
 					break;
 				case "notice":
 					if (event.metadata?.kind === "input_token_count") {
-						if (typeof event.metadata.inputTokens === "number")
+						if (!worker && typeof event.metadata.inputTokens === "number")
 							setPreparedInputTokens?.(event.metadata.inputTokens);
 						break;
 					}
@@ -303,12 +315,13 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 								// with the same open divider atomically.
 								pendingCompactionEntriesRef.current.push({
 									kind: "compaction",
+									actorLabel,
 									...compaction,
 								});
 								break;
 							}
 							if (compaction.status === "started") {
-								appendEntry({ kind: "compaction", ...compaction });
+								appendAgentEntry({ kind: "compaction", ...compaction });
 								openCompactionEntryRef.current = true;
 							} else if (openCompactionEntryRef.current) {
 								// Finalize the in-progress divider in place, wherever it
@@ -320,13 +333,13 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 								);
 								openCompactionEntryRef.current = false;
 							} else {
-								appendEntry({ kind: "compaction", ...compaction });
+								appendAgentEntry({ kind: "compaction", ...compaction });
 							}
 							break;
 						}
 						const label = resolveNonCompactionStatusLabel(event);
 						if (label) {
-							appendEntry({ kind: "status", text: label });
+							appendAgentEntry({ kind: "status", text: label });
 						}
 					}
 					break;

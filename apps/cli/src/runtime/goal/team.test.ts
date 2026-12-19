@@ -51,6 +51,7 @@ test("continues named workers, routes mail, and resets only the requested role",
 	};
 	const core = {
 		start,
+		update: vi.fn(async () => ({ updated: true })),
 		readMessages: async (id: string) =>
 			history.has(id) ? [{ role: "user", content: "earlier task" }] : [],
 		send: async (input: { sessionId: string; prompt: string }) => {
@@ -76,22 +77,33 @@ test("continues named workers, routes mail, and resets only the requested role",
 		modelId: "test",
 		toolPolicies: { "*": { autoApprove: false } },
 	} as unknown as Config;
-	const assign = (role: string, task: string) =>
+	const assign = (role: string, task: string, label?: string) =>
 		execute(
 			{ ...config, extraTools: team?.tools(core, config) },
 			"goal_assign",
-			{ role, task },
+			{ role, task, label },
 		);
 	team = await GoalTeam.open("goal.md", root);
 	const coordinator = team.coordinatorSessionId;
 	await expect(assign("made-up", "Do something")).rejects.toThrow(
 		/Unknown role/,
 	);
-	await assign("frontend", "Send API needs");
+	await assign("frontend", "Send API needs", "front1");
+	expect(team.getSessionActor(sent[0].sessionId)).toEqual({
+		label: "front1",
+		worker: true,
+	});
+	expect(core.update).toHaveBeenCalledWith(sent[0].sessionId, {
+		title: expect.stringMatching(/\[goal\.md\]\[front1\]$/),
+	});
+	await expect(assign("backend", "Duplicate label", "front1")).rejects.toThrow(
+		/unique worker label/,
+	);
 	await assign("backend", "Implement the endpoint");
 	expect(sent[1].prompt).toContain("Need the users endpoint.");
 	await assign("frontend", "Fix mobile layout");
 	expect(sent[2].sessionId).toBe(sent[0].sessionId);
+	expect(team.getSessionActor(sent[2].sessionId)?.label).toBe("front1");
 	expect(start).toHaveBeenCalledTimes(2);
 	expect(starts.get(sent[0].sessionId)?.systemPrompt).toContain(
 		"Scale planning",
@@ -106,6 +118,7 @@ test("continues named workers, routes mail, and resets only the requested role",
 	await assign("frontend", "Review current checkout");
 	expect(sent[3].sessionId).toBe(sent[1].sessionId);
 	expect(sent[4].sessionId).not.toBe(sent[0].sessionId);
+	expect(team.getSessionActor(sent[4].sessionId)?.label).toBe("fronte-2");
 	expect(starts.get(sent[4].sessionId)?.cwd).toBe(
 		starts.get(sent[0].sessionId)?.cwd,
 	);
