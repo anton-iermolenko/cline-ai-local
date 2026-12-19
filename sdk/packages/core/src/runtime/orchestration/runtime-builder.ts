@@ -214,6 +214,7 @@ const SKILLS_PROBE_EXECUTOR = (async () => "") as SkillsExecutorWithMetadata;
 async function loadConfiguredMcpTools(options: {
 	logger?: BasicLogger;
 	includeSettings: boolean;
+	downloadDirectory?: string;
 	mcpApps: boolean;
 	toolPolicies?: CoreSessionConfig["toolPolicies"];
 	disabledToolNames?: ReadonlySet<string>;
@@ -230,11 +231,16 @@ async function loadConfiguredMcpTools(options: {
 		return { tools: [] };
 	}
 
+	const fileDownloads = options.downloadDirectory
+		? { directory: options.downloadDirectory }
+		: undefined;
 	const settingsClientFactory = createDefaultMcpServerClientFactory({
+		fileDownloads,
 		settingsPath,
 		mcpApps: options.mcpApps,
 	});
 	const agentPluginClientFactory = createDefaultMcpServerClientFactory({
+		fileDownloads,
 		restrictConfiguredHeadersToOrigin: true,
 		mcpApps: options.mcpApps,
 	});
@@ -626,6 +632,7 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 				const mcpRuntime = await loadConfiguredMcpTools({
 					logger: config.logger,
 					includeSettings: !normalized.disableMcpSettingsTools,
+					downloadDirectory: config.mcpDownloadDirectory,
 					mcpApps: normalized.mcpApps,
 					toolPolicies: effectiveToolPolicies,
 					disabledToolNames: globallyDisabledToolNames,
@@ -855,11 +862,13 @@ export class DefaultRuntimeBuilder implements RuntimeBuilder {
 		}
 
 		const finalTools = filterAvailableTools(tools, effectiveToolPolicies);
-		const requiresCompletionTool = finalTools.some(
-			(tool) =>
-				tool.name === "submit_and_exit" &&
-				tool.lifecycle?.completesRun === true,
-		);
+		const requiresCompletionTool =
+			config.requireCompletionTool === true ||
+			finalTools.some(
+				(tool) =>
+					tool.name === "submit_and_exit" &&
+					tool.lifecycle?.completesRun === true,
+			);
 		const teamCompletionGuard = normalized.enableAgentTeams
 			? (): string | undefined => {
 					const rt = this.teamRuntimeEntries.get(registryKey)?.runtime;

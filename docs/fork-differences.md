@@ -72,3 +72,7 @@ Fork CI pins active actions to Node 24-based releases, limits builds to relevant
 ## Keep this inventory current
 
 For a user-facing fork change, review the merged commits and final source, then update the relevant entry here. Update the root README when the public feature set or positioning changes; keep implementation details and supporting commit references here. Replace obsolete descriptions when an approach is superseded. A bug-fix commit does not automatically warrant another headline feature.
+
+## Goal teams
+
+The CLI can run a Markdown goal with an explicit roster of persistent Act sessions, role messages, and published artifact snapshots. Roles get private Git checkouts and tool directories under the launch folder. See the [goal teams guide](cli/goal-team.md).

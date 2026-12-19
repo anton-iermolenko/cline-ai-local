@@ -19,6 +19,7 @@ export type CliCompactionMode = "agentic" | "basic" | "off";
 
 export interface Config extends Omit<CoreSessionConfig, "apiKey" | "mode"> {
 	apiKey: string;
+	goalTeam?: import("../runtime/goal/team").GoalTeam;
 	localModelProfile?: LocalModelProfileId;
 	knownModels?: Record<string, Llms.ModelInfo>;
 	loggerConfig?: RuntimeLoggerConfig;
@@ -65,6 +66,8 @@ export interface SubagentSessionInput
 }
 
 export interface ParsedArgs {
+	goal?: string;
+	restartRole?: string;
 	prompt?: string;
 	systemPrompt?: string;
 	key?: string;

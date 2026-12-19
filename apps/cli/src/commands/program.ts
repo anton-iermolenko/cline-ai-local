@@ -25,6 +25,11 @@ export function addRootOptions(cmd: Command): Command {
 	return (
 		cmd
 			.option("-p, --plan", "Run in plan mode")
+			.option("--goal <file>", "Run or resume a goal team defined in Markdown")
+			.option(
+				"--restart-role <id>",
+				"Start a fresh conversation for one goal role",
+			)
 			.option(
 				"-y, --yolo",
 				"Auto-approve a limited tool set for unsupervised runs (benchmarks, CI). DANGEROUS: use only in sandboxed environments.",
@@ -140,6 +145,8 @@ export function commanderToParsedArgs(program: Command): ParsedArgs {
 		reasoningEffort: undefined,
 		defaultToolAutoApprove: true,
 		id: opts.id,
+		goal: opts.goal,
+		restartRole: opts.restartRole,
 	};
 
 	// Approval: last-wins semantics

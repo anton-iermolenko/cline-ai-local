@@ -165,7 +165,9 @@ export function createInteractiveSessionRuntime(input: {
 			// the shared daemon hub.
 			backendMode: "auto",
 			forceLocalBackend:
-				input.config.mode === "yolo" || input.config.sandbox === true,
+				input.config.mode === "yolo" ||
+				input.config.sandbox === true ||
+				!!input.config.goalTeam,
 			capabilities: {
 				toolExecutors: {
 					askQuestion: (question, options) => {
@@ -227,13 +229,20 @@ export function createInteractiveSessionRuntime(input: {
 			runtimeHooks.hooks,
 			input.resolveToolPolicy,
 		);
-		return buildInteractiveSessionConfig({
+		const sessionConfig = buildInteractiveSessionConfig({
 			config: input.config,
 			chatCommandState: input.chatCommandState,
 			runtimeHooks: { hooks },
 			onTeamEvent: input.onTeamEvent,
 			resolveMistakeLimitDecision: input.resolveMistakeLimitDecision,
 		});
+		const { goalTeam, ...coreConfig } = sessionConfig;
+		if (goalTeam && sessionManager && sessionConfig.mode === "act") {
+			coreConfig.extraTools = goalTeam.tools(sessionManager, sessionConfig);
+		} else if (goalTeam) {
+			coreConfig.requireCompletionTool = false;
+		}
+		return coreConfig;
 	};
 
 	const startFreshSession = async (
@@ -304,6 +313,18 @@ export function createInteractiveSessionRuntime(input: {
 		startupPromise = (async () => {
 			const manager = await ensureSessionManager();
 			const resumeSessionId = pendingResumeSessionId;
+			const goalSessionId = input.config.goalTeam?.coordinatorSessionId;
+			if (goalSessionId) {
+				const messages = await manager.readMessages(goalSessionId);
+				if (!shutdownRequested)
+					await startFreshSession(
+						messages,
+						undefined,
+						undefined,
+						goalSessionId,
+					);
+				return;
+			}
 			const initialMessages = await loadInteractiveResumeMessages(
 				manager,
 				resumeSessionId,

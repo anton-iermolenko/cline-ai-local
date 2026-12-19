@@ -105,6 +105,7 @@ type LocalOnlyCoreSessionConfigKeys =
 	| "telemetry"
 	| "extensionContext"
 	| "extraTools"
+	| "mcpDownloadDirectory"
 	| "extensions"
 	| "onTeamEvent"
 	| "onConsecutiveMistakeLimitReached";
@@ -144,6 +145,7 @@ export interface LocalRuntimeStartOptions {
 	telemetry?: LocalRuntimeBootstrapConfig["telemetry"];
 	extensionContext?: LocalRuntimeBootstrapConfig["extensionContext"];
 	extraTools?: LocalRuntimeBootstrapConfig["extraTools"];
+	mcpDownloadDirectory?: LocalRuntimeBootstrapConfig["mcpDownloadDirectory"];
 	extensions?: LocalRuntimeBootstrapConfig["extensions"];
 	onTeamEvent?: LocalRuntimeBootstrapConfig["onTeamEvent"];
 	onConsecutiveMistakeLimitReached?: LocalRuntimeBootstrapConfig["onConsecutiveMistakeLimitReached"];
@@ -200,6 +202,7 @@ export function splitCoreSessionConfig(config: ClineCoreStartConfig): {
 		telemetry,
 		extensionContext,
 		extraTools,
+		mcpDownloadDirectory,
 		extensions,
 		onTeamEvent,
 		onConsecutiveMistakeLimitReached,
@@ -215,6 +218,8 @@ export function splitCoreSessionConfig(config: ClineCoreStartConfig): {
 	if (extensionContext)
 		localConfigOverrides.extensionContext = extensionContext;
 	if (extraTools) localConfigOverrides.extraTools = extraTools;
+	if (mcpDownloadDirectory)
+		localConfigOverrides.mcpDownloadDirectory = mcpDownloadDirectory;
 	if (extensions) localConfigOverrides.extensions = extensions;
 	if (onTeamEvent) localConfigOverrides.onTeamEvent = onTeamEvent;
 	if (onConsecutiveMistakeLimitReached) {

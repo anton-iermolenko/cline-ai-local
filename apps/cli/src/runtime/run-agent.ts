@@ -172,7 +172,8 @@ export async function runAgent(
 			toolExecutors,
 			requestToolApproval,
 		},
-		forceLocalBackend: isYoloMode || config.sandbox === true,
+		forceLocalBackend:
+			isYoloMode || config.sandbox === true || !!config.goalTeam,
 		logger: config.logger,
 		cwd: config.cwd,
 		workspaceRoot: config.workspaceRoot,
@@ -214,7 +215,8 @@ export async function runAgent(
 		}
 		handleEvent(event, config);
 	};
-	const plannedSessionId = createSessionId();
+	const { goalTeam, ...agentConfig } = config;
+	const plannedSessionId = goalTeam?.coordinatorSessionId ?? createSessionId();
 	const unsubscribe = subscribeToAgentEvents(sessionManager, onAgentEvent, {
 		sessionId: plannedSessionId,
 	});
@@ -314,7 +316,10 @@ export async function runAgent(
 		const started = await sessionManager.start({
 			source: SessionSource.CLI,
 			config: {
-				...config,
+				...agentConfig,
+				...(goalTeam
+					? { extraTools: goalTeam.tools(sessionManager, config) }
+					: {}),
 				sessionId: plannedSessionId,
 				execution: {
 					...config.execution,
@@ -328,10 +333,18 @@ export async function runAgent(
 					context: ConsecutiveMistakeLimitContext,
 				) => resolveMistakeLimitDecision(config, context),
 			},
-			prompt: userInput,
-			userImages: userImages.length > 0 ? userImages : undefined,
-			userFiles: userFiles.length > 0 ? userFiles : undefined,
-			interactive: false,
+			...(goalTeam
+				? {
+						initialMessages:
+							await sessionManager.readMessages(plannedSessionId),
+						interactive: true,
+					}
+				: {
+						prompt: userInput,
+						userImages: userImages.length > 0 ? userImages : undefined,
+						userFiles: userFiles.length > 0 ? userFiles : undefined,
+						interactive: false,
+					}),
 			localRuntime: {
 				onTeamRestored: () => emitTeamRestored(config),
 			},
