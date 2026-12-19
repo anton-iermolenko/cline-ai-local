@@ -187,6 +187,7 @@ export interface TuiProps {
 		delivery?: "queue" | "steer",
 		attachments?: UserInputAttachments,
 		onCommandOutput?: (text: string) => void,
+		onGoalOpened?: (messages: MessageWithMetadata[]) => void,
 	) => Promise<InteractiveTurnResult>;
 	onUpdatePendingPrompt: (input: {
 		promptId: string;

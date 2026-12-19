@@ -122,6 +122,7 @@ export class GoalTeam {
 	private constructor(
 		readonly plan: GoalPlan,
 		private readonly repo: string,
+		private readonly goalFile: string,
 		private readonly directory: string,
 		private readonly state: GoalState,
 		private readonly lock: Server,
@@ -181,7 +182,7 @@ export class GoalTeam {
 					};
 				}
 			}
-			const goal = new GoalTeam(plan, repo, directory, state, lock);
+			const goal = new GoalTeam(plan, repo, goalFile, directory, state, lock);
 			goal.save();
 			return goal;
 		} catch (error) {
@@ -190,8 +191,15 @@ export class GoalTeam {
 		}
 	}
 
+	async matches(file: string, cwd: string): Promise<boolean> {
+		return (
+			relative(this.goalFile, await realpath(resolve(cwd, file))) === "" &&
+			relative(resolve(this.directory, "../.."), await realpath(cwd)) === ""
+		);
+	}
+
 	close(): void {
-		this.lock.close();
+		if (this.lock.listening) this.lock.close();
 	}
 
 	get coordinatorSessionId(): string {

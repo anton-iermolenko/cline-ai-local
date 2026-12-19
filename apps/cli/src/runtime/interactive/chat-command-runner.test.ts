@@ -43,12 +43,78 @@ function makeRuntime(): InteractiveChatCommandRuntime {
 	return {
 		forkCurrentSession: vi.fn(async () => undefined),
 		getActiveSessionId: vi.fn(() => "session-1"),
+		openGoal: vi.fn(async () => ({
+			prompt: "Start from the goal",
+			messages: [],
+		})),
 		resetForNewSession: vi.fn(async () => {}),
 		restartEmpty: vi.fn(async () => {}),
 	};
 }
 
 describe("runInteractiveChatCommand", () => {
+	it.each([
+		{
+			prompt: '/goal "project plans/goal.md"',
+			mode: "act" as const,
+			delivery: undefined,
+			file: "project plans/goal.md",
+		},
+		{
+			prompt: "/goal",
+			mode: "act" as const,
+			delivery: undefined,
+			notice: "Usage: /goal <goal.md>",
+		},
+		{
+			prompt: "/goal goal.md",
+			mode: "plan" as const,
+			delivery: undefined,
+			notice: "Switch to Act mode",
+		},
+		{
+			prompt: "/goal goal.md",
+			mode: "act" as const,
+			delivery: "queue" as const,
+			notice: "after the current turn ends",
+		},
+	])("routes only an idle Act-mode goal invocation: $prompt ($mode, $delivery)", async ({
+		prompt,
+		mode,
+		delivery,
+		file,
+		notice,
+	}) => {
+		const config = { ...makeConfig(), mode };
+		const runtime = makeRuntime();
+		const result = await runInteractiveChatCommand({
+			prompt,
+			enabled: true,
+			delivery,
+			config,
+			host: chatCommandHost,
+			chatCommandState: makeState(config),
+			autoApproveAllRef: { current: false },
+			setInteractiveAutoApprove: () => {},
+			sessionRuntime: runtime,
+			stop: () => {},
+		});
+		if (file) {
+			expect(runtime.openGoal).toHaveBeenCalledExactlyOnceWith(file);
+			expect(result).toMatchObject({
+				handled: false,
+				input: "Start from the goal",
+				openedMessages: [],
+			});
+		} else {
+			expect(runtime.openGoal).not.toHaveBeenCalled();
+			expect(result).toMatchObject({
+				handled: true,
+				turnResult: { commandOutput: expect.stringContaining(notice ?? "") },
+			});
+		}
+	});
+
 	it("handles missing team prompt body as command usage", async () => {
 		const config = makeConfig();
 		const runtime = makeRuntime();
@@ -169,7 +235,7 @@ describe("runInteractiveChatCommand", () => {
 		const runtime = makeRuntime();
 		const onCommandOutput = vi.fn();
 		const host = createChatCommandHost().register("command", {
-			names: ["/goal"],
+			names: ["/focus"],
 			run: async ({ args }, context) => {
 				await context.reply(`Goal guard set: ${args.join(" ")}`);
 				await context.submitPrompt?.(args.join(" "));
@@ -177,7 +243,7 @@ describe("runInteractiveChatCommand", () => {
 		});
 
 		const result = await runInteractiveChatCommand({
-			prompt: "/goal fix tests",
+			prompt: "/focus fix tests",
 			enabled: true,
 			config,
 			host,

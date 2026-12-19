@@ -127,10 +127,11 @@ const SYSTEM_COMMAND_ORDER = [
 	"undo",
 	"clear",
 	"team",
+	"goal",
 	"history",
 	"help",
 	"quit",
-] satisfies ReadonlyArray<LocalSlashCommandName | "team">;
+] satisfies ReadonlyArray<LocalSlashCommandName | "team" | "goal">;
 
 const SYSTEM_COMMAND_PRIORITY = new Map<string, number>(
 	SYSTEM_COMMAND_ORDER.map((name, index) => [name, index]),
@@ -207,6 +208,16 @@ export function buildSlashCommandRegistry(input: {
 			preserveInput: command.preserveInput,
 		});
 	}
+
+	addEntry(byName, {
+		name: "goal",
+		description: "Open or resume a goal from a Markdown file",
+		instructions: "/goal <goal.md>",
+		source: "runtime",
+		execution: "runtime",
+		visible: true,
+		selectable: true,
+	});
 
 	for (const command of input.additionalSlashCommands ?? []) {
 		const entry = entryFromRuntimeCommand(command, "plugin");

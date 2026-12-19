@@ -318,7 +318,12 @@ export async function runAgent(
 			config: {
 				...agentConfig,
 				...(goalTeam
-					? { extraTools: goalTeam.tools(sessionManager, config) }
+					? {
+							extraTools: goalTeam.tools(sessionManager, config),
+							enableAgentTeams: false,
+							enableSpawnAgent: false,
+							requireCompletionTool: true,
+						}
 					: {}),
 				sessionId: plannedSessionId,
 				execution: {

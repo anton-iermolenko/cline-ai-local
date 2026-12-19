@@ -172,6 +172,12 @@ const HELP_ROWS: HelpRow[] = [
 	},
 	{
 		kind: "entry",
+		id: "c-goal",
+		key: "/goal",
+		desc: "Open or resume a goal from Markdown",
+	},
+	{
+		kind: "entry",
 		id: "c-history",
 		key: "/history",
 		desc: "View and resume past sessions",

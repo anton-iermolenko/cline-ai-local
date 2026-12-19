@@ -2,6 +2,10 @@
 
 Use a Markdown goal file to name the team and define the result it should deliver. The coordinator is your current Cline session. The `roles` list declares the exact worker roster. Give frontend and backend separate IDs if you want separate conversations and checkouts.
 
+From an open Cline terminal UI in Act mode, enter `/goal goal.md`. Quote a path containing spaces. This switches to the saved coordinator conversation or starts it on first use. The previous chat stays in History. Use `/clear` to leave the goal and return to a regular chat.
+
+You can also start it from the shell.
+
 ```sh
 cline --goal goal.md --tui
 cline --goal goal.md

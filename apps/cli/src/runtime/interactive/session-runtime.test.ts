@@ -13,6 +13,9 @@ import type { ChatCommandState } from "../../utils/chat-commands";
 import type { Config } from "../../utils/types";
 
 const createCliCoreMock = vi.hoisted(() => vi.fn());
+const openGoalMock = vi.hoisted(() => vi.fn());
+
+vi.mock("../goal/team", () => ({ GoalTeam: { open: openGoalMock } }));
 const compactInteractiveMessagesMock = vi.hoisted(() => vi.fn());
 const createRuntimeHooksMock = vi.hoisted(() => vi.fn());
 const setActiveCliSessionMock = vi.hoisted(() => vi.fn());
@@ -166,6 +169,16 @@ function makeManager() {
 	};
 }
 
+function makeGoal() {
+	return {
+		coordinatorSessionId: "saved-goal",
+		prompt: "Goal instructions",
+		matches: vi.fn(async () => true),
+		tools: vi.fn(() => [{ ...makeSwitchToActModeTool(), name: "goal_assign" }]),
+		close: vi.fn(),
+	};
+}
+
 function makeTurnResult() {
 	return {
 		text: "ok",
@@ -225,6 +238,7 @@ async function makeRuntime(
 describe("createInteractiveSessionRuntime", () => {
 	beforeEach(() => {
 		createCliCoreMock.mockReset();
+		openGoalMock.mockReset();
 		compactInteractiveMessagesMock.mockReset();
 		createRuntimeHooksMock.mockReset();
 		setActiveCliSessionMock.mockReset();
@@ -241,6 +255,80 @@ describe("createInteractiveSessionRuntime", () => {
 		loadInteractiveResumeMessagesMock.mockResolvedValue([]);
 		subscribeToAgentEventsMock.mockReturnValue(() => {});
 		subscribeToPendingPromptEventsMock.mockReturnValue(() => {});
+	});
+
+	it("moves an existing chat to the local goal host and resumes its saved coordinator", async () => {
+		const chat = makeManager();
+		const local = makeManager();
+		const goal = makeGoal();
+		const messages: Message[] = [
+			{ role: "user", content: "Saved goal context" },
+		];
+		local.readMessages.mockResolvedValue(messages);
+		local.start.mockResolvedValue({
+			sessionId: goal.coordinatorSessionId,
+			manifest: createManifest(goal.coordinatorSessionId),
+			manifestPath: "",
+			messagesPath: "",
+		});
+		const runtime = await makeRuntime(chat);
+		await runtime.ensureReady();
+		createCliCoreMock.mockResolvedValueOnce(local);
+		openGoalMock.mockResolvedValue(goal);
+
+		await expect(runtime.openGoal("goal.md")).resolves.toEqual({
+			prompt: goal.prompt,
+			messages,
+		});
+		expect(createCliCoreMock).toHaveBeenLastCalledWith(
+			expect.objectContaining({ forceLocalBackend: true }),
+		);
+		expect(local.start).toHaveBeenCalledWith(
+			expect.objectContaining({
+				initialMessages: messages,
+				interactive: true,
+				config: expect.objectContaining({
+					sessionId: goal.coordinatorSessionId,
+					requireCompletionTool: true,
+					enableAgentTeams: false,
+					enableSpawnAgent: false,
+					extraTools: [expect.objectContaining({ name: "goal_assign" })],
+				}),
+			}),
+		);
+		expect(chat.stop).toHaveBeenCalledExactlyOnceWith("session-1");
+		expect(chat.dispose).toHaveBeenCalledOnce();
+		expect(runtime.getActiveSessionId()).toBe(goal.coordinatorSessionId);
+		await expect(runtime.openGoal("goal.md")).resolves.toEqual({
+			prompt: goal.prompt,
+		});
+		expect(openGoalMock).toHaveBeenCalledOnce();
+
+		await runtime.resetForNewSession();
+		expect(goal.close).toHaveBeenCalledOnce();
+		await runtime.ensureReady();
+		expect(createCliCoreMock).toHaveBeenLastCalledWith(
+			expect.objectContaining({ forceLocalBackend: false }),
+		);
+	});
+
+	it("keeps the original chat active when the goal host fails to start", async () => {
+		const chat = makeManager();
+		const local = makeManager();
+		const goal = makeGoal();
+		local.start.mockRejectedValue(new Error("cannot start goal"));
+		const runtime = await makeRuntime(chat);
+		await runtime.ensureReady();
+		createCliCoreMock.mockResolvedValueOnce(local);
+		openGoalMock.mockResolvedValue(goal);
+
+		await expect(runtime.openGoal("goal.md")).rejects.toThrow(
+			"cannot start goal",
+		);
+		expect(runtime.getActiveSessionId()).toBe("session-1");
+		expect(chat.stop).not.toHaveBeenCalled();
+		expect(chat.dispose).not.toHaveBeenCalled();
+		expect(goal.close).toHaveBeenCalledOnce();
 	});
 
 	it.each([
