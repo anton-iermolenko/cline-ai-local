@@ -4,6 +4,7 @@ import type {
 	TelemetryMetadata,
 	TelemetryProperties,
 } from "@cline/shared";
+import { isLocalOnlyProvidersEnabledGlobally } from "../global-settings";
 import { resolveCoreDeviceId } from "./distinct-id";
 import type { ITelemetryAdapter } from "./ITelemetryAdapter";
 import { TelemetryLoggerSink } from "./TelemetryLoggerSink";
@@ -70,10 +71,14 @@ export class TelemetryService implements ITelemetryService {
 	}
 
 	isEnabled(): boolean {
-		return this.adapters.some((adapter) => adapter.isEnabled());
+		return (
+			!isLocalOnlyProvidersEnabledGlobally() &&
+			this.adapters.some((adapter) => adapter.isEnabled())
+		);
 	}
 
 	capture(input: { event: string; properties?: TelemetryProperties }): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return;
 		const properties = this.buildAttributes(input.properties);
 		for (const adapter of this.adapters) {
 			adapter.emit(input.event, properties);
@@ -81,6 +86,7 @@ export class TelemetryService implements ITelemetryService {
 	}
 
 	captureRequired(event: string, properties?: TelemetryProperties): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return;
 		const merged = this.buildAttributes(properties);
 		for (const adapter of this.adapters) {
 			adapter.emitRequired(event, merged);
@@ -94,6 +100,7 @@ export class TelemetryService implements ITelemetryService {
 		description?: string,
 		required = false,
 	): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return;
 		const merged = this.buildAttributes(attributes);
 		for (const adapter of this.adapters) {
 			adapter.recordCounter(name, value, merged, description, required);
@@ -107,6 +114,7 @@ export class TelemetryService implements ITelemetryService {
 		description?: string,
 		required = false,
 	): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return;
 		const merged = this.buildAttributes(attributes);
 		for (const adapter of this.adapters) {
 			adapter.recordHistogram(name, value, merged, description, required);
@@ -120,6 +128,7 @@ export class TelemetryService implements ITelemetryService {
 		description?: string,
 		required = false,
 	): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return;
 		const merged = this.buildAttributes(attributes);
 		for (const adapter of this.adapters) {
 			adapter.recordGauge(name, value, merged, description, required);

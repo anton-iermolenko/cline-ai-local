@@ -294,7 +294,9 @@ export function createContextCompactionPrepareTurn(
 	const isLocal =
 		isLocalHostingProvider(providerId) &&
 		(localSettings !== undefined ||
-			["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId));
+			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
+				providerId,
+			));
 	if (isLocal && !localSettings?.contextWindow)
 		throw new Error(
 			"Maximum context size is required: discover it from the server or enter it manually.",

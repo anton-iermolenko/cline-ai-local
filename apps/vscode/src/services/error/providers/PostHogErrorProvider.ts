@@ -1,3 +1,4 @@
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import { PostHog } from "posthog-node"
 import { StateManager } from "@/core/storage/StateManager"
 import { HostProvider } from "@/hosts/host-provider"
@@ -147,6 +148,7 @@ export class PostHogErrorProvider implements IErrorProvider {
 	}
 
 	public isEnabled(): boolean {
+		if (isLocalOnlyProvidersEnabledGlobally()) return false
 		return StateManager.get().getGlobalSettingsKey("telemetrySetting") !== "disabled" && this.errorSettings.hostEnabled
 	}
 

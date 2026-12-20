@@ -1,3 +1,4 @@
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import { ClineEndpoint } from "@/config"
 import {
 	getValidOpenTelemetryConfig,
@@ -106,6 +107,7 @@ export class TelemetryProviderFactory {
 	 * @returns Default configuration using available providers
 	 */
 	public static getDefaultConfigs(): TelemetryProviderConfig[] {
+		if (isLocalOnlyProvidersEnabledGlobally()) return [{ type: "no-op" }]
 		const configs: TelemetryProviderConfig[] = []
 
 		// Skip PostHog in selfHosted mode - enterprise customers should not send telemetry to PostHog

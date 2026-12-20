@@ -1,3 +1,4 @@
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import { ClineEndpoint } from "@/config"
 import { isPostHogConfigValid, PostHogClientConfig, posthogConfig } from "@/shared/services/config/posthog-config"
 import { Logger } from "@/shared/services/Logger"
@@ -54,7 +55,7 @@ export class ErrorProviderFactory {
 	 */
 	public static getDefaultConfig(): ErrorProviderConfig {
 		// Use no-op provider in self-hosted mode to avoid external network calls
-		if (ClineEndpoint.isSelfHosted()) {
+		if (ClineEndpoint.isSelfHosted() || isLocalOnlyProvidersEnabledGlobally()) {
 			return {
 				type: "no-op",
 				config: posthogConfig,

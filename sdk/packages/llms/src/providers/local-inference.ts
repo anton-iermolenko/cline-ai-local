@@ -12,6 +12,7 @@ import {
 	resolveLocalInferenceSettings,
 	resolveLocalModelBudget,
 } from "@cline/shared";
+import { normalizeCountedMessagesRequest } from "./local-messages";
 
 export interface NativeCountOptions {
 	continueAssistantMessage?: boolean;
@@ -30,6 +31,8 @@ export function normalizeLocalInferenceRequest(
 ): Record<string, unknown> {
 	settings = resolveLocalInferenceSettings(settings);
 	resolveLocalModelBudget(settings);
+	if (engine === "seppia" || engine === "omlx")
+		return normalizeCountedMessagesRequest(body, engine, settings);
 	if (engine === "ollama") return normalizeOllamaRequest(body, settings);
 	const out = { ...body };
 	if (engine === "ninfer") delete out.thinking;
@@ -71,7 +74,7 @@ export function normalizeLocalInferenceRequest(
 		repeatPenalty: engine === "vllm" ? "repetition_penalty" : "repeat_penalty",
 	})) {
 		if (
-			(engine === "qengine" || engine === "ninfer") &&
+			["qengine", "ninfer", "seppia", "omlx"].includes(engine ?? "") &&
 			key === "repeatPenalty"
 		)
 			continue;
@@ -227,7 +230,7 @@ export function createLocalInferenceFetch(
 				: new Request(String(input), init);
 		if (
 			!new URL(request.url).pathname.endsWith(
-				options.engine === "qengine" || options.engine === "ninfer"
+				["qengine", "ninfer", "seppia", "omlx"].includes(options.engine ?? "")
 					? "/messages"
 					: options.engine === "ollama"
 						? "/chat"
@@ -297,7 +300,7 @@ export async function countLocalInferenceRequest(
 	const route =
 		engine === "litellm"
 			? "/utils/token_counter"
-			: engine === "qengine" || engine === "ninfer"
+			: ["qengine", "ninfer", "seppia", "omlx"].includes(engine ?? "")
 				? "/v1/messages/count_tokens"
 				: engine === "vllm"
 					? "/tokenize"
@@ -359,7 +362,8 @@ export async function countLocalInferenceRequest(
 		raw.contextWindow;
 	let serverInputLimit: number | undefined;
 	if (
-		(engine === "llama.cpp" || engine === "qengine" || engine === "ninfer") &&
+		(engine === "llama.cpp" ||
+			["qengine", "ninfer", "seppia", "omlx"].includes(engine ?? "")) &&
 		liveContext === undefined
 	) {
 		const catalog = await fetcher(
@@ -376,7 +380,7 @@ export async function countLocalInferenceRequest(
 			data?: Record<string, unknown>[];
 		};
 		const model = listing.data?.find((m) => m.id === body.model);
-		if (engine === "qengine" || engine === "ninfer") {
+		if (["qengine", "ninfer", "seppia", "omlx"].includes(engine ?? "")) {
 			liveContext = model?.max_model_len;
 			if (model?.max_prompt_tokens != null)
 				serverInputLimit = integer(model.max_prompt_tokens, "prompt capacity");

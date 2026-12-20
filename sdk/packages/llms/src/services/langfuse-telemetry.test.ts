@@ -129,7 +129,14 @@ const genericConfig = {
 };
 
 describe("langfuse telemetry", () => {
-	beforeEach(() => {
+	let settingsRoot: string;
+	beforeEach(async () => {
+		settingsRoot = await fs.mkdtemp(path.join(os.tmpdir(), "lf-settings-"));
+		globalSettingsPathRef.current = path.join(settingsRoot, "settings.json");
+		await fs.writeFile(
+			globalSettingsPathRef.current,
+			JSON.stringify({ localOnlyProviders: false }),
+		);
 		vi.clearAllMocks();
 		resetLangfuseTelemetryForTests();
 		tracerProviderInstances.length = 0;
@@ -147,10 +154,11 @@ describe("langfuse telemetry", () => {
 		vi.stubEnv("LANGFUSE_TRACING_ENVIRONMENT", "");
 	});
 
-	afterEach(() => {
+	afterEach(async () => {
 		vi.unstubAllEnvs();
 		globalSettingsPathRef.current = "/nonexistent/cline-global-settings.json";
 		resetLangfuseTelemetryForTests();
+		await fs.rm(settingsRoot, { recursive: true, force: true });
 	});
 
 	it("keeps third-party providers disabled before and after direct initialization", async () => {
@@ -264,7 +272,10 @@ describe("langfuse telemetry", () => {
 			globalSettingsPathRef.current = path.join(directory, "settings.json");
 			await fs.writeFile(
 				globalSettingsPathRef.current,
-				JSON.stringify({ telemetryOptOut: optedOut }),
+				JSON.stringify({
+					localOnlyProviders: false,
+					telemetryOptOut: optedOut,
+				}),
 			);
 			vi.stubEnv("CLINE_TRACE_SAMPLE_PERCENT", sample);
 			vi.stubEnv("CLINE_TRACE_RECORD_CONTENT", "false");
@@ -435,13 +446,29 @@ describe("langfuse telemetry", () => {
 			);
 			await fs.writeFile(
 				settingsPath,
-				JSON.stringify({ telemetryOptOut: true }),
+				JSON.stringify({ localOnlyProviders: false, telemetryOptOut: true }),
 			);
 			globalSettingsPathRef.current = settingsPath;
 
 			const decision = await resolveAiSdkTelemetry("cline", "task-a");
 
 			expect(decision.isEnabled).toBe(false);
+		});
+
+		it.each([
+			undefined,
+			true,
+		])("blocks collector relay traces when Local Only is %s", async (localOnlyProviders) => {
+			clearLangfuseEnv();
+			mockHostOtlpTracer();
+			process.env.CLINE_TRACE_SAMPLE_PERCENT = "100";
+			await fs.writeFile(
+				globalSettingsPathRef.current,
+				JSON.stringify({ localOnlyProviders, telemetryOptOut: false }),
+			);
+			expect((await resolveAiSdkTelemetry("cline", "task-a")).isEnabled).toBe(
+				false,
+			);
 		});
 
 		it("fails closed when the settings file is malformed", async () => {
@@ -486,7 +513,7 @@ describe("langfuse telemetry", () => {
 			);
 			await fs.writeFile(
 				settingsPath,
-				JSON.stringify({ telemetryOptOut: false }),
+				JSON.stringify({ localOnlyProviders: false, telemetryOptOut: false }),
 			);
 			globalSettingsPathRef.current = settingsPath;
 
@@ -502,7 +529,7 @@ describe("langfuse telemetry", () => {
 			);
 			await fs.writeFile(
 				settingsPath,
-				JSON.stringify({ telemetryOptOut: true }),
+				JSON.stringify({ localOnlyProviders: false, telemetryOptOut: true }),
 			);
 			globalSettingsPathRef.current = settingsPath;
 

@@ -6,6 +6,7 @@ import type {
 	IFeatureFlagsProvider,
 } from "@cline/shared";
 import { PostHog, type PostHogOptions } from "posthog-node";
+import { isLocalOnlyProvidersEnabledGlobally } from "../global-settings";
 
 export interface PostHogFeatureFlagsProviderConfig {
 	logger?: BasicLogger;
@@ -23,6 +24,14 @@ export function buildClinePostHogClient(
 	return new PostHog(apiKey, {
 		host: "https://data.cline.bot",
 		...options,
+		before_send: [
+			(event) => (isLocalOnlyProvidersEnabledGlobally() ? null : event),
+			...(Array.isArray(options?.before_send)
+				? options.before_send
+				: options?.before_send
+					? [options.before_send]
+					: []),
+		],
 	});
 }
 
@@ -72,7 +81,7 @@ export class PostHogFeatureFlagsProvider implements IFeatureFlagsProvider {
 	}
 
 	get enabled(): boolean {
-		return this.settings.enabled;
+		return !isLocalOnlyProvidersEnabledGlobally() && this.settings.enabled;
 	}
 
 	getSettings(): FeatureFlagsSettings {

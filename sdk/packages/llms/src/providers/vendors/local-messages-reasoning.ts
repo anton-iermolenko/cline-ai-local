@@ -1,6 +1,6 @@
 import type { LanguageModelV4Middleware } from "@ai-sdk/provider";
 
-/** Native QEngine/ninfer Messages replay plain reasoning without Anthropic signatures. */
+/** Native local Messages servers replay plain reasoning without Anthropic signatures. */
 export const localMessagesReasoningReplayMiddleware: LanguageModelV4Middleware =
 	{
 		specificationVersion: "v4",

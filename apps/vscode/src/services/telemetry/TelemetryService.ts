@@ -1,3 +1,4 @@
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import { HostProvider } from "@hosts/host-provider"
 import type { BrowserSettings } from "@shared/BrowserSettings"
 import { ShowMessageType } from "@shared/proto/host/window"
@@ -402,6 +403,7 @@ export class TelemetryService {
 	 * @param didUserOptIn Whether the user has explicitly opted into telemetry
 	 */
 	public async updateTelemetryState(didUserOptIn: boolean): Promise<void> {
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		// First check global telemetry level - telemetry should only be enabled when level is "all"
 
 		// We only enable telemetry if global host telemetry is enabled
@@ -488,6 +490,7 @@ export class TelemetryService {
 	 * @param required Whether this is a required event
 	 */
 	private captureToProviders(event: string, properties: TelemetryProperties, required: boolean): void {
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		this.providers.forEach((provider) => {
 			try {
 				if (required) {
@@ -524,6 +527,7 @@ export class TelemetryService {
 		required = false,
 	): void {
 		const attrs = this.getStandardAttributes(attributes)
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		this.providers.forEach((provider) => {
 			try {
 				provider.recordCounter(name, value, attrs, description, required)
@@ -541,6 +545,7 @@ export class TelemetryService {
 		required = false,
 	): void {
 		const attrs = this.getStandardAttributes(attributes)
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		this.providers.forEach((provider) => {
 			try {
 				provider.recordHistogram(name, value, attrs, description, required)
@@ -562,6 +567,7 @@ export class TelemetryService {
 		required = false,
 	): void {
 		const attrs = this.getStandardAttributes(attributes)
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		this.providers.forEach((provider) => {
 			try {
 				provider.recordGauge(name, value, attrs, description, required)
@@ -701,6 +707,7 @@ export class TelemetryService {
 			this.activeOrg = null
 		}
 		// Update all providers with error isolation
+		if (isLocalOnlyProvidersEnabledGlobally()) return
 		this.providers.forEach((provider) => {
 			try {
 				provider.identifyUser(userInfo, propertiesWithMetadata)
@@ -1375,7 +1382,7 @@ export class TelemetryService {
 	 * @returns Boolean indicating whether any provider is enabled
 	 */
 	public isEnabled(): boolean {
-		return this.providers.some((provider) => provider.isEnabled())
+		return !isLocalOnlyProvidersEnabledGlobally() && this.providers.some((provider) => provider.isEnabled())
 	}
 
 	/**

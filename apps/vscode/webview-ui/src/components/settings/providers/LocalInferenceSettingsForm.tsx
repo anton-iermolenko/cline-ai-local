@@ -354,34 +354,36 @@ export function LocalInferenceSettingsForm({
 							{select("thinking", "Thinking")}
 							{config?.providerId !== "ollama" &&
 								numeric("thinkingBudgetTokens", "Thinking token budget", effective.thinkingBudgetTokens)}
-							<label style={{ display: "grid", gap: 4 }}>
-								<input
-									aria-label="Reasoning effort"
-									disabled={disabled || thinkingLocked}
-									onBlur={() => commitField("reasoningEffort")}
-									onChange={(event) => {
-										const value = event.target.value
-										setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
-										setSettings(
-											mark(
-												{ ...settings, reasoningEffort: value || undefined },
-												"reasoningEffort",
-												!!value,
-											),
-										)
-									}}
-									placeholder="Server default"
-									style={{
-										...inputStyle,
-										fontStyle: active("reasoningEffort") ? "normal" : "italic",
-										color: active("reasoningEffort")
-											? "var(--vscode-input-foreground)"
-											: "var(--vscode-descriptionForeground)",
-									}}
-									value={effective.reasoningEffort ?? ""}
-								/>
-								<span>Reasoning effort</span>
-							</label>
+							{config?.providerId !== "seppia" && (
+								<label style={{ display: "grid", gap: 4 }}>
+									<input
+										aria-label="Reasoning effort"
+										disabled={disabled || thinkingLocked}
+										onBlur={() => commitField("reasoningEffort")}
+										onChange={(event) => {
+											const value = event.target.value
+											setFieldDrafts((drafts) => ({ ...drafts, reasoningEffort: value }))
+											setSettings(
+												mark(
+													{ ...settings, reasoningEffort: value || undefined },
+													"reasoningEffort",
+													!!value,
+												),
+											)
+										}}
+										placeholder="Server default"
+										style={{
+											...inputStyle,
+											fontStyle: active("reasoningEffort") ? "normal" : "italic",
+											color: active("reasoningEffort")
+												? "var(--vscode-input-foreground)"
+												: "var(--vscode-descriptionForeground)",
+										}}
+										value={effective.reasoningEffort ?? ""}
+									/>
+									<span>Reasoning effort</span>
+								</label>
+							)}
 						</div>
 						<p style={hint}>Thinking consumes part of normal output. Compaction summaries request thinking off.</p>
 					</>
@@ -470,6 +472,7 @@ export function LocalInferenceSettingsForm({
 				<h4>Sampling & penalties</h4>
 				<div style={grid}>
 					{samplingFields
+						.filter(([key]) => config?.providerId !== "omlx" || ["temperature", "topP", "topK"].includes(key))
 						.filter(([key]) => !["qengine", "ninfer"].includes(config?.providerId ?? "") || key !== "repeatPenalty")
 						.map(([key, label]) => numeric(key, label, effective[key]))}
 				</div>

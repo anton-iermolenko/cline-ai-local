@@ -4,7 +4,7 @@ Cline / AI Local keeps a bounded working context for long coding and research se
 
 This is **lossy semantic compression of working context**. A summary cannot preserve every observation, exact quotation, failed attempt or reasoning step. The canonical recorded transcript is retained separately; shrinking what the model receives does not delete that transcript. Retained source history and faithful model recall are different properties.
 
-This guide describes the measured path used with native QEngine, vLLM and llama.cpp input counting, or a compatible configured counter. Agentic is the default strategy, but disabling counting or selecting Basic changes the algorithm. The balanced hierarchy described here is not a promise about every provider or compaction mode.
+This guide describes the measured path used with native ninfer-all, QEngine, Seppia, oMLX, vLLM and llama.cpp input counting, or a compatible configured counter. Agentic is the default strategy, but disabling counting or selecting Basic changes the algorithm. The balanced hierarchy described here is not a promise about every provider or compaction mode.
 
 ## How the context budget is calculated
 

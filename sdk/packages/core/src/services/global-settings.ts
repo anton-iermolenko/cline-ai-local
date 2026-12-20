@@ -290,7 +290,12 @@ export function writeGlobalSettings(
 	const previous = readGlobalSettings();
 	mkdirSync(dirname(filePath), { recursive: true });
 	const normalized = GlobalSettingsSchema.parse(settings);
-	if (!previous.telemetryOptOut && normalized.telemetryOptOut) {
+	if (
+		previous.localOnlyProviders === false &&
+		normalized.localOnlyProviders === false &&
+		!previous.telemetryOptOut &&
+		normalized.telemetryOptOut
+	) {
 		captureTelemetryOptOut(options.telemetry);
 	}
 	writeFileSync(filePath, `${JSON.stringify(normalized, null, 2)}\n`, "utf8");
@@ -298,7 +303,10 @@ export function writeGlobalSettings(
 }
 
 export function isTelemetryOptedOutGlobally(): boolean {
-	return readGlobalSettings().telemetryOptOut;
+	return (
+		isLocalOnlyProvidersEnabledGlobally() ||
+		readGlobalSettings().telemetryOptOut
+	);
 }
 
 export function setTelemetryOptOutGlobally(
@@ -640,7 +648,7 @@ export function filterExtensionToolRegistrations(
 	});
 }
 
-/** Picker visibility only; saved providers and explicit selections still work. */
+/** Local provider pickers and reporting policy; saved credentials remain intact. */
 export function isLocalOnlyProvidersEnabledGlobally(): boolean {
 	return readGlobalSettings().localOnlyProviders ?? true;
 }

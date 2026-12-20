@@ -106,7 +106,8 @@ function streamResponse() {
 		{ headers: { "Content-Type": "text/event-stream" } },
 	);
 }
-function fixture(
+function createFixture(
+	providerId: "ninfer" | "seppia" | "omlx",
 	options: {
 		count?: unknown;
 		status?: number;
@@ -146,7 +147,7 @@ function fixture(
 		fetch: fetcher,
 		providerConfigs: [
 			{
-				providerId: "ninfer",
+				providerId,
 				apiKey: options.apiKey,
 				baseUrl,
 				options: {
@@ -170,13 +171,19 @@ function fixture(
 		calls,
 		gateway,
 		model: gateway.createAgentModel({
-			providerId: "ninfer",
+			providerId,
 			modelId: "fixture",
 		}),
 	};
 }
 afterEach(() => vi.unstubAllEnvs());
-describe("ninfer-all native count adapter", () => {
+describe.each([
+	"ninfer",
+	"seppia",
+	"omlx",
+] as const)("%s native Messages count adapter", (providerId) => {
+	const fixture = (options: Parameters<typeof createFixture>[1] = {}) =>
+		createFixture(providerId, options);
 	it("counts the actual Messages payload and sends the identical payload for generation", async () => {
 		vi.stubEnv("ANTHROPIC_API_KEY", "cloud-key-must-not-reach-local-server");
 		const { model, gateway, calls } = fixture();
@@ -208,7 +215,7 @@ describe("ninfer-all native count adapter", () => {
 		);
 		const events = [];
 		for await (const event of await gateway.stream({
-			providerId: "ninfer",
+			providerId,
 			modelId: "fixture",
 			...request,
 		}))
@@ -233,7 +240,9 @@ describe("ninfer-all native count adapter", () => {
 		await model.countInputTokens!(request);
 		expect(calls[0].body).toMatchObject({
 			thinking: { type: "disabled" },
-			chat_template_kwargs: { enable_thinking: false },
+			...(providerId === "ninfer"
+				? { chat_template_kwargs: { enable_thinking: false } }
+				: {}),
 		});
 		expect(
 			calls.every(
@@ -256,7 +265,7 @@ describe("ninfer-all native count adapter", () => {
 		const { gateway, calls } = fixture({ count: 39000 });
 		const events = [];
 		for await (const event of await gateway.stream({
-			providerId: "ninfer",
+			providerId,
 			modelId: "fixture",
 			...request,
 		}))

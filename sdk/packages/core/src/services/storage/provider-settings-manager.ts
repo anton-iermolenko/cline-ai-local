@@ -320,9 +320,14 @@ export class ProviderSettingsManager {
 					mergeLocalDefaults(
 						getLocalModelDefaults(validatedSettings.baseUrl, model, providerId),
 						{
-							...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
-								providerId,
-							)
+							...(![
+								"vllm",
+								"llamacpp",
+								"qengine",
+								"ninfer",
+								"seppia",
+								"omlx",
+							].includes(providerId)
 								? { inputTokenCounting: false }
 								: {}),
 							...(oldKey === undefined || oldKey === key
@@ -561,9 +566,14 @@ export class ProviderSettingsManager {
 					: slots?.[profileId];
 		const settings = applyLocalModelProfile(
 			{
-				...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
-					config.providerId,
-				)
+				...(![
+					"vllm",
+					"llamacpp",
+					"qengine",
+					"ninfer",
+					"seppia",
+					"omlx",
+				].includes(config.providerId)
 					? { inputTokenCounting: false }
 					: {}),
 				...structuredClone(saved ?? defaultSettings),
@@ -620,7 +630,14 @@ export class ProviderSettingsManager {
 				...config.localInference,
 				contextWindow:
 					config.localInference?.contextWindow ?? previousModel?.contextWindow,
-				...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(providerId) &&
+				...(![
+					"vllm",
+					"llamacpp",
+					"qengine",
+					"ninfer",
+					"seppia",
+					"omlx",
+				].includes(providerId) &&
 				config.localInference?.inputTokenCounting === undefined
 					? { inputTokenCounting: false }
 					: {}),

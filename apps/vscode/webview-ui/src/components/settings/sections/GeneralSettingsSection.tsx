@@ -10,7 +10,7 @@ interface GeneralSettingsSectionProps {
 }
 
 const GeneralSettingsSection = ({ renderSectionHeader }: GeneralSettingsSectionProps) => {
-	const { telemetrySetting, remoteConfigSettings } = useExtensionState()
+	const { telemetrySetting, remoteConfigSettings, localOnlyProviders = true } = useExtensionState()
 
 	return (
 		<div>
@@ -26,8 +26,8 @@ const GeneralSettingsSection = ({ renderSectionHeader }: GeneralSettingsSectionP
 						<TooltipTrigger asChild>
 							<div className="flex items-center gap-2 mb-[5px]">
 								<VSCodeCheckbox
-									checked={telemetrySetting !== "disabled"}
-									disabled={remoteConfigSettings?.telemetrySetting === "disabled"}
+									checked={!localOnlyProviders && telemetrySetting !== "disabled"}
+									disabled={localOnlyProviders || remoteConfigSettings?.telemetrySetting === "disabled"}
 									onChange={(e: any) => {
 										const checked = e.target.checked === true
 										updateSetting("telemetrySetting", checked ? "enabled" : "disabled")
@@ -42,6 +42,7 @@ const GeneralSettingsSection = ({ renderSectionHeader }: GeneralSettingsSectionP
 					</Tooltip>
 
 					<p className="text-sm mt-[5px] text-description">
+						{localOnlyProviders && <strong>Error and usage reporting is disabled by Local Only mode. </strong>}
 						Help improve Cline by sending usage data and error reports. Reports don't include your code or prompts,
 						except for requests to the Cline and ClinePass providers. See our{" "}
 						<VSCodeLink

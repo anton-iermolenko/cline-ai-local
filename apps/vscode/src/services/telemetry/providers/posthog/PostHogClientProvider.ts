@@ -1,3 +1,4 @@
+import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import { type EventMessage, PostHog } from "posthog-node"
 import { ClineEndpoint } from "@/config"
 import { fetch } from "@/shared/net"
@@ -22,7 +23,7 @@ export class PostHogClientProvider {
 
 	private constructor() {
 		// Skip PostHog client initialization in self-hosted mode
-		if (ClineEndpoint.isSelfHosted()) {
+		if (ClineEndpoint.isSelfHosted() || isLocalOnlyProvidersEnabledGlobally()) {
 			this.client = null
 			return
 		}
@@ -48,6 +49,7 @@ export class PostHogClientProvider {
 	 * this is specifically to avoid capturing errors from anything other than Cline
 	 */
 	static eventFilter(event: EventMessage | null) {
+		if (isLocalOnlyProvidersEnabledGlobally()) return null
 		if (!event || event?.event !== "$exception") {
 			return event
 		}
