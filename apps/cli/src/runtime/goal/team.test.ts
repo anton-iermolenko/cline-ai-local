@@ -148,6 +148,34 @@ test("continues named workers, routes mail, and resets only the requested role",
 	);
 	expect(merged.commit).toBe(await git(root, "rev-parse", "HEAD"));
 	expect(team.systemPrompt).not.toContain("AI coding agent");
+	const coordinatorTools = { ...config, extraTools: team.tools(core, config) };
+	const bug = (await execute(worker, "goal_task", {
+		action: "create",
+		title: "[BUG] Checkout gap",
+		description: "qa/defects/checkout.md",
+	})) as { taskId: string };
+	const status = (await execute(coordinatorTools, "goal_status", {})) as {
+		board: { openDefects: string[] };
+	};
+	expect(status.board.openDefects).toContain(bug.taskId);
+	await expect(
+		execute(coordinatorTools, "goal_finish", {
+			status: "done",
+			evidence: "All roles reported",
+		}),
+	).rejects.toThrow(/open defects/);
+	await execute(coordinatorTools, "goal_task", {
+		action: "complete",
+		taskId: bug.taskId,
+		summary: "Tester verified the integrated fix",
+	});
+	await expect(
+		execute(coordinatorTools, "goal_finish", {
+			status: "done",
+			evidence: "Tester verification recorded",
+		}),
+	).resolves.toMatchObject({ status: "done" });
+
 	team.close();
 	team = await GoalTeam.open("goal.md", root, "frontend");
 	expect(team.coordinatorSessionId).toBe(coordinator);

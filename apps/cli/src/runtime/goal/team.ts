@@ -19,6 +19,7 @@ import {
 } from "@cline/shared";
 import { z } from "zod";
 import type { Config } from "../../utils/types";
+import { GoalBoard } from "./board";
 import { type GoalPlan, type GoalRole, readGoalPlan, roleId } from "./plan";
 import {
 	assertIntegrated,
@@ -137,6 +138,7 @@ export class GoalTeam {
 	private readonly running = new Set<string>();
 	private readonly artifacts: string;
 	private readonly stateFile: string;
+	private readonly board: GoalBoard;
 
 	private constructor(
 		readonly plan: GoalPlan,
@@ -148,6 +150,10 @@ export class GoalTeam {
 	) {
 		this.artifacts = join(directory, "artifacts");
 		this.stateFile = join(directory, "state.json");
+		this.board = new GoalBoard(
+			directory,
+			plan.roles.map(({ id }) => id),
+		);
 	}
 
 	static async open(
@@ -313,6 +319,7 @@ ${this.prompt}`;
 	get prompt(): string {
 		return [
 			"Coordinate this goal. Call goal_status first. Use only the listed roles and keep each focused on its own deliverable.",
+			"Use goal_task and goal_mission_log for the persistent shared board. Link [FEATURE], [BUG], [FIX] and [REVIEW] items to versioned requirements, defect reports and evidence. Route work through coordinator. Defects stay open until coordinator records verified closure or a documented disposition.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
 			"Workers commit and merge their own role branches with goal_integrate. Route all role questions and feedback through the coordinator. Assign peer reviews of the integrated commits to the relevant specialists and send findings back to the author for correction.",
 			"Before the first assignment, commit the goal definition and .gitignore setup in the central repository, preserving unrelated edits. Keep the current goal file consolidated when the user changes scope. Verify the integrated result against the acceptance criteria before goal_finish. If blocked, say what is needed.",
@@ -371,7 +378,9 @@ ${this.prompt}`;
 	}
 
 	tools(core: ClineCore, config: Config): NonNullable<Config["extraTools"]> {
+		this.board.onEvent = config.onTeamEvent;
 		return [
+			...this.board.tools("coordinator"),
 			createGoalTool({
 				name: "goal_status",
 				description:
@@ -383,6 +392,7 @@ ${this.prompt}`;
 						this.plan.maxAssignments - this.state.assignments,
 					),
 					outcome: this.state.outcome,
+					board: this.board.snapshot(),
 					integrationBranch: this.state.integrationBranch,
 					integrations: this.state.integrations.slice(-32),
 					members: this.plan.roles.map(({ id }) => ({
@@ -460,6 +470,10 @@ ${this.prompt}`;
 							`These roles still need a successful report: ${unfinished.map(({ id }) => id).join(", ")}.`,
 						);
 					}
+					if (outcome.status === "done" && this.board.openDefects.length)
+						throw new Error(
+							`Resolve or explicitly disposition open defects before closing the goal: ${this.board.openDefects.map((t) => t.id).join(", ")}`,
+						);
 					this.state.outcome = outcome;
 					this.save();
 					return outcome;
@@ -484,6 +498,7 @@ ${this.prompt}`;
 		report: (next: { status: "done" | "blocked"; summary: string }) => void,
 	): NonNullable<Config["extraTools"]> {
 		return [
+			...this.board.tools(role),
 			this.messageTool(role),
 			createGoalTool({
 				name: "goal_integrate",
@@ -664,7 +679,8 @@ ${role.instructions}
 
 Work within your assigned role and deliverable. The coordinator routes all questions, dependencies and review findings; send goal_message only to coordinator.
 Environment: ${process.platform}. Worktree: ${checkout}. Role branch: ${this.branch(role.id)}. Central repository: ${this.repo}. Central branch: ${this.state.integrationBranch}.
-Use absolute file paths and run commands in your worktree. Install needed tools project-locally or in CLINE_GOAL_TOOLS. Keep shared artifacts read-only.
+Use absolute file paths and run commands in your worktree. Default to installing tools project-locally or in CLINE_GOAL_TOOLS; follow the architect's documented shared/system-wide setup decisions. Keep shared artifacts read-only.
+Use goal_task to read/create/claim shared board items. Use goal_mission_log for task-linked evidence and fix/retest updates; notify coordinator for routing. Link bugs to versioned reproduction reports and data. Coordinator closes defect cards after verification.
 Read the exact assigned inputs and revisions. Validate your deliverable with evidence appropriate to your role: source checks, product evaluation, visual inspection, experiments or software tests as applicable.
 Commit completed documents, assets or code and merge your branch with goal_integrate before reporting done. Resolve merge conflicts in your own worktree. Do not edit or switch the central checkout directly.
 Use goal_publish for optional evidence snapshots. Report the integrated commit, inputs reviewed, observations, remaining questions and deliverable paths with goal_report. A review may report findings without implementing fixes.
