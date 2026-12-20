@@ -1,9 +1,41 @@
 import type { BasicLogger } from "@cline/shared";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ITelemetryAdapter } from "./ITelemetryAdapter";
 import { TelemetryService } from "./TelemetryService";
 
+const localOnly = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../global-settings", () => ({
+	isLocalOnlyProvidersEnabledGlobally: () => localOnly.enabled,
+}));
+beforeEach(() => {
+	localOnly.enabled = false;
+});
+
 describe("TelemetryService", () => {
+	it("blocks ordinary and required events and metrics immediately when Local Only is enabled", () => {
+		const { adapter, emit } = createAdapter();
+		const service = new TelemetryService({ adapters: [adapter] });
+		service.capture({ event: "before" });
+		expect(emit).toHaveBeenCalledOnce();
+		localOnly.enabled = true;
+		expect(service.isEnabled()).toBe(false);
+		service.capture({ event: "blocked" });
+		service.captureRequired("required");
+		service.recordCounter("count", 1, {}, undefined, true);
+		service.recordHistogram("latency", 1, {}, undefined, true);
+		service.recordGauge("active", 1, {}, undefined, true);
+		expect(emit).toHaveBeenCalledOnce();
+		for (const name of [
+			"emitRequired",
+			"recordCounter",
+			"recordHistogram",
+			"recordGauge",
+		] as const)
+			expect(adapter[name]).not.toHaveBeenCalled();
+		localOnly.enabled = false;
+		service.capture({ event: "after" });
+		expect(emit).toHaveBeenCalledTimes(2);
+	});
 	it("merges metadata and forwards calls to adapters", async () => {
 		const { adapter, emit, recordCounter } = createAdapter();
 		const service = new TelemetryService({

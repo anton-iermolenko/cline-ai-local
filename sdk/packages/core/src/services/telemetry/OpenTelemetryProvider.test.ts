@@ -22,6 +22,7 @@ describe("createOpenTelemetryTelemetryService", () => {
 			tempRoot,
 			"global-settings.json",
 		);
+		writeGlobalSettings({ localOnlyProviders: false });
 	});
 
 	afterEach(() => {
@@ -31,6 +32,24 @@ describe("createOpenTelemetryTelemetryService", () => {
 			tempRoot = undefined;
 		}
 		vi.restoreAllMocks();
+	});
+
+	it("does not initialize collectors when Local Only overrides an enabled reporting preference", async () => {
+		writeGlobalSettings({ localOnlyProviders: true, telemetryOptOut: false });
+		const configured = createConfiguredTelemetryService({
+			enabled: true,
+			metadata: {
+				extension_version: "test",
+				cline_type: "cli",
+				platform: "test",
+				platform_version: "test",
+				os_type: "test",
+				os_version: "test",
+			},
+		});
+		expect(configured.provider).toBeUndefined();
+		expect(configured.telemetry.isEnabled()).toBe(false);
+		await configured.telemetry.dispose();
 	});
 
 	it("logs a provider creation event during bootstrap", async () => {

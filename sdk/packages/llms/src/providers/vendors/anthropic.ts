@@ -26,7 +26,7 @@ export async function createAnthropicProviderModule(
 		apiKey,
 		baseURL: config.baseUrl,
 		headers: {
-			...(["qengine", "ninfer"].includes(
+			...(["qengine", "ninfer", "seppia", "omlx"].includes(
 				context.provider.metadata?.localInferenceEngine ?? "",
 			) && resolvedApiKey
 				? { Authorization: `Bearer ${resolvedApiKey}` }
@@ -61,7 +61,7 @@ export async function createAnthropicProviderModule(
 			language: (modelId) => {
 				const model = provider(modelId);
 				if (
-					["qengine", "ninfer"].includes(
+					["qengine", "ninfer", "seppia", "omlx"].includes(
 						context.provider.metadata?.localInferenceEngine ?? "",
 					)
 				)

@@ -286,7 +286,9 @@ function buildProviderConfig(
 		isLocalHostingProvider(config.providerId) &&
 		(nativeSettings ||
 			providerConfig.localInference ||
-			["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId))
+			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
+				config.providerId,
+			))
 	) {
 		providerConfig.localInference = applyLocalModelProfile(
 			providerConfig.localInference ?? {},
@@ -300,7 +302,7 @@ function buildProviderConfig(
 			contextWindow:
 				providerConfig.localInference?.contextWindow ??
 				previousModel?.contextWindow,
-			...(!["vllm", "llamacpp", "qengine", "ninfer"].includes(
+			...(!["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
 				config.providerId,
 			) && providerConfig.localInference?.inputTokenCounting === undefined
 				? { inputTokenCounting: false }

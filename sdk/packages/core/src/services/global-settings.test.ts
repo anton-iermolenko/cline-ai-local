@@ -8,6 +8,7 @@ import {
 	isAgentPluginDisabledGlobally,
 	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
+	isTelemetryOptedOutGlobally,
 	readCompactionModeGlobally,
 	readCompactionStrategyGlobally,
 	readGlobalSettings,
@@ -36,9 +37,11 @@ describe("global-settings", () => {
 		try {
 			process.env.CLINE_GLOBAL_SETTINGS_PATH = join(root, "settings.json");
 			expect(isLocalOnlyProvidersEnabledGlobally()).toBe(true);
+			expect(isTelemetryOptedOutGlobally()).toBe(true);
 			writeGlobalSettings({ autoUpdateEnabled: false });
 			setLocalOnlyProvidersEnabledGlobally(false);
 			expect(isLocalOnlyProvidersEnabledGlobally()).toBe(false);
+			expect(isTelemetryOptedOutGlobally()).toBe(false);
 			expect(
 				JSON.parse(await readFile(join(root, "settings.json"), "utf8")),
 			).toMatchObject({ localOnlyProviders: false, autoUpdateEnabled: false });
@@ -309,6 +312,7 @@ describe("global-settings", () => {
 				captureRequired,
 			} as unknown as ITelemetryService;
 
+			setLocalOnlyProvidersEnabledGlobally(false);
 			setTelemetryOptOutGlobally(true, { telemetry });
 			setTelemetryOptOutGlobally(true, { telemetry });
 			setTelemetryOptOutGlobally(false, { telemetry });
@@ -316,6 +320,7 @@ describe("global-settings", () => {
 			expect(captureRequired).toHaveBeenCalledTimes(1);
 			expect(captureRequired).toHaveBeenCalledWith("user.opt_out", undefined);
 			expect(readGlobalSettings()).toEqual({
+				localOnlyProviders: false,
 				autoUpdateEnabled: true,
 				telemetryOptOut: false,
 			});

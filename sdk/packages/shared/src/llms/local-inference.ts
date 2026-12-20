@@ -144,6 +144,8 @@ export function isLocalHostingProvider(provider: string): boolean {
 	return [
 		"qengine",
 		"ninfer",
+		"seppia",
+		"omlx",
 		"vllm",
 		"llamacpp",
 		"ollama",
@@ -158,6 +160,8 @@ export type LocalInferenceEngine =
 	| "llama.cpp"
 	| "qengine"
 	| "ninfer"
+	| "seppia"
+	| "omlx"
 	| "ollama"
 	| "lmstudio"
 	| "litellm"
@@ -179,8 +183,15 @@ export function hasLocalInferenceTokenCounter(
 ): boolean {
 	if (provider === "litellm") return settings?.useServerTokenCounter === true;
 	return (
-		["vllm", "llamacpp", "llama.cpp", "qengine", "ninfer"].includes(provider) &&
-		settings?.inputTokenCounting !== false
+		[
+			"vllm",
+			"llamacpp",
+			"llama.cpp",
+			"qengine",
+			"ninfer",
+			"seppia",
+			"omlx",
+		].includes(provider) && settings?.inputTokenCounting !== false
 	);
 }
 

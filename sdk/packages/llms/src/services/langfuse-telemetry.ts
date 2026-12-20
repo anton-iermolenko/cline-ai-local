@@ -293,13 +293,16 @@ async function isTelemetryOptedOutGlobally(): Promise<boolean> {
 		);
 		raw = readFileSync(resolveGlobalSettingsPath(), "utf8");
 	} catch (error) {
-		// A genuinely absent file means no opt-out was ever recorded (first
-		// run). Every other failure — permissions, I/O, no fs in this runtime —
-		// fails closed: consent that cannot be verified is not consent.
-		return (error as NodeJS.ErrnoException)?.code !== "ENOENT";
+		// Local Only defaults on, including before the settings file exists.
+		// Unreadable settings also fail closed.
+		return true;
 	}
 	try {
-		return JSON.parse(raw)?.telemetryOptOut === true;
+		const settings = JSON.parse(raw);
+		return (
+			settings?.localOnlyProviders !== false ||
+			settings?.telemetryOptOut === true
+		);
 	} catch {
 		// Malformed settings (e.g. a torn read while the non-atomic writer is
 		// mid-rewrite) fail closed: a user who opted out must not start

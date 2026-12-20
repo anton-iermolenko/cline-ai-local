@@ -3,7 +3,7 @@ title: "Local inference providers"
 description: "Native local providers, model settings and input counting shared by VS Code and CLI."
 ---
 
-Choose **ninfer-all** (`ninfer`), **QEngine** (`qengine`), **vLLM** (`vllm`), **llama.cpp** (`llamacpp`), **Ollama**, **LM Studio**, **LiteLLM** or **OpenAI Compatible** and enter the server's
+Choose **ninfer-all** (`ninfer`), **QEngine** (`qengine`), **Seppia** (`seppia`), **oMLX** (`omlx`), **vLLM** (`vllm`), **llama.cpp** (`llamacpp`), **Ollama**, **LM Studio**, **LiteLLM** or **OpenAI Compatible** and enter the server's
 API base URL and optional API key. Model discovery runs when the
 connection changes. Both direct servers and a router preserving the selected
 provider's native API are supported. Provider selection is manual.
@@ -29,12 +29,18 @@ LM Studio reads the compatible model list and enriches selected-model context fr
 
 LiteLLM additionally offers **LiteLLM server token counter** for deployments exposing `/utils/token_counter`. It counts the complete serialized messages/tools request, retains conservative estimated margins because LiteLLM may use a local tokenizer, and stops generation if the explicitly enabled counter fails. It is off by default. See [LiteLLM token counting](https://docs.litellm.ai/docs/tokenize).
 
+Seppia and oMLX use `/v1/messages` with `/v1/messages/count_tokens`, passing the same prepared payload to counting and generation. Context capacity is verified against `/v1/models`; a failed declared counter stops the request. Seppia supports thinking on/off and a token budget through Messages, but not per-request reasoning effort. oMLX supports thinking, budgets and `output_config.effort`; its Messages sampling controls are temperature, top P and top K. Per-request chat-template overrides are rejected for both adapters because their counting endpoints do not preserve arbitrary kwargs. Configure other template defaults on the server. The non-thinking compaction profile applies to both engines.
+
+oMLX runs on Apple Silicon macOS and can be reached directly or through a router preserving these endpoints. It is not interchangeable with the standalone `mlx-lm` server: that server does not expose this full-request counter. Use OpenAI Compatible with estimated counting for plain `mlx-lm`. Reference contracts: [Seppia counter](https://github.com/sfumato-ai/seppia/blob/main/src/serve/chat.cpp), [oMLX counter](https://github.com/jundot/omlx/blob/main/omlx/server.py).
+
 **Provider-specific reasoning transport** selects the supported wire contract for LM Studio, LiteLLM and compatible servers: template kwargs, a `thinking` object, OpenAI reasoning effort, or none. A token budget on a template/effort server requires an explicitly selected budget field. LiteLLM defaults to its `thinking` object contract. Choose the format supported by the server/model route; unsupported requests surface the server's error. Custom headers and OpenAI-compatible Azure/stream controls remain provider connection settings and do not enter model profiles.
 
 **Local only** is enabled by default. Toggle it in VS Code **Settings → Features →
 Advanced** or CLI **Settings → General** (`/settings`) to show the full provider
-catalog and Cline account features. While enabled, Cline sign-in, account controls
-and subscription prompts are disabled. Existing provider configurations and saved
+catalog and Cline account features. While enabled, error and usage reporting,
+Cline sign-in, account controls and subscription prompts are disabled. The reporting
+gate also covers required telemetry events and applies to running clients after
+the setting changes; it preserves the separately saved reporting preference. Existing provider configurations and saved
 credentials are preserved.
 
 Select a model in VS Code to activate its settings. A switch saves the outgoing

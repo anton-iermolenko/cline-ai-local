@@ -62,7 +62,8 @@ export function parseLocalModelDefaults(
 	const generation = record(
 		raw.default_generation_settings ??
 			meta.default_generation_settings ??
-			raw.generation_config,
+			raw.generation_config ??
+			raw.sampling_defaults,
 	);
 	const params = { ...generation, ...record(generation.params) };
 	const controls: Record<string, unknown> = {};
@@ -232,14 +233,18 @@ export async function discoverLocalInferenceModels(
 		const entry = record(value);
 		if (typeof entry.id !== "string" || !entry.id) continue;
 		const settings = parseLocalModelDefaults(entry);
-		if (!["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId))
+		if (
+			!["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
+				config.providerId,
+			)
+		)
 			settings.inputTokenCounting = false;
 		if (config.providerId === "qengine") {
 			settings.inputTokenCounting ??= true;
 			settings.supportsTools ??= true;
-			if (Array.isArray(entry.input_modalities))
-				settings.supportsVision ??= entry.input_modalities.includes("image");
 		}
+		if (Array.isArray(entry.input_modalities))
+			settings.supportsVision ??= entry.input_modalities.includes("image");
 		if (Array.isArray(record(entry.architecture).input_modalities))
 			settings.supportsVision = (
 				record(entry.architecture).input_modalities as unknown[]

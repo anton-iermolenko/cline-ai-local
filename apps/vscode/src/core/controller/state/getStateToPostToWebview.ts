@@ -130,7 +130,7 @@ export async function getStateToPostToWebview(controller: {
 		userInfo,
 		mcpMarketplaceEnabled,
 		mcpDisplayMode,
-		telemetrySetting,
+		telemetrySetting: isLocalOnlyProvidersEnabledGlobally() ? "disabled" : telemetrySetting,
 		planActSeparateModelsSetting,
 		enableCheckpointsSetting: enableCheckpointsSetting ?? true,
 		platform,

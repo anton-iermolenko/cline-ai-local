@@ -61,7 +61,7 @@ export function createInputTokenCountFetch(
 			if (
 				url.origin !== countUrl.origin ||
 				!url.pathname.endsWith(
-					native?.engine === "qengine" || native?.engine === "ninfer"
+					["qengine", "ninfer", "seppia", "omlx"].includes(native?.engine ?? "")
 						? "/messages"
 						: "/chat/completions",
 				)
@@ -105,7 +105,9 @@ export function createInputTokenCountFetch(
 				);
 			const count = parseInputTokenCount(await response.json());
 			onMeasurement(count);
-			if (native?.engine === "qengine" || native?.engine === "ninfer") {
+			if (
+				["qengine", "ninfer", "seppia", "omlx"].includes(native?.engine ?? "")
+			) {
 				const events = [
 					{
 						type: "message_start",

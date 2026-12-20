@@ -385,7 +385,7 @@ export class DefaultGateway implements Gateway {
 			model: resolved.model,
 			estimatedInputTokens:
 				resolved.model.metadata?.inputTokenCountUrl ||
-				(["vllm", "llama.cpp", "qengine", "ninfer"].includes(
+				(["vllm", "llama.cpp", "qengine", "ninfer", "seppia", "omlx"].includes(
 					resolved.provider.metadata?.localInferenceEngine ?? "",
 				) &&
 					(
