@@ -26,7 +26,7 @@ interface AgentEventDeps {
 	closeInlineStream: () => void;
 	activeInlineStreamRef: React.MutableRefObject<InlineStream>;
 	setIsRunning: (v: boolean) => void;
-	setIsStreaming: (v: boolean) => void;
+	setIsStreaming: (v: boolean, actorLabel?: string) => void;
 	addUsageDelta: (usage: {
 		inputTokens?: number;
 		outputTokens?: number;
@@ -163,7 +163,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 			switch (event.type) {
 				case "iteration_start":
 					if (!worker) setIsRunning(true);
-					setIsStreaming(true);
+					setIsStreaming(true, actorLabel);
 					closeInlineStream();
 					flushPendingCompactionEntries();
 					break;

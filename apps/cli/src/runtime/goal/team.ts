@@ -19,11 +19,12 @@ import {
 } from "@cline/shared";
 import { z } from "zod";
 import type { Config } from "../../utils/types";
-import { resolveSystemPrompt } from "../prompt";
 import { type GoalPlan, type GoalRole, readGoalPlan, roleId } from "./plan";
 import {
+	assertIntegrated,
 	excludeGoalDirectory,
 	git,
+	integrateCheckout,
 	prepareCheckout,
 	publishArtifact,
 	refreshCheckout,
@@ -61,9 +62,22 @@ const memberSchema = z.object({
 	baseline: z.string().optional(),
 	status,
 	report: z.string().optional(),
+	integratedCommit: z.string().optional(),
 });
 const stateSchema = z.object({
 	version: z.literal(1),
+	workspace: z.literal("worktrees").optional(),
+	integrationBranch: z.string().optional(),
+	integrations: z
+		.array(
+			z.object({
+				role: roleId,
+				branch: z.string(),
+				commit: z.string(),
+				summary: note,
+			}),
+		)
+		.default([]),
 	coordinatorSessionId: z.string(),
 	assignments: z.number().int().nonnegative(),
 	members: z.record(roleId, memberSchema),
@@ -168,15 +182,33 @@ export class GoalTeam {
 				? stateSchema.parse(JSON.parse(readFileSync(statePath, "utf8")))
 				: {
 						version: 1,
+						integrations: [],
 						coordinatorSessionId: createSessionId(),
 						members: {},
 						mail: [],
 						assignments: 0,
 						artifacts: [],
 					};
+
+			const migrated = state.workspace !== "worktrees";
+			state.workspace = "worktrees";
+			state.integrationBranch ??= await git(
+				repo,
+				"symbolic-ref",
+				"--short",
+				"HEAD",
+			);
+			if (migrated) state.outcome = undefined;
 			for (const role of plan.roles) {
 				state.members[role.id] ??= member();
+
 				const current = state.members[role.id];
+				if (migrated) {
+					current.baseline = undefined;
+					current.status = "idle";
+					current.report = undefined;
+					current.integratedCommit = undefined;
+				}
 				if (current.status === "working") current.status = "interrupted";
 				if (role.id === restart) {
 					state.members[role.id] = {
@@ -268,11 +300,22 @@ export class GoalTeam {
 		return this.state.outcome?.status;
 	}
 
+	get systemPrompt(): string {
+		return `You are the goal coordinator. Organize the named specialists, clarify inputs, route questions and review evidence. Your responsibility is coordination and acceptance, not taking over the specialists' deliverables.
+
+${this.prompt}`;
+	}
+
+	private branch(role: string): string {
+		return `codex/goal-${basename(this.directory)}-${role}-${this.state.members[role].checkoutId.slice(0, 8)}`;
+	}
+
 	get prompt(): string {
 		return [
 			"Coordinate this goal. Call goal_status first. Use only the listed roles and keep each focused on its own deliverable.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
-			"Integrate published files deliberately. Verify the result against the acceptance criteria before goal_finish. If blocked, say what is needed.",
+			"Workers commit and merge their own role branches with goal_integrate. Route all role questions and feedback through the coordinator. Assign peer reviews of the integrated commits to the relevant specialists and send findings back to the author for correction.",
+			"Before the first assignment, commit the goal definition and .gitignore setup in the central repository, preserving unrelated edits. Keep the current goal file consolidated when the user changes scope. Verify the integrated result against the acceptance criteria before goal_finish. If blocked, say what is needed.",
 			this.plan.coordinator,
 			"Requested roles:",
 			...this.plan.roles.map((role) => `- ${role.id}: ${role.instructions}`),
@@ -296,6 +339,10 @@ export class GoalTeam {
 	}
 
 	private sendMessage(from: string, to: string, body: string) {
+		if (from !== "coordinator" && to !== "coordinator")
+			throw new Error(
+				"Route handoffs, questions and review findings through the coordinator.",
+			);
 		if (
 			to === from ||
 			(to !== "coordinator" && !this.plan.roles.some(({ id }) => id === to))
@@ -336,8 +383,12 @@ export class GoalTeam {
 						this.plan.maxAssignments - this.state.assignments,
 					),
 					outcome: this.state.outcome,
+					integrationBranch: this.state.integrationBranch,
+					integrations: this.state.integrations.slice(-32),
 					members: this.plan.roles.map(({ id }) => ({
 						id,
+						branch: this.branch(id),
+						integratedCommit: this.state.members[id].integratedCommit,
 						label: this.getSessionActor(this.state.members[id].sessionId)
 							?.label,
 						status: this.state.members[id].status,
@@ -367,7 +418,7 @@ export class GoalTeam {
 			createGoalTool({
 				name: "goal_assign",
 				description:
-					"Wake one named role, deliver its messages, wait for its report. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters, like market1. The first label stays with the worker session. Set refresh only to update a clean checkout to the coordinator's current commit.",
+					"Wake one named role, deliver its messages, wait for its report. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters, like market1. The first label stays with the worker session. By default refresh the clean role worktree from the central commit. Set refresh=false to let the role resolve existing changes or conflicts.",
 				inputSchema: z.object({
 					role: roleId,
 					task: note,
@@ -383,7 +434,7 @@ export class GoalTeam {
 						config,
 						role,
 						input.task,
-						input.refresh === true,
+						input.refresh !== false,
 						ctx.signal,
 						input.label,
 					);
@@ -421,7 +472,7 @@ export class GoalTeam {
 		return createGoalTool({
 			name: "goal_message",
 			description:
-				"Send a short handoff, question, or decision to a named role or coordinator. The coordinator wakes the recipient.",
+				"Route a short handoff, question, or decision through the coordinator. Workers may message only coordinator; coordinator may message any listed role.",
 			inputSchema: z.object({ to: roleId, body: note }),
 			execute: async ({ to, body }) => this.sendMessage(from, to, body),
 		});
@@ -434,6 +485,29 @@ export class GoalTeam {
 	): NonNullable<Config["extraTools"]> {
 		return [
 			this.messageTool(role),
+			createGoalTool({
+				name: "goal_integrate",
+				description:
+					"Commit explicitly named files in your role worktree, merge the latest central commit into your branch, then merge your branch into the central checkout. Resolve any conflicts in your own worktree and retry. Use empty paths if already committed. Report the returned integrated commit for review.",
+				inputSchema: z.object({
+					paths: z.array(z.string().min(1).max(500)).max(200).default([]),
+					summary: note,
+				}),
+				execute: async ({ paths, summary }) => {
+					const result = await integrateCheckout(
+						this.repo,
+						checkout,
+						this.state.integrationBranch!,
+						this.branch(role),
+						paths,
+						summary,
+					);
+					this.state.members[role].integratedCommit = result.commit;
+					this.state.integrations.push({ role, ...result, summary });
+					this.save();
+					return result;
+				},
+			}),
 			createGoalTool({
 				name: "goal_publish",
 				description:
@@ -457,13 +531,15 @@ export class GoalTeam {
 			createGoalTool({
 				name: "goal_report",
 				description:
-					"Finish this assignment. Report what you verified and which artifacts others need, or name the blocker and who can help.",
+					"Finish this assignment. For done, changes must be committed and merged into the central repository. Report role-appropriate verification, integrated commit and deliverable paths, or name the blocker for the coordinator.",
 				inputSchema: z.object({
 					status: z.enum(["done", "blocked"]),
 					summary: note,
 				}),
 				lifecycle: { completesRun: true },
 				execute: async (result) => {
+					if (result.status === "done")
+						await assertIntegrated(this.repo, checkout);
 					report(result);
 					return result;
 				},
@@ -505,7 +581,8 @@ export class GoalTeam {
 			active.label = label;
 		}
 		const home = join(this.directory, "roles", role.id, active.checkoutId);
-		const checkout = join(home, "repo");
+		const checkout = join(home, "worktree");
+		const legacyCheckout = join(home, "repo");
 		this.running.add(role.id);
 		active.status = "working";
 		active.report = undefined;
@@ -519,24 +596,13 @@ export class GoalTeam {
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
 			this.save();
-			if (!active.baseline) {
-				if (existsSync(checkout)) {
-					// Preserve the unfinished clone and use a new checkout next time.
-					active.checkoutId = randomUUID();
-					throw new Error(
-						"Recovered an incomplete checkout. Wake this role again to create a clean checkout.",
-					);
-				}
-				await prepareCheckout(this.repo, checkout);
+			if (!existsSync(checkout)) {
+				await prepareCheckout(this.repo, checkout, this.branch(role.id));
 				active.baseline = await git(checkout, "rev-parse", "HEAD");
 				this.save();
 			}
 			if (refresh) {
-				active.baseline = await refreshCheckout(
-					this.repo,
-					checkout,
-					active.baseline,
-				);
+				active.baseline = await refreshCheckout(this.repo, checkout);
 				this.save();
 			}
 			const mail = this.messages(role.id);
@@ -592,16 +658,17 @@ export class GoalTeam {
 						};
 					}
 				}
-				const systemPrompt = await resolveSystemPrompt({
-					cwd: checkout,
-					providerId: config.providerId,
-					mode: "act",
-					rules: `You are ${role.id} on the goal team. ${role.instructions}
-Work in your own checkout: ${checkout}
-Install tools project-locally or in CLINE_GOAL_TOOLS. Keep shared artifacts read-only.
-Coordinate via goal_message. Work only on your assigned deliverable. Publish finished files and end with goal_report.
-Read relevant state before editing, especially after a restart. Use tests and report observed evidence.`,
-				});
+				const systemPrompt = `You are ${role.id} on this goal team.
+Your identity and responsibilities:
+${role.instructions}
+
+Work within your assigned role and deliverable. The coordinator routes all questions, dependencies and review findings; send goal_message only to coordinator.
+Environment: ${process.platform}. Worktree: ${checkout}. Role branch: ${this.branch(role.id)}. Central repository: ${this.repo}. Central branch: ${this.state.integrationBranch}.
+Use absolute file paths and run commands in your worktree. Install needed tools project-locally or in CLINE_GOAL_TOOLS. Keep shared artifacts read-only.
+Read the exact assigned inputs and revisions. Validate your deliverable with evidence appropriate to your role: source checks, product evaluation, visual inspection, experiments or software tests as applicable.
+Commit completed documents, assets or code and merge your branch with goal_integrate before reporting done. Resolve merge conflicts in your own worktree. Do not edit or switch the central checkout directly.
+Use goal_publish for optional evidence snapshots. Report the integrated commit, inputs reviewed, observations, remaining questions and deliverable paths with goal_report. A review may report findings without implementing fixes.
+Read current repository state before work, especially after a restart. Historical instructions to use a separate clone or publish-only integration are superseded by this worktree workflow.`;
 				signal?.throwIfAborted();
 				await core.start({
 					config: {
@@ -660,6 +727,10 @@ Read relevant state before editing, especially after a restart. Use tests and re
 							: undefined,
 						refresh
 							? `Checkout updated to ${active.baseline}. Review the changes relevant to your role.`
+							: undefined,
+						`Current workflow: work on role branch ${this.branch(role.id)} in ${checkout}; integrate completed changes with goal_integrate. Route questions through coordinator.`,
+						existsSync(legacyCheckout)
+							? `A pre-worktree clone is preserved at ${legacyCheckout}. Inspect it for unfinished work relevant to this assignment; do not blindly overwrite newer central changes with old files.`
 							: undefined,
 						`Assignment from coordinator: ${task}`,
 						...mail.map(({ from, body }) => `Message from ${from}: ${body}`),

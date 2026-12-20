@@ -5,7 +5,7 @@ import { z } from "zod";
 export const roleId = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 
 const planHeader = z.strictObject({
-	maxAssignments: z.number().int().min(1).max(100).default(24),
+	maxAssignments: z.number().int().min(1).max(1000).default(24),
 	coordinator: z.string().trim().max(2000).optional(),
 	roles: z
 		.array(

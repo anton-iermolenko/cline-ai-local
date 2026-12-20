@@ -1146,6 +1146,7 @@ export async function runCli(): Promise<void> {
 				const { GoalTeam } = await import("./runtime/goal/team");
 				goalTeam = await GoalTeam.open(args.goal, cwd, args.restartRole);
 				config.goalTeam = goalTeam;
+				config.systemPrompt = goalTeam.systemPrompt;
 				args = {
 					...args,
 					prompt: [goalTeam.prompt, args.prompt].filter(Boolean).join("\n\n"),

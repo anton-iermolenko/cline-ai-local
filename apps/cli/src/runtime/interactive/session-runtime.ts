@@ -260,6 +260,7 @@ export function createInteractiveSessionRuntime(input: {
 		});
 		const { goalTeam: _goal, ...coreConfig } = sessionConfig;
 		if (goal) {
+			coreConfig.systemPrompt = goal.systemPrompt;
 			coreConfig.enableSpawnAgent = false;
 			coreConfig.enableAgentTeams = false;
 			coreConfig.requireCompletionTool =

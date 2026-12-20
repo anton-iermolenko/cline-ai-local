@@ -174,6 +174,7 @@ function makeGoal() {
 		coordinatorSessionId: "saved-goal",
 		refreshHistoryTitles: vi.fn(async () => {}),
 		prompt: "Goal instructions",
+		systemPrompt: "You are the goal coordinator.",
 		matches: vi.fn(async () => true),
 		tools: vi.fn(() => [{ ...makeSwitchToActModeTool(), name: "goal_assign" }]),
 		close: vi.fn(),
@@ -290,6 +291,7 @@ describe("createInteractiveSessionRuntime", () => {
 				interactive: true,
 				config: expect.objectContaining({
 					sessionId: goal.coordinatorSessionId,
+					systemPrompt: goal.systemPrompt,
 					requireCompletionTool: true,
 					enableAgentTeams: false,
 					enableSpawnAgent: false,

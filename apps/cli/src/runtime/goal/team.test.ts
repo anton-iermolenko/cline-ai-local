@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ClineCore } from "@cline/core";
@@ -25,6 +25,9 @@ afterEach(async () => {
 
 test("continues named workers, routes mail, and resets only the requested role", async () => {
 	await git(root, "init", "-q");
+	await git(root, "config", "core.autocrlf", "false");
+	await git(root, "config", "user.name", "Test");
+	await git(root, "config", "user.email", "test@example.invalid");
 	await writeFile(join(root, "goal.md"), goalFile);
 	await git(root, "add", "goal.md");
 	await git(
@@ -60,7 +63,7 @@ test("continues named workers, routes mail, and resets only the requested role",
 			if (!config) throw new Error("Worker did not start");
 			if (input.prompt.includes("Send API needs")) {
 				await execute(config, "goal_message", {
-					to: "backend",
+					to: "coordinator",
 					body: "Need the users endpoint.",
 				});
 			}
@@ -99,6 +102,11 @@ test("continues named workers, routes mail, and resets only the requested role",
 	await expect(assign("backend", "Duplicate label", "front1")).rejects.toThrow(
 		/unique worker label/,
 	);
+	await execute(
+		{ ...config, extraTools: team.tools(core, config) },
+		"goal_message",
+		{ to: "backend", body: "Need the users endpoint." },
+	);
 	await assign("backend", "Implement the endpoint");
 	expect(sent[1].prompt).toContain("Need the users endpoint.");
 	await assign("frontend", "Fix mobile layout");
@@ -106,11 +114,40 @@ test("continues named workers, routes mail, and resets only the requested role",
 	expect(team.getSessionActor(sent[2].sessionId)?.label).toBe("front1");
 	expect(start).toHaveBeenCalledTimes(2);
 	expect(starts.get(sent[0].sessionId)?.systemPrompt).toContain(
-		"Scale planning",
+		"Your identity and responsibilities:",
+	);
+	expect(starts.get(sent[0].sessionId)?.systemPrompt).not.toContain(
+		"AI coding agent",
 	);
 	expect(
 		starts.get(sent[0].sessionId)?.toolPolicies.run_commands?.autoApprove,
 	).toBe(false);
+
+	const worker = starts.get(sent[1].sessionId)!;
+	await expect(
+		execute(worker, "goal_message", {
+			to: "frontend",
+			body: "Direct peer message",
+		}),
+	).rejects.toThrow(/through the coordinator/);
+	await git(root, "add", ".gitignore");
+	await git(root, "commit", "-qm", "Ignore goal worktrees");
+	await writeFile(join(worker.cwd!, "review.md"), "Product evidence\n");
+	await expect(
+		execute(worker, "goal_report", {
+			status: "done",
+			summary: "Premature completion",
+		}),
+	).rejects.toThrow(/uncommitted/);
+	const merged = (await execute(worker, "goal_integrate", {
+		paths: ["review.md"],
+		summary: "Record evidence",
+	})) as { commit: string };
+	expect(await readFile(join(root, "review.md"), "utf8")).toBe(
+		"Product evidence\n",
+	);
+	expect(merged.commit).toBe(await git(root, "rev-parse", "HEAD"));
+	expect(team.systemPrompt).not.toContain("AI coding agent");
 	team.close();
 	team = await GoalTeam.open("goal.md", root, "frontend");
 	expect(team.coordinatorSessionId).toBe(coordinator);

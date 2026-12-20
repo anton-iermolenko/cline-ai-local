@@ -16,6 +16,7 @@ interface SessionContextValue {
 	entries: ChatEntry[];
 	isRunning: boolean;
 	isStreaming: boolean;
+	streamingActorLabel?: string;
 	abortRequested: boolean;
 	hasSubmitted: boolean;
 	uiMode: AgentMode;
@@ -34,7 +35,7 @@ interface SessionContextValue {
 	activeInlineStreamRef: React.MutableRefObject<InlineStream>;
 
 	setIsRunning: (v: boolean) => void;
-	setIsStreaming: (v: boolean) => void;
+	setIsStreaming: (v: boolean, actorLabel?: string) => void;
 	setAbortRequested: (v: boolean) => void;
 	setHasSubmitted: (v: boolean) => void;
 	setLastTotalTokens: (v: number) => void;
@@ -100,7 +101,13 @@ export function SessionProvider(props: {
 			: (initialEntries ?? []),
 	);
 	const [isRunning, _setIsRunning] = useState(false);
-	const [isStreaming, setIsStreaming] = useState(false);
+	const [streaming, setStreaming] = useState<{
+		active: boolean;
+		actorLabel?: string;
+	}>({ active: false });
+	const setIsStreaming = useCallback((active: boolean, actorLabel?: string) => {
+		setStreaming({ active, actorLabel: active ? actorLabel : undefined });
+	}, []);
 	const [abortRequested, setAbortRequested] = useState(false);
 	const [hasSubmitted, setHasSubmitted] = useState(
 		(initialEntries?.length ?? 0) > 0,
@@ -262,7 +269,8 @@ export function SessionProvider(props: {
 	const value: SessionContextValue = {
 		entries,
 		isRunning,
-		isStreaming,
+		isStreaming: streaming.active,
+		streamingActorLabel: streaming.actorLabel,
 		abortRequested,
 		hasSubmitted,
 		uiMode,

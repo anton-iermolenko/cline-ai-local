@@ -2,8 +2,13 @@
 maxAssignments: 32
 coordinator: >
   Start with research and user flow. Ask product to settle scope and acceptance,
-  then run architecture and visual design. Have frontend and backend agree on
-  the interface. Test the integrated result before packaging and dev review.
+  then run architecture and visual design. Route questions about the interface.
+  Workers commit and merge their own branches with goal_integrate. Assign product
+  to review research, UX and visual design; architect to review developer commits;
+  tester to review developer behavior and verify the integrated solution when
+  engineering is ready. Route corrections to authors and repeat affected reviews.
+  Verify packaging and have product accept the tested dev result. Keep this file
+  consolidated with the latest owner requirements rather than iteration logs.
 roles:
   - id: market
     instructions: Compare existing products and publish citations, gaps, and a proposed differentiator.
@@ -14,9 +19,9 @@ roles:
   - id: architect
     instructions: Select technologies and document integration contracts and risks.
   - id: frontend
-    instructions: Build the browser experience. Agree on API details with backend and publish reviewable changes.
+    instructions: Build the browser experience. Resolve API details through coordinator and merge your branch and report reviewable commits.
   - id: backend
-    instructions: Build the API and data layer. Agree on contracts with frontend and publish reviewable changes.
+    instructions: Build the API and data layer. Agree on contracts with frontend and merge your branch and report reviewable commits.
   - id: ui
     instructions: Publish brand CSS, original SVG assets, and a small HTML mockup for frontend.
   - id: tester

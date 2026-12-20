@@ -30,8 +30,19 @@ test("keeps role changes in an ignored checkout and publishes explicit file snap
 		const work = join(root, ".cline-goals");
 		await excludeGoalDirectory(root, work);
 		const checkout = join(work, "frontend");
-		await prepareCheckout(root, checkout);
-		const base = await git(checkout, "rev-parse", "HEAD");
+		await git(root, "add", ".gitignore");
+		await git(
+			root,
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.invalid",
+			"commit",
+			"-qm",
+			"Ignore worktrees",
+		);
+		await prepareCheckout(root, checkout, "codex/frontend");
+
 		await writeFile(join(checkout, "README.md"), "draft\n");
 		const assets = join(work, "artifacts");
 		const path = await publishArtifact(
@@ -61,8 +72,8 @@ test("keeps role changes in an ignored checkout and publishes explicit file snap
 			"-qam",
 			"integrate",
 		);
-		await expect(refreshCheckout(root, checkout, base)).rejects.toThrow(
-			/has changes/,
+		await expect(refreshCheckout(root, checkout)).rejects.toThrow(
+			/uncommitted/,
 		);
 		const tools = join(work, "tools");
 		await mkdir(assets, { recursive: true });
