@@ -64,6 +64,7 @@ const memberSchema = z.object({
 	status,
 	report: z.string().optional(),
 	integratedCommit: z.string().optional(),
+	boardTaskId: z.string().optional(),
 });
 const stateSchema = z.object({
 	version: z.literal(1),
@@ -154,6 +155,18 @@ export class GoalTeam {
 			directory,
 			plan.roles.map(({ id }) => id),
 		);
+		for (const [role, member] of Object.entries(state.members)) {
+			if (
+				member.status === "interrupted" &&
+				member.boardTaskId &&
+				this.board.runtime.getTask(member.boardTaskId)?.status === "in_progress"
+			)
+				this.board.blockTask(
+					member.boardTaskId,
+					role,
+					"Assignment interrupted; resume the same role/task, using refresh=false when its worktree has unfinished changes.",
+				);
+		}
 	}
 
 	static async open(
@@ -320,6 +333,7 @@ ${this.prompt}`;
 		return [
 			"Coordinate this goal. Call goal_status first. Use only the listed roles and keep each focused on its own deliverable.",
 			"Use goal_task and goal_mission_log for the persistent shared board. Link [FEATURE], [BUG], [FIX] and [REVIEW] items to versioned requirements, defect reports and evidence. Route work through coordinator. Defects stay open until coordinator records verified closure or a documented disposition.",
+			"Creating a card with an assignee only queues it. Always set dependsOn to real task IDs (or [] for independent work), never just prose. Use goal_task action=update with taskId and reason to correct ownership/dependencies or return work to pending. Dispatch tracked work with goal_assign taskId: prerequisites are checked before dispatch and the card starts when the worker runs. Check role states separately from board ownership. Resume interrupted dirty worktrees with refresh=false; preserve their files and conversation.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
 			"Workers commit and merge their own role branches with goal_integrate. Route all role questions and feedback through the coordinator. Assign peer reviews of the integrated commits to the relevant specialists and send findings back to the author for correction.",
 			"Before the first assignment, commit the goal definition and .gitignore setup in the central repository, preserving unrelated edits. Keep the current goal file consolidated when the user changes scope. Verify the integrated result against the acceptance criteria before goal_finish. If blocked, say what is needed.",
@@ -399,6 +413,7 @@ ${this.prompt}`;
 						id,
 						branch: this.branch(id),
 						integratedCommit: this.state.members[id].integratedCommit,
+						boardTaskId: this.state.members[id].boardTaskId,
 						label: this.getSessionActor(this.state.members[id].sessionId)
 							?.label,
 						status: this.state.members[id].status,
@@ -428,10 +443,11 @@ ${this.prompt}`;
 			createGoalTool({
 				name: "goal_assign",
 				description:
-					"Wake one named role, deliver its messages, wait for its report. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters, like market1. The first label stays with the worker session. By default refresh the clean role worktree from the central commit. Set refresh=false to let the role resolve existing changes or conflicts.",
+					"Wake one named role, deliver its messages, wait for its report. Pass taskId for tracked work: checks the card owner/dependencies and starts it at dispatch. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters. By default refresh the clean role worktree from central. Set refresh=false to preserve unfinished work or resolve conflicts. Interrupted tracked work is marked blocked, not completed.",
 				inputSchema: z.object({
 					role: roleId,
 					task: note,
+					taskId: z.string().min(1).optional(),
 					refresh: z.boolean().optional(),
 					label: actorLabel.optional(),
 				}),
@@ -447,6 +463,7 @@ ${this.prompt}`;
 						input.refresh !== false,
 						ctx.signal,
 						input.label,
+						input.taskId,
 					);
 				},
 			}),
@@ -570,6 +587,7 @@ ${this.prompt}`;
 		refresh: boolean,
 		signal?: AbortSignal,
 		label?: string,
+		boardTaskId?: string,
 	) {
 		if (this.running.has(role.id))
 			throw new Error(`${role.id} is already working.`);
@@ -578,6 +596,7 @@ ${this.prompt}`;
 				"Goal assignment limit reached. Report the remaining work with goal_finish.",
 			);
 		signal?.throwIfAborted();
+		this.board.assertDispatch(boardTaskId, role.id);
 		const active = this.state.members[role.id];
 		if (label && !active.label) {
 			const taken =
@@ -601,9 +620,11 @@ ${this.prompt}`;
 		this.running.add(role.id);
 		active.status = "working";
 		active.report = undefined;
+		active.boardTaskId = boardTaskId;
 		this.state.assignments++;
 		this.state.outcome = undefined;
 		let stopRequested = false;
+		let boardStarted = false;
 		const abort = () => {
 			stopRequested = true;
 			void core.abort(active.sessionId, signal?.reason).catch(() => {});
@@ -734,6 +755,10 @@ Read current repository state before work, especially after a restart. Historica
 			await core.update(active.sessionId, {
 				title: this.historyTitle(active.sessionId),
 			});
+			if (boardTaskId) {
+				this.board.startTask(boardTaskId, role.id);
+				boardStarted = true;
+			}
 			const result = await core.send({
 				sessionId: active.sessionId,
 				prompt: formatUserInputBlock(
@@ -749,6 +774,9 @@ Read current repository state before work, especially after a restart. Historica
 							? `A pre-worktree clone is preserved at ${legacyCheckout}. Inspect it for unfinished work relevant to this assignment; do not blindly overwrite newer central changes with old files.`
 							: undefined,
 						`Assignment from coordinator: ${task}`,
+						boardTaskId
+							? `Board task: ${boardTaskId}. Already claimed for this dispatch. Record progress/evidence on this card; complete ordinary deliverables when review requirements are met. Notify coordinator for defect closure.`
+							: undefined,
 						...mail.map(({ from, body }) => `Message from ${from}: ${body}`),
 					]
 						.filter(Boolean)
@@ -777,10 +805,18 @@ Read current repository state before work, especially after a restart. Historica
 		} finally {
 			signal?.removeEventListener("abort", abort);
 			this.running.delete(role.id);
+			if (boardTaskId && boardStarted && active.status !== "done")
+				this.board.blockTask(
+					boardTaskId,
+					role.id,
+					active.report ??
+						"Assignment interrupted or blocked; coordinator must route recovery.",
+				);
 			this.save();
 		}
 		return {
 			role: role.id,
+			taskId: boardTaskId,
 			label: this.getSessionActor(active.sessionId)?.label,
 			status: active.status,
 			report: active.report,
