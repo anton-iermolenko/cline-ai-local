@@ -10,6 +10,7 @@ import {
 import type { TextareaHandle } from "../components/input-bar";
 import { useSession } from "../contexts/session-context";
 import type { AppView, TuiProps } from "../types";
+import { hydrateSessionMessages } from "../utils/hydrate-messages";
 import {
 	createUniquePastedTextSnippetMarker,
 	expandPastedTextSnippets,
@@ -354,6 +355,12 @@ export function usePromptInputController(input: {
 						? { userImages: activeUserImages }
 						: undefined,
 					appendCommandOutput,
+					(messages) => {
+						session.closeInlineStream();
+						session.clearEntries();
+						session.replaceEntries(hydrateSessionMessages(messages));
+						session.appendEntry({ kind: "user_submitted", text: prompt });
+					},
 				);
 				if (result.commandOutput && !commandOutputAppended) {
 					session.appendEntry({

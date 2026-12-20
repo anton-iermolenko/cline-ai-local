@@ -1,5 +1,4 @@
 import {
-	type AgentEvent,
 	type AgentHooks,
 	type CheckpointEntry,
 	type CoreSettingsListInput,
@@ -36,6 +35,7 @@ import type {
 	PendingPromptSubmittedEvent,
 } from "../session-events";
 import {
+	type InteractiveAgentEvent,
 	subscribeToAgentEvents,
 	subscribeToPendingPromptEvents,
 } from "../session-events";
@@ -106,7 +106,7 @@ export function createInteractiveSessionRuntime(input: {
 	askQuestionRef: AskQuestionRef;
 	resolveMistakeLimitDecision: Config["onConsecutiveMistakeLimitReached"];
 	switchToActModeTool: NonNullable<Config["extraTools"]>[number];
-	onAgentEvent: (event: AgentEvent) => void;
+	onAgentEvent: (event: InteractiveAgentEvent) => void;
 	onTeamEvent: (event: TeamEvent) => void;
 	onPendingPrompts: (event: PendingPromptSnapshot) => void;
 	onPendingPromptSubmitted: (event: PendingPromptSubmittedEvent) => void;
@@ -114,6 +114,7 @@ export function createInteractiveSessionRuntime(input: {
 }) {
 	let sessionManager: CliCore | undefined;
 	let sessionManagerPromise: Promise<CliCore> | undefined;
+	let goalActivation: Promise<OpenedGoal> | undefined;
 	let runtimeHooks: RuntimeHooks | undefined;
 	let unsubscribeAgent = () => {};
 	let unsubscribePendingPrompts = () => {};
@@ -154,8 +155,10 @@ export function createInteractiveSessionRuntime(input: {
 		}
 	};
 
-	const createSessionManager = async (): Promise<CliCore> => {
-		const manager = await createCliCore({
+	const openSessionManager = (
+		forGoal = !!input.config.goalTeam,
+	): Promise<CliCore> =>
+		createCliCore({
 			// Interactive startup must never wait for a detached hub daemon to boot.
 			// `auto` uses an already-compatible hub when one is immediately available,
 			// but falls back to the local runtime while the hub is prewarmed in the
@@ -165,7 +168,9 @@ export function createInteractiveSessionRuntime(input: {
 			// the shared daemon hub.
 			backendMode: "auto",
 			forceLocalBackend:
-				input.config.mode === "yolo" || input.config.sandbox === true,
+				input.config.mode === "yolo" ||
+				input.config.sandbox === true ||
+				forGoal,
 			capabilities: {
 				toolExecutors: {
 					askQuestion: (question, options) => {
@@ -183,12 +188,9 @@ export function createInteractiveSessionRuntime(input: {
 			workspaceRoot: input.config.workspaceRoot,
 			toolPolicies: input.config.toolPolicies,
 		});
-		if (shutdownRequested) {
-			await manager.dispose("cli_interactive_startup_cancelled");
-			throw new Error("interactive runtime shutdown requested");
-		}
-		sessionManager = manager;
-		runtimeHooks = createRuntimeHooks({
+
+	const makeRuntimeHooks = (manager: CliCore): RuntimeHooks =>
+		createRuntimeHooks({
 			verbose: input.config.verbose,
 			yolo: input.config.mode === "yolo",
 			cwd: input.config.cwd,
@@ -197,11 +199,29 @@ export function createInteractiveSessionRuntime(input: {
 				await manager.ingestHookEvent(payload);
 			},
 		});
-		unsubscribeAgent = subscribeToAgentEvents(manager, input.onAgentEvent);
+
+	const bindSessionManager = (manager: CliCore, hooks: RuntimeHooks): void => {
+		sessionManager = manager;
+		runtimeHooks = hooks;
+		unsubscribeAgent = subscribeToAgentEvents(
+			manager,
+			input.onAgentEvent,
+			undefined,
+			(sessionId) => input.config.goalTeam?.getSessionActor(sessionId),
+		);
 		unsubscribePendingPrompts = subscribeToPendingPromptEvents(manager, {
 			onPendingPrompts: input.onPendingPrompts,
 			onPendingPromptSubmitted: input.onPendingPromptSubmitted,
 		});
+	};
+
+	const createSessionManager = async (): Promise<CliCore> => {
+		const manager = await openSessionManager();
+		if (shutdownRequested) {
+			await manager.dispose("cli_interactive_startup_cancelled");
+			throw new Error("interactive runtime shutdown requested");
+		}
+		bindSessionManager(manager, makeRuntimeHooks(manager));
 		return manager;
 	};
 
@@ -219,21 +239,37 @@ export function createInteractiveSessionRuntime(input: {
 		return sessionManagerPromise;
 	};
 
-	const buildSessionConfig = (): Config => {
-		if (!runtimeHooks) {
+	const buildSessionConfig = (
+		manager = sessionManager,
+		sessionHooks = runtimeHooks,
+		goal = input.config.goalTeam,
+	): Config => {
+		if (!sessionHooks) {
 			throw new Error("interactive runtime hooks are unavailable");
 		}
 		const hooks = withInteractiveApprovalPolicyHook(
-			runtimeHooks.hooks,
+			sessionHooks.hooks,
 			input.resolveToolPolicy,
 		);
-		return buildInteractiveSessionConfig({
+		const sessionConfig = buildInteractiveSessionConfig({
 			config: input.config,
 			chatCommandState: input.chatCommandState,
 			runtimeHooks: { hooks },
 			onTeamEvent: input.onTeamEvent,
 			resolveMistakeLimitDecision: input.resolveMistakeLimitDecision,
 		});
+		const { goalTeam: _goal, ...coreConfig } = sessionConfig;
+		if (goal) {
+			coreConfig.systemPrompt = goal.systemPrompt;
+			coreConfig.enableSpawnAgent = false;
+			coreConfig.enableAgentTeams = false;
+			coreConfig.requireCompletionTool =
+				!!manager && sessionConfig.mode === "act";
+			if (manager && sessionConfig.mode === "act") {
+				coreConfig.extraTools = goal.tools(manager, sessionConfig);
+			}
+		}
+		return coreConfig;
 	};
 
 	const startFreshSession = async (
@@ -304,6 +340,18 @@ export function createInteractiveSessionRuntime(input: {
 		startupPromise = (async () => {
 			const manager = await ensureSessionManager();
 			const resumeSessionId = pendingResumeSessionId;
+			const goalSessionId = input.config.goalTeam?.coordinatorSessionId;
+			if (goalSessionId) {
+				const messages = await manager.readMessages(goalSessionId);
+				if (!shutdownRequested)
+					await startFreshSession(
+						messages,
+						undefined,
+						undefined,
+						goalSessionId,
+					);
+				return;
+			}
 			const initialMessages = await loadInteractiveResumeMessages(
 				manager,
 				resumeSessionId,
@@ -441,6 +489,102 @@ export function createInteractiveSessionRuntime(input: {
 		}
 	};
 
+	type OpenedGoal = { prompt: string; messages?: MessageWithMetadata[] };
+
+	const detachSessionManager = () => {
+		const previous = {
+			manager: sessionManager,
+			hooks: runtimeHooks,
+			sessionId: activeSessionId,
+			goal: input.config.goalTeam,
+		};
+		unsubscribeAgent();
+		unsubscribePendingPrompts();
+		unsubscribeAgent = () => {};
+		unsubscribePendingPrompts = () => {};
+		sessionManager = undefined;
+		runtimeHooks = undefined;
+		return previous;
+	};
+
+	const retireSessionManager = async (
+		previous: ReturnType<typeof detachSessionManager>,
+	) => {
+		const { manager, hooks, sessionId, goal } = previous;
+		try {
+			await hooks?.shutdown();
+			if (sessionId) await manager?.stop(sessionId);
+		} finally {
+			try {
+				await manager?.dispose("cli_interactive_session_switch");
+			} finally {
+				goal?.close();
+			}
+		}
+	};
+
+	const openGoal = async (file: string): Promise<OpenedGoal> => {
+		if (goalActivation) throw new Error("Cline is already opening a goal.");
+		const activate = async (): Promise<OpenedGoal> => {
+			await ensureReady();
+			const cwd = input.chatCommandState.cwd;
+			const current = input.config.goalTeam;
+			if (current && (await current.matches(file, cwd)))
+				return { prompt: current.prompt };
+			const generation = sessionStartGeneration;
+			const { GoalTeam } = await import("../goal/team");
+			const goal = await GoalTeam.open(file, cwd);
+			let manager: CliCore | undefined;
+			let hooks: RuntimeHooks | undefined;
+			let started: StartedSession;
+			let messages: MessageWithMetadata[];
+			try {
+				manager = await openSessionManager(true);
+				hooks = makeRuntimeHooks(manager);
+				messages = await manager.readMessages(goal.coordinatorSessionId);
+				started = await manager.start({
+					source: SessionSource.CLI,
+					config: {
+						...buildSessionConfig(manager, hooks, goal),
+						sessionId: goal.coordinatorSessionId,
+					},
+					toolPolicies: input.config.toolPolicies,
+					interactive: true,
+					initialMessages: messages,
+				});
+				await goal.refreshHistoryTitles(manager);
+				if (shutdownRequested || generation !== sessionStartGeneration) {
+					throw new Error("Opening the goal was interrupted.");
+				}
+			} catch (error) {
+				await retireSessionManager({
+					manager,
+					hooks,
+					sessionId: goal.coordinatorSessionId,
+					goal,
+				}).catch(() => {});
+				throw error;
+			}
+			const previous = detachSessionManager();
+			input.config.goalTeam = goal;
+			bindSessionManager(manager, hooks);
+			++sessionStartGeneration;
+			applyStartedSession(started);
+			await retireSessionManager(previous).catch((error) => {
+				input.config.logger?.log("Could not retire the previous session", {
+					error,
+				});
+			});
+			return { prompt: goal.prompt, messages };
+		};
+		goalActivation = activate();
+		try {
+			return await goalActivation;
+		} finally {
+			goalActivation = undefined;
+		}
+	};
+
 	const getExitSummary = async (): Promise<
 		InteractiveExitSummary | undefined
 	> => {
@@ -551,7 +695,11 @@ export function createInteractiveSessionRuntime(input: {
 	};
 
 	const restartEmpty = async (): Promise<void> => {
-		await restartWithMessages([]);
+		if (input.config.goalTeam) {
+			await restartWithCurrentMessages();
+		} else {
+			await restartWithMessages([]);
+		}
 	};
 
 	const resetForNewSession = async (): Promise<void> => {
@@ -559,6 +707,13 @@ export function createInteractiveSessionRuntime(input: {
 		pendingResumeSessionId = undefined;
 		startupPromise = undefined;
 		startupError = undefined;
+		if (input.config.goalTeam) {
+			const previous = detachSessionManager();
+			delete input.config.goalTeam;
+			clearActiveSession();
+			await retireSessionManager(previous);
+			return;
+		}
 		const manager = sessionManager;
 		const sessionId = activeSessionId;
 		clearActiveSession();
@@ -650,6 +805,8 @@ export function createInteractiveSessionRuntime(input: {
 		if (!manager || !activeSessionId) {
 			return undefined;
 		}
+		if (input.config.goalTeam)
+			throw new Error("Use /clear to leave the goal before forking a chat.");
 		const forkedFromSessionId = activeSessionId;
 		const sessionRecord = await manager.get(forkedFromSessionId);
 		const messages = await manager
@@ -706,7 +863,11 @@ export function createInteractiveSessionRuntime(input: {
 		if (!messages || messages.length === 0) {
 			throw new Error("This conversation has no saved messages to resume.");
 		}
-		await stopCurrentSession();
+		if (input.config.goalTeam && sessionId !== activeSessionId) {
+			await resetForNewSession();
+		} else {
+			await stopCurrentSession();
+		}
 		await startResumedSession(sessionId, messages);
 		return messages;
 	};
@@ -821,6 +982,10 @@ export function createInteractiveSessionRuntime(input: {
 		if (!manager || !activeSessionId) {
 			return undefined;
 		}
+		if (input.config.goalTeam)
+			throw new Error(
+				"Goal checkpoint restore is unavailable. Use Git to restore project files.",
+			);
 		const sourceSessionId = activeSessionId;
 		const restored = await manager.restore({
 			sessionId: sourceSessionId,
@@ -894,6 +1059,7 @@ export function createInteractiveSessionRuntime(input: {
 			shutdownRequested = true;
 			let exitSummary: InteractiveExitSummary | undefined;
 			try {
+				await goalActivation?.catch(() => {});
 				await sessionManagerPromise?.catch(() => {});
 				await startupPromise?.catch(() => {});
 				await missingSessionRecoveryPromise?.catch(() => {});
@@ -913,6 +1079,7 @@ export function createInteractiveSessionRuntime(input: {
 						await sessionManager.dispose("cli_interactive_shutdown");
 					} finally {
 						sessionManager = undefined;
+						input.config.goalTeam?.close();
 					}
 				}
 			}
@@ -925,6 +1092,7 @@ export function createInteractiveSessionRuntime(input: {
 		getPluginCommandsApi: async () =>
 			(await ensureSessionManager()).pluginCommands,
 		ensureReady,
+		openGoal,
 		listCoreSettings,
 		toggleCoreSettings,
 		sendCurrentTurn,

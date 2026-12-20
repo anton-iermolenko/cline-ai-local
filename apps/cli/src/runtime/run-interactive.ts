@@ -201,17 +201,19 @@ export async function runInteractive(
 		| ReturnType<typeof createWorkspaceChatCommandHost>
 		| undefined;
 	const ensurePluginHost = () => {
-		pluginHostPromise ??= sessionRuntime
-			.getPluginCommandsApi()
-			.then((commands) =>
-				createWorkspaceChatCommandHost({
-					cwd: config.cwd,
-					workspaceRoot: config.workspaceRoot,
-					logger: config.logger,
-					commands,
-					getSessionId: () => sessionRuntime.getActiveSessionId(),
-				}),
-			)
+		pluginHostPromise ??= createWorkspaceChatCommandHost({
+			cwd: config.cwd,
+			workspaceRoot: config.workspaceRoot,
+			logger: config.logger,
+			// /goal can move the TUI from the hub to a local host.
+			commands: {
+				list: async (target) =>
+					(await sessionRuntime.getPluginCommandsApi()).list(target),
+				run: async (request) =>
+					(await sessionRuntime.getPluginCommandsApi()).run(request),
+			},
+			getSessionId: () => sessionRuntime.getActiveSessionId(),
+		})
 			.then((host) => {
 				interactiveChatCommandHost = host.host;
 				return host;
@@ -575,7 +577,14 @@ export async function runInteractive(
 				uiEvents.off("pending-prompt-submitted", onPendingPromptSubmitted);
 			};
 		},
-		onSubmit: async (input, mode, delivery, attachments, onCommandOutput) => {
+		onSubmit: async (
+			input,
+			mode,
+			delivery,
+			attachments,
+			onCommandOutput,
+			onGoalOpened,
+		) => {
 			let commandOutput: string | undefined;
 			let zeroTurnCost = false;
 			try {
@@ -590,6 +599,7 @@ export async function runInteractive(
 				const chatCommandResult = await runInteractiveChatCommand({
 					prompt: input,
 					enabled: enableChatCommands,
+					delivery,
 					config,
 					host: interactiveChatCommandHost,
 					chatCommandState,
@@ -603,6 +613,12 @@ export async function runInteractive(
 					return chatCommandResult.turnResult;
 				}
 
+				if (chatCommandResult.openedMessages) {
+					onGoalOpened?.(chatCommandResult.openedMessages);
+				}
+				if (chatCommandResult.commandOutput && /^\s*\/goal\b/i.test(input)) {
+					onCommandOutput?.(chatCommandResult.commandOutput);
+				}
 				input = chatCommandResult.input;
 				commandOutput = chatCommandResult.commandOutput;
 				zeroTurnCost = await shouldZeroClineFreeModelCost(config);

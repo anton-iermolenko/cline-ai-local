@@ -72,3 +72,7 @@ Fork CI pins active actions to Node 24-based releases, limits builds to relevant
 ## Keep this inventory current
 
 For a user-facing fork change, review the merged commits and final source, then update the relevant entry here. Update the root README when the public feature set or positioning changes; keep implementation details and supporting commit references here. Replace obsolete descriptions when an approach is superseded. A bug-fix commit does not automatically warrant another headline feature.
+
+## Goal teams
+
+The CLI can open `/goal <goal.md>` in the terminal UI or launch `--goal <goal.md>` from the shell. Each Markdown goal runs with an explicit roster of persistent role-first sessions with normal compaction. Roles work on linked Git worktrees, commit and merge their own changes through serialized integration, and route all messages and peer reviews through coordinator. Coding Act instructions are not injected; configured rules remain enabled. Roles have separate tool directories and optional artifact snapshots under the launch folder. Live TUI output and shared History identify the coordinator and each worker by a short label. See the [goal teams guide](cli/goal-team.md).

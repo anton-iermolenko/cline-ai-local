@@ -10,6 +10,22 @@ import {
 } from "./slash-command-registry";
 
 describe("slash command registry", () => {
+	it("advertises /goal and leaves the file path for the TUI runtime to handle", () => {
+		const registry = buildSlashCommandRegistry({
+			additionalSlashCommands: [
+				{ name: "goal", instructions: "Plugin goal", description: "" },
+			],
+		});
+		expect(resolveSlashCommand(registry, "goal")).toMatchObject({
+			source: "runtime",
+			execution: "runtime",
+			visible: true,
+		});
+		expect(
+			expandUserCommandPrompt('/goal "goals/site design.md"', registry),
+		).toBe('/goal "goals/site design.md"');
+	});
+
 	it("hides account controls in Local only mode and restores them when disabled", () => {
 		expect(
 			resolveSlashCommand(

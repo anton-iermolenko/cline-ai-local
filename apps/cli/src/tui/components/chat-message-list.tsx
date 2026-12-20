@@ -21,6 +21,7 @@ export interface TranscriptScrollHandle {
 interface ChatMessageListProps {
 	entries: ChatEntry[];
 	isStreaming?: boolean;
+	streamingActorLabel?: string;
 	loadIndividualSubscriptionPlans?: () => Promise<ClineSubscriptionPlan[]>;
 	uiMode?: AgentMode;
 }
@@ -99,7 +100,7 @@ export const ChatMessageList = forwardRef<
 					// Single source of truth for the entry's mode: the glyph accent
 					// and the markdown accent must never diverge.
 					const entryMode = entry.mode ?? props.uiMode ?? "act";
-					return (
+					const content = (
 						<ChatEntryView
 							key={key}
 							entry={entry}
@@ -111,9 +112,31 @@ export const ChatMessageList = forwardRef<
 							theme={theme}
 						/>
 					);
+					return entry.actorLabel ? (
+						<box key={key} flexDirection="row" alignItems="flex-start" gap={1}>
+							<text fg={getThemeModeAccent(theme, entryMode)} flexShrink={0}>
+								[{entry.actorLabel}]
+							</text>
+							<box
+								flexDirection="column"
+								flexGrow={1}
+								flexBasis={0}
+								minWidth={0}
+							>
+								{content}
+							</box>
+						</box>
+					) : (
+						content
+					);
 				})}
 				{props.isStreaming && (
 					<box flexDirection="row" gap={1}>
+						{props.streamingActorLabel && (
+							<text fg={accent} flexShrink={0}>
+								[{props.streamingActorLabel}]
+							</text>
+						)}
 						<spinner name="dots" color={accent} />
 						<text fg="gray">Thinking... (esc to cancel)</text>
 					</box>

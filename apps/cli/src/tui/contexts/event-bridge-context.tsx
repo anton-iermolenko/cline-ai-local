@@ -1,14 +1,15 @@
-import type { AgentEvent, TeamEvent } from "@cline/core";
+import type { TeamEvent } from "@cline/core";
 import type React from "react";
 import { createContext, useEffect, useRef } from "react";
 import type {
+	InteractiveAgentEvent,
 	PendingPromptSnapshot,
 	PendingPromptSubmittedEvent,
 } from "../../runtime/session-events";
 import type { TuiProps } from "../types";
 
 interface EventBridgeHandlers {
-	onAgentEvent: (event: AgentEvent) => void;
+	onAgentEvent: (event: InteractiveAgentEvent) => void;
 	onTeamEvent: (event: TeamEvent) => void;
 	onPendingPrompts: (event: PendingPromptSnapshot) => void;
 	onPendingPromptSubmitted: (event: PendingPromptSubmittedEvent) => void;

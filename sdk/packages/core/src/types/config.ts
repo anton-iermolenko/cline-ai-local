@@ -291,6 +291,10 @@ export interface CoreSessionConfig
 	telemetry?: ITelemetryService;
 	extensionContext?: ExtensionContext;
 	extraTools?: AgentTool[];
+	/** Require a successful terminal tool before the agent stops. */
+	requireCompletionTool?: boolean;
+	/** Local receiver directory for MCP downloads in this session. */
+	mcpDownloadDirectory?: string;
 	pluginPaths?: string[];
 	/**
 	 * Additional Agent Plugins v1 package roots. Paths are resolved by the

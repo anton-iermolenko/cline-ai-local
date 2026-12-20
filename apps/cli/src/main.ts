@@ -722,6 +722,21 @@ export async function runCli(): Promise<void> {
 
 	// Default flow: no subcommand matched, or fall-through from config/history.
 	let args = commanderToParsedArgs(program);
+	if (args.restartRole && !args.goal) {
+		writeErr("--restart-role requires --goal.");
+		process.exitCode = 1;
+		return;
+	}
+	if (
+		args.goal &&
+		(args.mode !== "act" || args.acpMode || args.worktree || args.id)
+	) {
+		writeErr(
+			"--goal uses Act mode in the project checkout. Omit --plan, --yolo, --zen, --acp, --worktree, and --id.",
+		);
+		process.exitCode = 1;
+		return;
+	}
 
 	let startupTarget = ctx.startupTarget;
 	let resumeSessionId: string | undefined;
@@ -893,14 +908,16 @@ export async function runCli(): Promise<void> {
 			autoApprove: effectiveToolAutoApprove,
 		},
 	};
-	const effectiveMode = resolveStartupMode(args, persistedGlobalSettings, {
-		nonInteractive:
-			!args.interactive &&
-			(!!args.prompt || (!process.stdin.isTTY && stdinHasPipedInput())),
-		toolAutoApprove: effectiveToolAutoApprove,
-		teamPrompt:
-			!!args.prompt && rewriteTeamPrompt(args.prompt).kind === "rewritten",
-	});
+	const effectiveMode = args.goal
+		? "act"
+		: resolveStartupMode(args, persistedGlobalSettings, {
+				nonInteractive:
+					!args.interactive &&
+					(!!args.prompt || (!process.stdin.isTTY && stdinHasPipedInput())),
+				toolAutoApprove: effectiveToolAutoApprove,
+				teamPrompt:
+					!!args.prompt && rewriteTeamPrompt(args.prompt).kind === "rewritten",
+			});
 	const effectiveCompactionMode = resolveStartupCompactionMode(
 		args,
 		persistedGlobalSettings,
@@ -936,6 +953,7 @@ export async function runCli(): Promise<void> {
 		userInstructionService.stop();
 	};
 	registerDisposable(stopUserInstructionService);
+	let goalTeam: import("./runtime/goal/team").GoalTeam | undefined;
 	try {
 		const persistedClineAccountId = providerSettingsManager
 			.getProviderSettings("cline")
@@ -990,7 +1008,8 @@ export async function runCli(): Promise<void> {
 			isZenMode ||
 			args.outputMode === "json" ||
 			(!process.stdin.isTTY && !args.interactive);
-		const isInteractive = (args.interactive || !args.prompt) && !isHeadless;
+		const isInteractive =
+			(args.interactive || (!args.prompt && !args.goal)) && !isHeadless;
 
 		if (!apiKey && isOAuthProvider(provider) && !isHeadless && !isInteractive) {
 			const oauthResult = await ensureOAuthProviderApiKey({
@@ -1122,6 +1141,22 @@ export async function runCli(): Promise<void> {
 			},
 			teamName: !isYoloMode ? args.teamName?.trim() || undefined : undefined,
 		};
+		if (args.goal) {
+			try {
+				const { GoalTeam } = await import("./runtime/goal/team");
+				goalTeam = await GoalTeam.open(args.goal, cwd, args.restartRole);
+				config.goalTeam = goalTeam;
+				config.systemPrompt = goalTeam.systemPrompt;
+				args = {
+					...args,
+					prompt: [goalTeam.prompt, args.prompt].filter(Boolean).join("\n\n"),
+				};
+			} catch (error) {
+				writeErr(error instanceof Error ? error.message : String(error));
+				process.exitCode = 1;
+				return;
+			}
+		}
 		coreServer.applyLocalModelLimits(config, providerSettingsManager);
 		config.localModelProfile = readLocalModelProfiles(
 			providerSettingsManager,
@@ -1155,7 +1190,12 @@ export async function runCli(): Promise<void> {
 		// Guard `isTTY` first so we never block on fd 0 when stdin is a terminal (and avoid
 		// redundant fstat work). `stdinHasPipedInput` also checks `isTTY`, but callers may hit
 		// inconsistent state in tests or embedded hosts.
-		if (!process.stdin.isTTY && stdinHasPipedInput() && !args.interactive) {
+		if (
+			!args.goal &&
+			!process.stdin.isTTY &&
+			stdinHasPipedInput() &&
+			!args.interactive
+		) {
 			const chunks: Buffer[] = [];
 			for await (const chunk of process.stdin) {
 				chunks.push(chunk as Buffer);
@@ -1256,9 +1296,11 @@ export async function runCli(): Promise<void> {
 		}
 
 		await runAgent(effectivePrompt, config, userInstructionService);
+		if (goalTeam && goalTeam.outcome !== "done") process.exitCode ||= 1;
 		// Exit once agent is done in non-interactive mode
 		return;
 	} finally {
+		goalTeam?.close();
 		stopUserInstructionService();
 	}
 }

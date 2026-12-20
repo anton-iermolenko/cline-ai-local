@@ -1,4 +1,5 @@
 import { createTeamName } from "@cline/core";
+import type { MessageWithMetadata } from "@cline/shared";
 import type { InteractiveTurnResult } from "../../tui/types";
 import type { ChatCommandHost } from "../../utils/chat-commands";
 import {
@@ -20,13 +21,19 @@ export type InteractiveChatCommandRuntime = Pick<
 	ReturnType<typeof createInteractiveSessionRuntime>,
 	| "forkCurrentSession"
 	| "getActiveSessionId"
+	| "openGoal"
 	| "resetForNewSession"
 	| "restartEmpty"
 >;
 
 export type InteractiveChatCommandResult =
 	| { handled: true; turnResult: InteractiveTurnResult }
-	| { handled: false; input: string; commandOutput?: string };
+	| {
+			handled: false;
+			input: string;
+			commandOutput?: string;
+			openedMessages?: MessageWithMetadata[];
+	  };
 
 function commandTurnResult(commandOutput?: string): InteractiveTurnResult {
 	return {
@@ -39,6 +46,7 @@ function commandTurnResult(commandOutput?: string): InteractiveTurnResult {
 export async function runInteractiveChatCommand(input: {
 	prompt: string;
 	enabled: boolean;
+	delivery?: "queue" | "steer";
 	config: Config;
 	host: ChatCommandHost;
 	chatCommandState: ChatCommandState;
@@ -49,12 +57,51 @@ export async function runInteractiveChatCommand(input: {
 	onCommandOutput?: (text: string) => void;
 }): Promise<InteractiveChatCommandResult> {
 	let prompt = input.prompt;
+	const command = /^\s*\/goal(?:\s+(.*))?\s*$/i.exec(prompt);
+	if (command) {
+		const raw = command[1]?.trim() ?? "";
+		const file = raw.replace(/^(["'])(.*)\1$/, "$2");
+		if (!file) {
+			return {
+				handled: true,
+				turnResult: commandTurnResult("Usage: /goal <goal.md>"),
+			};
+		}
+		if (input.delivery) {
+			return {
+				handled: true,
+				turnResult: commandTurnResult("Run /goal after the current turn ends."),
+			};
+		}
+		if (input.config.mode !== "act") {
+			return {
+				handled: true,
+				turnResult: commandTurnResult("Switch to Act mode to open a goal."),
+			};
+		}
+		const opened = await input.sessionRuntime.openGoal(file);
+		const text = `Goal opened from ${file}.`;
+		return {
+			handled: false,
+			input: opened.prompt,
+			commandOutput: text,
+			openedMessages: opened.messages,
+		};
+	}
 	const rewrittenTeamPrompt = rewriteTeamPrompt(prompt);
 	if (rewrittenTeamPrompt.kind !== "none") {
 		if (rewrittenTeamPrompt.kind === "usage") {
 			return {
 				handled: true,
 				turnResult: commandTurnResult(TEAM_COMMAND_USAGE),
+			};
+		}
+		if (input.config.goalTeam) {
+			return {
+				handled: true,
+				turnResult: commandTurnResult(
+					"Use /clear to leave the goal before starting a /team task.",
+				),
 			};
 		}
 		if (!input.config.enableAgentTeams) {
