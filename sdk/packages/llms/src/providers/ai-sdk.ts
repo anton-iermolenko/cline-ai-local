@@ -2182,7 +2182,9 @@ function createAiSdkProvider(
 			const declaredEngine = context.provider.metadata?.localInferenceEngine;
 			const nativeEngine =
 				declaredEngine &&
-				(["vllm", "llama.cpp", "qengine", "ninfer"].includes(declaredEngine) ||
+				(["vllm", "llama.cpp", "qengine", "ninfer", "seppia", "omlx"].includes(
+					declaredEngine,
+				) ||
 					config.options?.localInference ||
 					context.model.metadata?.localInference)
 					? declaredEngine

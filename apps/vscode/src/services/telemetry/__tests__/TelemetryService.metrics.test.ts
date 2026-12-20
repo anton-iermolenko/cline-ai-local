@@ -1,9 +1,32 @@
-import { describe, it } from "bun:test"
+import { afterAll, beforeAll, describe, it } from "bun:test"
+import { setLocalOnlyProvidersEnabledGlobally } from "@cline/core"
 import * as assert from "assert"
 import { PROVIDER_FAILURE_ERROR_TYPE, PROVIDER_FAILURE_PHASE } from "../../../sdk/provider-failure-telemetry"
+import { isolateReportingSettings } from "../../../test/local-reporting-settings"
 import type { ITelemetryProvider, TelemetryProperties, TelemetrySettings } from "../providers/ITelemetryProvider"
 import { ROLLOUT_BUNDLE_ACTIVATED_EVENT, ROLLOUT_ERROR_MESSAGE_LIMIT } from "../rollout-metadata"
 import { TelemetryMetadata, TelemetryService } from "../TelemetryService"
+
+let restoreSettings: () => void
+beforeAll(() => {
+	restoreSettings = isolateReportingSettings()
+})
+afterAll(() => restoreSettings())
+
+it("suppresses ordinary and required reporting after Local Only is enabled", () => {
+	const provider = new FakeProvider()
+	const service = createTelemetryService(provider)
+	provider.logs.length = 0
+	setLocalOnlyProvidersEnabledGlobally(true)
+	try {
+		service.capture({ event: "ordinary" })
+		service.captureRequired("required")
+		assert.equal(service.isEnabled(), false)
+		assert.deepEqual(provider.logs, [])
+	} finally {
+		setLocalOnlyProvidersEnabledGlobally(false)
+	}
+})
 
 class FakeProvider implements ITelemetryProvider {
 	readonly name = "FakeProvider"

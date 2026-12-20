@@ -761,7 +761,18 @@ export function resolveOllamaProviderConfig(config: ApiConfiguration, modelId: s
  * proxy-aware fetch: on VS Code it honours `http.proxy`, which
  * `fetchWithoutIdleTimeouts` cannot, and it keeps the dead-connection cap.
  */
-const LOCAL_SERVER_PROVIDERS = new Set(["lmstudio", "ollama", "openai-compatible", "litellm", "vllm", "llamacpp", "qengine"])
+const LOCAL_SERVER_PROVIDERS = new Set([
+	"lmstudio",
+	"ollama",
+	"openai-compatible",
+	"litellm",
+	"vllm",
+	"llamacpp",
+	"qengine",
+	"ninfer",
+	"seppia",
+	"omlx",
+])
 
 const LOCAL_NETWORK_ADDRESSES = new BlockList()
 for (const [address, prefix] of [

@@ -788,6 +788,35 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 		},
 		metadata: { apiKeyOptional: true, localInferenceEngine: engine },
 	})),
+
+	...(
+		[
+			[
+				"seppia",
+				"Seppia",
+				"http://localhost:8080/v1",
+				"https://github.com/sfumato-ai/seppia",
+			],
+			[
+				"omlx",
+				"oMLX",
+				"http://localhost:8000/v1",
+				"https://github.com/jundot/omlx",
+			],
+		] as const
+	).map(([id, name, baseUrl, docsUrl]) => ({
+		id,
+		name,
+		docsUrl,
+		family: "anthropic" as const,
+		protocol: "anthropic" as const,
+		client: "anthropic" as const,
+		description: name + " native Messages and full-request token counting",
+		modelsSourceUrl: "/v1/models",
+		apiKeyEnv: [],
+		defaults: { baseUrl, timeoutMs: 900000 },
+		metadata: { apiKeyOptional: true, localInferenceEngine: id },
+	})),
 	{
 		id: "ninfer",
 		name: "ninfer-all",

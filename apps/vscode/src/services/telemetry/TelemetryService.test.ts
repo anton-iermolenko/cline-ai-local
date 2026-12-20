@@ -15,16 +15,20 @@ import { HostProvider } from "@/hosts/host-provider"
 import * as otelConfigModule from "@/shared/services/config/otel-config"
 import * as posthogConfigModule from "@/shared/services/config/posthog-config"
 import { setVscodeHostProviderMock } from "@/test/host-provider-test-utils"
+import { isolateReportingSettings } from "@/test/local-reporting-settings"
 import { NoOpTelemetryProvider, TelemetryProviderFactory } from "./TelemetryProviderFactory"
 import { TelemetryMetadata, TelemetryService } from "./TelemetryService"
 
 describe("Telemetry system is abstracted and can easily switch between providers", () => {
+	let restoreSettings: () => void
 	// Setup and teardown for HostProvider mocking
 	before(() => {
+		restoreSettings = isolateReportingSettings()
 		setVscodeHostProviderMock()
 	})
 
 	after(() => {
+		restoreSettings()
 		// Reset HostProvider after tests
 		HostProvider.reset()
 	})

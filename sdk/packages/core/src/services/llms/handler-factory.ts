@@ -139,7 +139,9 @@ export function resolveKnownModelsFromConfig(
 	const nativeInputAllowance =
 		isLocalHostingProvider(config.providerId) &&
 		(pc?.localInference !== undefined ||
-			["vllm", "llamacpp", "qengine", "ninfer"].includes(config.providerId));
+			["vllm", "llamacpp", "qengine", "ninfer", "seppia", "omlx"].includes(
+				config.providerId,
+			));
 	const nativeContextWindow = nativeInputAllowance
 		? (readPositiveInteger(pc?.localInference?.contextWindow) ??
 			knownModels?.[config.modelId]?.contextWindow)
