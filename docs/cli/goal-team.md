@@ -76,12 +76,49 @@ and the coordinator records verification evidence. The model remains responsible
 for judging whether evidence satisfies acceptance; successful tool calls alone
 are not proof.
 
+## Shared work and defect board
+
+Goal sessions reuse the SDK's AgentTeamsRuntime board and native team task/log
+tool implementations as `goal_task` and `goal_mission_log`. This does not start
+another team of agents. All roles share task IDs, owners, dependency checks,
+statuses and evidence history while retaining full goal sessions and compaction.
+The board persists in `.cline-goals/<goal>/board.json` and has a generated
+`board.md` view; `goal_status` returns these paths and a bounded snapshot. Use the
+tools to update it, rather than editing either generated runtime file.
+
+Use [FEATURE], [BUG], [FIX] and [REVIEW] title prefixes. Task descriptions link
+requirements and versioned evidence; keep large reproduction data in the Git
+checkout. Coordinator routes work by task ID. Authors log integrated fix commits
+and reproduction/seed revisions; testers log retest evidence. Only coordinator
+can complete [BUG]/[DEFECT] cards, after verification or explicit disposition.
+`goal_finish` refuses done while defect cards remain open. Native board statuses
+are pending, in_progress, blocked and completed; record "ready for retest" or
+other phase details in the task-linked mission log and block reason.
+
+Keep defect reports under `qa/defects/` with the board ID, requirement/feature and
+test case/run IDs, severity/priority, tested commit/environment, reproduction
+steps, expected/actual results, fixture/seed references and evidence paths. Use
+minimal versioned reproduction fixtures and setup commands rather than database
+dumps. Preserve original findings when adding fix and verification evidence.
+Start from the [defect report template](goal-defect.example.md).
+Reports and fixtures are committed and merged by their author as normal goal
+deliverables. The board persists outside Git in goal runtime state, like session
+state; it links these reviewable Git records rather than replacing them.
+
 ## Tools and deployment environments
 
 Commands run in the current environment, including a code-server container.
-Install tools project-locally or in the role's tool directory; Python projects
-should use a virtual environment. Normal shell/MCP approvals follow startup
+Default to installing tools project-locally or in the role's tool directory;
+Python projects should use a virtual environment. Normal shell/MCP approvals follow startup
 policy; use `--auto-approve false` to request approvals.
+
+The architect may choose shared/system-wide dependencies and records the version,
+location, setup commands and rationale in the architecture decision log. For a
+PostgreSQL project, evaluate a shared instance with a restricted login and separate
+database per data-using role and preview, versus private instances for independent
+versions, configuration or lifecycle. Restrict cross-database access explicitly;
+shared resources and superuser actions remain shared. Version migrations, seeds
+and setup commands so roles reproduce their own data without database dumps.
 
 List exact already-configured MCP tool names under each role's `mcpTools`, such
 as `research__search`. Other MCP tools remain disabled for that role. The
