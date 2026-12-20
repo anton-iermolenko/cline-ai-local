@@ -27,6 +27,7 @@ test("shares the native task board across roles and retains IDs, dependencies an
 		action: "create",
 		title: "[FEATURE] Checkout",
 		description: "Requirement: FEATURE-1",
+		dependsOn: [],
 	});
 	const review = await call(board, "tester", "goal_task", {
 		action: "create",
@@ -82,6 +83,7 @@ test("shares the native task board across roles and retains IDs, dependencies an
 		action: "create",
 		title: "[FIX] Next change",
 		description: "Keep ID continuity",
+		dependsOn: [],
 	});
 	expect(next.taskId).toBe("task_0003");
 	expect(await readFile(resumed.viewPath, "utf8")).toContain(
@@ -95,6 +97,7 @@ test("authors and testers record evidence while coordinator owns defect closure"
 		action: "create",
 		title: "[BUG] Duplicate order",
 		description: "Report: qa/defects/duplicate-order.md; FEATURE-1; TC-2",
+		dependsOn: [],
 	});
 	await call(board, "backend", "goal_task", {
 		action: "claim",
@@ -138,6 +141,118 @@ test("authors and testers record evidence while coordinator owns defect closure"
 		taskId: bug.taskId,
 	});
 	expect(board.openDefects.map((t) => t.id)).toEqual([bug.taskId]);
+});
+
+test("queues owned work and persists coordinator dependency edits without allowing early execution or completion", async () => {
+	const { root, board } = await fixture();
+	const first = await call(board, "coordinator", "goal_task", {
+		action: "create",
+		title: "[FEATURE] Research",
+		description: "First input",
+		assignee: "backend",
+		dependsOn: [],
+	});
+	const next = await call(board, "coordinator", "goal_task", {
+		action: "create",
+		title: "[REVIEW] Requirements",
+		description: "Review inputs",
+		assignee: "tester",
+		dependsOn: [],
+	});
+	expect(first.status).toBe("pending");
+	expect(board.runtime.getTask(first.taskId)?.assignee).toBe("backend");
+	await call(board, "coordinator", "goal_task", {
+		action: "update",
+		taskId: next.taskId,
+		dependsOn: [first.taskId],
+		reason: "Review needs research evidence",
+	});
+	const resumed = new GoalBoard(root, roles);
+	expect(resumed.runtime.getTask(next.taskId)?.dependsOn).toEqual([
+		first.taskId,
+	]);
+	expect(
+		resumed.snapshot().tasks.find((task) => task.id === next.taskId)?.blockedBy,
+	).toEqual([first.taskId]);
+	expect(() => resumed.startTask(next.taskId, "tester")).toThrow(/blocked/);
+	await expect(
+		call(resumed, "tester", "goal_task", {
+			action: "complete",
+			taskId: next.taskId,
+			summary: "Too soon",
+		}),
+	).rejects.toThrow(/blocked/);
+	await expect(
+		call(resumed, "backend", "goal_task", {
+			action: "update",
+			taskId: next.taskId,
+			dependsOn: [],
+			reason: "Bypass review",
+		}),
+	).rejects.toThrow(/Only coordinator/);
+	await expect(
+		call(resumed, "coordinator", "goal_task", {
+			action: "update",
+			taskId: first.taskId,
+			dependsOn: [next.taskId],
+			reason: "Invalid cycle",
+		}),
+	).rejects.toThrow(/cycle/);
+	await expect(
+		call(resumed, "coordinator", "goal_task", {
+			action: "update",
+			taskId: next.taskId,
+			dependsOn: ["missing"],
+			reason: "Unknown input",
+		}),
+	).rejects.toThrow(/Unknown goal board task/);
+	expect(resumed.runtime.getTask(first.taskId)?.dependsOn).toEqual([]);
+	expect(() => resumed.startTask(first.taskId, "frontend")).toThrow(
+		/belongs to backend/,
+	);
+	resumed.startTask(first.taskId, "backend");
+	expect(resumed.runtime.getTask(first.taskId)?.status).toBe("in_progress");
+	await call(resumed, "backend", "goal_task", {
+		action: "complete",
+		taskId: first.taskId,
+		summary: "Integrated research evidence",
+	});
+	resumed.startTask(next.taskId, "tester");
+	expect(resumed.runtime.getTask(next.taskId)?.status).toBe("in_progress");
+	await call(resumed, "coordinator", "goal_task", {
+		action: "update",
+		taskId: next.taskId,
+		assignee: "frontend",
+		status: "pending",
+		reason: "Reassign review before it runs again",
+	});
+	expect(resumed.runtime.getTask(next.taskId)).toMatchObject({
+		assignee: "frontend",
+		status: "pending",
+	});
+	await expect(
+		call(resumed, "tester", "goal_task", {
+			action: "claim",
+			taskId: next.taskId,
+		}),
+	).rejects.toThrow(/belongs to frontend/);
+	await expect(
+		call(resumed, "coordinator", "goal_task", {
+			action: "create",
+			title: "Invalid",
+			description: "Must declare dependencies",
+		}),
+	).rejects.toThrow(/dependsOn/);
+	await expect(
+		call(resumed, "coordinator", "goal_task", {
+			action: "create",
+			title: "Invalid",
+			description: "Unknown owner",
+			assignee: "unknown",
+			dependsOn: [],
+		}),
+	).rejects.toThrow(/Unknown goal board role/);
+	expect(resumed.snapshot().tasks).toHaveLength(2);
 });
 
 test("exposes only board tools and preserves a damaged snapshot for repair", async () => {

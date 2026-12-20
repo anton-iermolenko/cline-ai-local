@@ -153,6 +153,7 @@ test("continues named workers, routes mail, and resets only the requested role",
 		action: "create",
 		title: "[BUG] Checkout gap",
 		description: "qa/defects/checkout.md",
+		dependsOn: [],
 	})) as { taskId: string };
 	const status = (await execute(coordinatorTools, "goal_status", {})) as {
 		board: { openDefects: string[] };
@@ -189,5 +190,96 @@ test("continues named workers, routes mail, and resets only the requested role",
 	);
 	expect(start.mock.calls[2][0]).toMatchObject({
 		initialMessages: [{ content: "earlier task" }],
+	});
+	const currentTools = () => ({
+		...config,
+		extraTools: team!.tools(core, config),
+	});
+	const input = (await execute(currentTools(), "goal_task", {
+		action: "create",
+		title: "[FEATURE] Research",
+		description: "Required input",
+		assignee: "backend",
+		dependsOn: [],
+	})) as { taskId: string };
+	const review = (await execute(currentTools(), "goal_task", {
+		action: "create",
+		title: "[REVIEW] Research",
+		description: "Review input",
+		assignee: "frontend",
+		dependsOn: [input.taskId],
+	})) as { taskId: string };
+	const tracked = (role: string, taskId: string) =>
+		execute(currentTools(), "goal_assign", {
+			role,
+			taskId,
+			task: "Review preserved inputs",
+			refresh: false,
+		});
+	const before = (await execute(currentTools(), "goal_status", {})) as {
+		remainingAssignments: number;
+	};
+	await expect(
+		execute(currentTools(), "goal_assign", {
+			role: "frontend",
+			task: "Review without its board ID",
+		}),
+	).rejects.toThrow(/Pass taskId/);
+	await expect(tracked("frontend", review.taskId)).rejects.toThrow(/blocked/);
+	await expect(tracked("frontend", input.taskId)).rejects.toThrow(
+		/belongs to backend/,
+	);
+	expect(await execute(currentTools(), "goal_status", {})).toMatchObject({
+		remainingAssignments: before.remainingAssignments,
+	});
+	await execute(currentTools(), "goal_task", {
+		action: "complete",
+		taskId: input.taskId,
+		summary: "Input verified",
+	});
+	const send = vi.spyOn(core, "send");
+	send.mockImplementationOnce(async ({ prompt }) => {
+		expect(prompt).toContain(`Board task: ${review.taskId}`);
+		const status = (await execute(currentTools(), "goal_status", {})) as {
+			board: { tasks: Array<{ id: string; status: string }> };
+		};
+		expect(
+			status.board.tasks.find((task) => task.id === review.taskId)?.status,
+		).toBe("in_progress");
+		return { finishReason: "aborted" } as never;
+	});
+	expect(await tracked("frontend", review.taskId)).toMatchObject({
+		status: "blocked",
+		taskId: review.taskId,
+	});
+	const paused = (await execute(currentTools(), "goal_status", {})) as {
+		board: { statePath: string; tasks: Array<{ id: string; status: string }> };
+	};
+	expect(
+		paused.board.tasks.find((task) => task.id === review.taskId)?.status,
+	).toBe("blocked");
+	// Model a process disappearing after a card was claimed and state was saved.
+	await execute(starts.get(sent[4].sessionId)!, "goal_task", {
+		action: "claim",
+		taskId: review.taskId,
+	});
+	const stateFile = paused.board.statePath.replace(
+		/board\.json$/,
+		"state.json",
+	);
+	const saved = JSON.parse(await readFile(stateFile, "utf8"));
+	saved.members.frontend.status = "working";
+	await writeFile(stateFile, JSON.stringify(saved));
+	team.close();
+	team = await GoalTeam.open("goal.md", root);
+	const recovered = (await execute(currentTools(), "goal_status", {})) as {
+		board: { tasks: Array<{ id: string; status: string }> };
+	};
+	expect(
+		recovered.board.tasks.find((task) => task.id === review.taskId)?.status,
+	).toBe("blocked");
+	expect(await tracked("frontend", review.taskId)).toMatchObject({
+		status: "done",
+		taskId: review.taskId,
 	});
 });

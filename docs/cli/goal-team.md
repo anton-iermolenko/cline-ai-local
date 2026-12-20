@@ -95,6 +95,22 @@ can complete [BUG]/[DEFECT] cards, after verification or explicit disposition.
 are pending, in_progress, blocked and completed; record "ready for retest" or
 other phase details in the task-linked mission log and block reason.
 
+Creating a card with an assignee queues ownership with status pending. Supply
+`dependsOn` as actual task IDs, or an explicit empty array for independent work;
+text in a description or block reason does not enforce dependencies. Coordinator
+can repair existing cards with `goal_task` action `update`, a `taskId` and `reason`:
+change `assignee` (null clears it), replace `dependsOn`, or set `status: pending`.
+Unknown dependencies, cycles and unknown owners are rejected before changes.
+
+Pass the board `taskId` to `goal_assign` for tracked work. Cline checks ownership
+and dependencies before dispatch, claims the card when the worker runs, and marks
+unfinished interrupted work blocked. Unresolved dependencies prevent claim,
+dispatch and completion. A role with unfinished owned cards must supply taskId.
+A board owner is not evidence that a role is running;
+check role states through `goal_status`. Resume interrupted work in the same role
+with `refresh: false` when the worktree has unfinished changes. Its conversation
+and files are retained.
+
 Keep defect reports under `qa/defects/` with the board ID, requirement/feature and
 test case/run IDs, severity/priority, tested commit/environment, reproduction
 steps, expected/actual results, fixture/seed references and evidence paths. Use
