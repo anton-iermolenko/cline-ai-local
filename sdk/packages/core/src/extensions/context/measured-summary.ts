@@ -8,7 +8,7 @@ import {
 	resolveSummarizerConfig,
 	serializeMessage,
 } from "./compaction-shared";
-import { generateSummary } from "./summary-generation";
+import { buildSummaryMessages, generateSummary } from "./summary-generation";
 
 // These markers are presentation, not model-generated evidence.
 const ROUND_HEADING =
@@ -138,36 +138,6 @@ export function summaryUnits(messages: MessageWithMetadata[]): string[] {
 	return units;
 }
 
-/** Complete top-level notes, with nested bullets and fenced code intact. */
-export function summarySections(text: string): string[] {
-	const boundaries = [0];
-	let fence: { marker: string; length: number } | undefined;
-	for (const match of text.matchAll(/^.*(?:\n|$)/gm)) {
-		const line = match[0],
-			marker = line.match(/^\s*(`{3,}|~{3,})/);
-		if (
-			!fence &&
-			match.index! > 0 &&
-			/^(?:[-*]\s|\d+[.)]\s|#{1,6}\s)/.test(line)
-		)
-			boundaries.push(match.index!);
-		if (marker) {
-			if (!fence) fence = { marker: marker[1][0], length: marker[1].length };
-			else if (
-				fence.marker === marker[1][0] &&
-				marker[1].length >= fence.length &&
-				/^\s*(`{3,}|~{3,})\s*$/.test(line)
-			)
-				fence = undefined;
-		}
-	}
-	boundaries.push(text.length);
-	return boundaries
-		.slice(0, -1)
-		.map((start, i) => text.slice(start, boundaries[i + 1]))
-		.filter(Boolean);
-}
-
 export async function summarizeMeasuredChunks(options: {
 	providerConfig: ProviderConfig;
 	messages: MessageWithMetadata[];
@@ -179,7 +149,15 @@ export async function summarizeMeasuredChunks(options: {
 }): Promise<string> {
 	const instruction = WINDOW_MEMORY_INSTRUCTION;
 	const base = options.providerConfig;
-	const cap = Math.max(1, base.maxOutputTokens ?? 5000);
+	const cap = Math.max(
+		1,
+		Math.min(
+			base.maxOutputTokens ?? 5000,
+			base.localInference?.profileId === "p2"
+				? (base.localInference.maxOutputTokens ?? Infinity)
+				: Infinity,
+		),
+	);
 	const configFor = (output: number) =>
 		resolveSummarizerConfig({
 			activeProviderConfig: base,
@@ -196,18 +174,21 @@ export async function summarizeMeasuredChunks(options: {
 		undefined,
 	);
 	let inputAllowance: number | undefined;
-	const count = async (text: string) => {
+	const count = async (
+		input: string | ReturnType<typeof buildSummaryMessages>,
+	) => {
 		options.signal.throwIfAborted();
 		const measured = await counter.countInputTokens?.({
 			systemPrompt: instruction,
-			messages: [
-				{
-					id: "summary-count",
-					createdAt: 0,
-					role: "user",
-					content: [{ type: "text", text }],
-				},
-			],
+			messages: (typeof input === "string"
+				? buildSummaryMessages({ request: input })
+				: input
+			).map((message, index) => ({
+				id: `summary-count-${index}`,
+				createdAt: 0,
+				role: message.role,
+				content: [{ type: "text" as const, text: message.content }],
+			})),
 			tools: [],
 			signal: options.signal,
 			options: { maxTokens: cap, thinking: false },
@@ -253,20 +234,21 @@ export async function summarizeMeasuredChunks(options: {
 		source: string,
 		reduce: boolean,
 		targetTokens: number,
+		single = false,
 	) => {
 		const words = Math.max(16, Math.floor(targetTokens * 0.4));
 		return reduce
-			? `Merge these adjacent chronological memory sections into ONE complete replacement of about ${words} words. Both sections are editable. Remove repetition and routine transcript first, then shorten wording. Preserve distinct observations, knowledge learned from code/docs, working API contracts, necessary identifiers, user corrections and unfinished work. Keep failed command variants separate from successful ones. Newer evidence supersedes older claims. Return only factual bullet notes.\n\n<source_notes>\n${source}\n</source_notes>`
+			? `${single ? "Reduce this chronological memory section" : "Merge these adjacent chronological memory sections"} into ONE complete replacement of about ${words} words. ${single ? "The whole section is editable." : "Both sections are editable."} Remove repetition and routine transcript first, then shorten wording. Preserve distinct observations, knowledge learned from code/docs, working API contracts, necessary identifiers, user corrections and unfinished work. Keep failed command variants separate from successful ones. Newer evidence supersedes older claims. Return only factual bullet notes.\n\n<source_notes>\n${source}\n</source_notes>`
 			: `Record what happened and what was learned in this history window, using up to ${words} words. Return concrete bullet notes.\n\n<new_messages>\n${source}\n</new_messages>\n\nEnd of history window. Write notes only.`;
 	};
-	const generate = async (source: string, reduce: boolean) => {
+	const generate = async (source: string, reduce: boolean, single = false) => {
 		options.signal.throwIfAborted();
 		if (++calls > 128)
 			throw new Error(
 				"Compaction exceeded the bounded summary segment limit; original context was preserved",
 			);
-		// The first response gets its actual quota. Reductions must shrink on the
-		// first attempt, even if the model ignores the requested word count.
+		// Size targets are instructions. The profile's output allowance leaves room to finish
+		// notes naturally and respond to a conversational retry without clipping.
 		const outputCap = Math.max(
 			1,
 			Math.min(
@@ -275,88 +257,103 @@ export async function summarizeMeasuredChunks(options: {
 				reduce ? Math.floor((await tokens(source)) / 2) : target,
 			),
 		);
-		const request = requestFor(source, reduce, outputCap);
+		const request = requestFor(source, reduce, outputCap, single);
 		const measured = await count(request);
 		if (measured.inputTokens > measured.maxInputTokens)
 			throw new Error(
 				"An intact message/tool exchange exceeds the summarizer input allowance; original context was preserved",
 			);
-		const result = await generateSummary({
-			providerConfig: { ...configFor(outputCap), abortSignal: options.signal },
-			systemPrompt: instruction,
-			request,
-			signal: options.signal,
-		});
-		options.signal.throwIfAborted();
-		const capped = [
-			"max_tokens",
-			"max_output_tokens",
-			"max-tokens",
-			"length",
-		].includes(result.incompleteReason ?? "");
-		if (
-			!result.text.trim() ||
-			(result.incompleteReason && !capped) ||
-			result.failed ||
-			result.usedTools
-		)
-			throw new Error(
-				"Summarizer returned an empty or incomplete checkpoint; original context was preserved",
-			);
-		let text = result.text.trim();
-		const minimumChars =
-			!capped && source.length >= 16000 && options.summaryTokens >= 1024
-				? 800
-				: 0;
-		if (!/^\s*(?:[-*]\s+|\d+[.)]\s+)/m.test(text) || text.length < minimumChars)
-			throw new Error(
-				"Summarizer did not return usable factual notes; original context was preserved",
-			);
-		// Providers should enforce maxOutputTokens. A measured local trim also
-		// handles token-count differences without generating the same input again.
-		let clipped = false;
-		if ((await tokens(text)) > outputCap) {
-			let low = 0,
-				high = text.length;
-			while (low < high) {
-				const mid = Math.ceil((low + high) / 2);
-				if ((await tokens(text.slice(0, mid))) <= outputCap) low = mid;
-				else high = mid - 1;
-			}
-			text = text.slice(0, low).trimEnd();
-			clipped = true;
-		}
-		if (!text || (reduce && (await tokens(text)) >= (await tokens(source))))
-			throw new Error(
-				"Summary pair did not shrink; original context was preserved",
-			);
-		options.logger?.log("Compaction summary generation completed", {
-			inputTokens: measured.inputTokens,
-			outputTokens: await tokens(text),
-			softTargetTokens: outputCap,
-			outputCapTokens: outputCap,
-			outputTruncated: capped || clipped,
+		const call = async (followUp?: { response: string; request: string }) => {
+			options.signal.throwIfAborted();
+			if (followUp && ++calls > 128)
+				throw new Error(
+					"Compaction exceeded the bounded summary segment limit; original context was preserved",
+				);
+			const measurement = followUp
+				? await count(buildSummaryMessages({ request, followUp }))
+				: measured;
+			if (measurement.inputTokens > measurement.maxInputTokens)
+				throw new Error(
+					"Summary conversation exceeds the summarizer input allowance; original context was preserved",
+				);
+			const result = await generateSummary({
+				providerConfig: { ...configFor(cap), abortSignal: options.signal },
+				systemPrompt: instruction,
+				request,
+				followUp,
+				signal: options.signal,
+			});
+			options.signal.throwIfAborted();
+			const capped = [
+				"max_tokens",
+				"max_output_tokens",
+				"max-tokens",
+				"length",
+			].includes(result.incompleteReason ?? "");
+			if (
+				!result.text.trim() ||
+				(result.incompleteReason && !capped) ||
+				result.failed ||
+				result.usedTools
+			)
+				throw new Error(
+					"Summarizer returned an empty or incomplete checkpoint; original context was preserved",
+				);
+			const text = result.text.trim();
+			const minimumChars =
+				!reduce &&
+				!followUp &&
+				!capped &&
+				source.length >= 16000 &&
+				options.summaryTokens >= 1024
+					? 800
+					: 0;
+			if (
+				!/^\s*(?:[-*]\s+|\d+[.)]\s+)/m.test(text) ||
+				text.length < minimumChars
+			)
+				throw new Error(
+					"Summarizer did not return usable factual notes; original context was preserved",
+				);
+			options.logger?.log("Compaction summary generation completed", {
+				inputTokens: measurement.inputTokens,
+				outputTokens: await tokens(text),
+				softTargetTokens: outputCap,
+				outputCapTokens: cap,
+				outputTruncated: capped,
+				attempt: followUp ? 2 : 1,
+				overTarget: (await tokens(text)) > outputCap,
+				purpose: reduce ? "reduce" : "append",
+				assistantPrefill: false,
+			});
+			return result.text;
+		};
+		const first = await call();
+		const firstTokens = await tokens(first.trim());
+		if (firstTokens <= outputCap) return first.trim();
+		options.logger?.log("Compaction summary retry requested", {
 			purpose: reduce ? "reduce" : "append",
-			assistantPrefill: false,
+			firstOutputTokens: firstTokens,
+			softTargetTokens: outputCap,
 		});
-		return text;
+		return (
+			await call({
+				response: first,
+				request: `The summary you provided is too long (${firstTokens} tokens). Strictly reduce your previous summary by at least half, to no more than ${Math.max(1, Math.floor(firstTokens / 2))} tokens. Return a complete replacement containing only factual bullet notes. Preserve distinct findings, necessary identifiers, user corrections and unfinished work; remove repetition and shorten wording. Do not comment on this request.`,
+			})
+		).trim();
 	};
-	const fit = async (
-		units: string[],
-		start: number,
-		limit: number,
-		reduce: boolean,
-	) => {
+	const fit = async (units: string[], start: number, limit: number) => {
 		const fits = async (end: number) => {
-			const source = units.slice(start, end).join(reduce ? "" : "\n\n");
+			const source = units.slice(start, end).join("\n\n");
 			if ((await tokens(source)) > limit) return false;
-			const measured = await count(requestFor(source, reduce, target));
+			const measured = await count(requestFor(source, false, target));
 			return measured.inputTokens <= measured.maxInputTokens;
 		};
 		let low = start + 1,
 			high = units.length;
 		// An oversized intact exchange is permitted only within the real hard allowance.
-		const one = await count(requestFor(units[start], reduce, target));
+		const one = await count(requestFor(units[start], false, target));
 		if (one.inputTokens > one.maxInputTokens)
 			throw new Error(
 				"An intact message/tool exchange exceeds the summarizer input allowance; original context was preserved",
@@ -377,7 +374,7 @@ export async function summarizeMeasuredChunks(options: {
 		? [options.previousSummary]
 		: [];
 	for (let start = 0; start < units.length; ) {
-		const end = await fit(units, start, preference, false);
+		const end = await fit(units, start, preference);
 		const addition = await generate(
 			units.slice(start, end).join("\n\n"),
 			false,
@@ -407,59 +404,53 @@ export async function summarizeMeasuredChunks(options: {
 	if (
 		(await tokens(formatSummaryContent(checkpoint))) > options.summaryTokens
 	) {
-		// Split over-quota notes into complete ~3K sections, retaining their merge levels.
-		// Repartition chronological notes without treating old presentation markers
-		// as evidence. Reinsert boundaries around the resulting ordered sections.
-		const leaves: HistoryNotes[] = [];
-		// Keep different history rounds separate when partitioning. A reduction
-		// may combine them explicitly, but a size boundary must not silently do so.
-		for (const note of notes) {
-			const sections = summarySections(note.text);
-			for (let start = 0; start < sections.length; ) {
-				const end = await fit(sections, start, target, true);
-				leaves.push({ ...note, text: sections.slice(start, end).join("") });
-				start = end;
-			}
-		}
+		// Each historical block stays intact, regardless of its size.
+		const leaves = [...notes];
 		while (
 			(await tokens(formatSummaryContent(checkpoint))) > options.summaryTokens
 		) {
-			if (leaves.length < 2 || ++reductions > 64)
+			if (!leaves.length || ++reductions > 64)
 				throw new Error(
 					"Summary could not fit its token quota after bounded balanced-pair reductions; original context was preserved",
 				);
-			const pairIndex = findMergePair(leaves);
+			const pairIndex = leaves.length > 1 ? findMergePair(leaves) : 0;
 			const left = leaves[pairIndex];
 			const right = leaves[pairIndex + 1];
-			const source = [left.text.trimEnd(), right.text.trimStart()].join("\n\n");
-			const merged = await generate(source, true);
-			if ((await tokens(merged)) >= (await tokens(source)))
-				throw new Error(
-					"Summary pair did not shrink; original context was preserved",
-				);
-			const mergeLevel = Math.max(left.mergeLevel, right.mergeLevel) + 1;
-			leaves.splice(pairIndex, 2, {
+			// A final over-quota block can still be reduced semantically without
+			// splitting or clipping it. All attempts share the same bounded limits.
+			const source = right
+				? [left.text.trimEnd(), right.text.trimStart()].join("\n\n")
+				: left.text;
+			const merged = await generate(source, true, !right);
+			const mergeLevel =
+				Math.max(left.mergeLevel, right?.mergeLevel ?? left.mergeLevel) + 1;
+			leaves.splice(pairIndex, right ? 2 : 1, {
 				text: merged + (leaves.length > 2 ? "\n\n" : ""),
 				firstRound: left.firstRound,
-				lastRound: right.lastRound,
+				lastRound: right?.lastRound ?? left.lastRound,
 				mergeLevel,
 			});
 			checkpoint = ensureFilesSection(
 				leaves.map(renderHistoryRound).join("\n\n"),
 				options.fileOps,
 			);
-			options.logger?.log("Compaction balanced summary pair reduced", {
-				reduction: reductions,
-				pairIndex,
-				firstRound: left.firstRound,
-				lastRound: right.lastRound,
-				leftMergeLevel: left.mergeLevel,
-				rightMergeLevel: right.mergeLevel,
-				mergeLevel,
-				pairInputTokens: await tokens(source),
-				pairOutputTokens: await tokens(merged),
-				remainingSections: leaves.length,
-			});
+			options.logger?.log(
+				right
+					? "Compaction balanced summary pair reduced"
+					: "Compaction summary section reduced",
+				{
+					reduction: reductions,
+					pairIndex,
+					firstRound: left.firstRound,
+					lastRound: right?.lastRound ?? left.lastRound,
+					leftMergeLevel: left.mergeLevel,
+					rightMergeLevel: right?.mergeLevel,
+					mergeLevel,
+					pairInputTokens: await tokens(source),
+					pairOutputTokens: await tokens(merged),
+					remainingSections: leaves.length,
+				},
+			);
 		}
 	}
 	options.logger?.log("Compaction summary quota verified", {

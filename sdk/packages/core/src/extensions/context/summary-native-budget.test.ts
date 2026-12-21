@@ -2,7 +2,7 @@ import { createHandlerAsync } from "@cline/llms";
 import { expect, it } from "vitest";
 import { createAgentModelFromConfig } from "../../services/llms/handler-factory";
 import { resolveSummarizerConfig } from "./compaction-shared";
-import { generateSummary } from "./summary-generation";
+import { buildSummaryMessages, generateSummary } from "./summary-generation";
 
 it.each([
 	"vllm",
@@ -73,6 +73,106 @@ it.each([
 	expect(normal.localInference.thinking).toBe(true);
 	expect(normal.localInference.compaction.targetTokens).toBe(121871);
 	expect(summary.localInference?.compaction?.targetTokens).toBeUndefined();
+});
+
+it.each([
+	"vllm",
+	"llamacpp",
+])("counts and sends the same normal follow-up conversation through %s", async (providerId) => {
+	const counted: Record<string, unknown>[] = [],
+		generated: Record<string, unknown>[] = [];
+	const fetcher = (async (
+		input: Parameters<typeof fetch>[0],
+		init?: RequestInit,
+	) => {
+		const request = input instanceof Request ? input : new Request(input, init);
+		const body = (await request.json()) as Record<string, unknown>;
+		const path = new URL(request.url).pathname;
+		if (path.endsWith("/tokenize")) {
+			counted.push(body);
+			return Response.json({
+				count: 40,
+				tokens: Array(40).fill(1),
+				max_model_len: 150000,
+			});
+		}
+		if (path.endsWith("/input_tokens")) {
+			counted.push(body);
+			return Response.json({ input_tokens: 40, context_window: 150000 });
+		}
+		generated.push(body);
+		return new Response(
+			'data: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":{"content":"- Short replacement."},"finish_reason":null}]}\n\ndata: {"id":"fixture","object":"chat.completion.chunk","created":0,"model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+			{ headers: { "Content-Type": "text/event-stream" } },
+		);
+	}) as typeof fetch;
+	const config = resolveSummarizerConfig({
+		activeProviderConfig: {
+			providerId,
+			modelId: "fixture",
+			baseUrl: "http://fixture/v1",
+			fetch: fetcher,
+			maxOutputTokens: 8000,
+			localInference: {
+				contextWindow: 150000,
+				maxOutputTokens: 8000,
+				thinking: false,
+			},
+			modelInfo: { id: "fixture", contextWindow: 150000, maxTokens: 8000 },
+			knownModels: {
+				fixture: { id: "fixture", contextWindow: 150000, maxTokens: 8000 },
+			},
+		},
+		summaryTokens: 8000,
+	});
+	const conversation = {
+		request: "Merge original adjacent notes.",
+		followUp: {
+			response: "  - Original model response.\n",
+			request: "Strictly reduce your previous summary by at least half.",
+		},
+	};
+	const messages = buildSummaryMessages(conversation);
+	const counter = createAgentModelFromConfig(
+		{
+			providerId,
+			modelId: "fixture",
+			providerConfig: config,
+			systemPrompt: "Notes only.",
+			tools: [],
+		},
+		undefined,
+	);
+	await counter.countInputTokens?.({
+		systemPrompt: "Notes only.",
+		messages: messages.map((m, i) => ({
+			id: `m-${i}`,
+			createdAt: 0,
+			role: m.role,
+			content: [{ type: "text", text: m.content }],
+		})),
+		tools: [],
+		signal: new AbortController().signal,
+		options: { maxTokens: 8000, thinking: false },
+	});
+	const result = await generateSummary({
+		...conversation,
+		providerConfig: config,
+		systemPrompt: "Notes only.",
+	});
+	expect(result.text).toBe("- Short replacement.");
+	expect(generated).toHaveLength(1);
+	expect(counted.length).toBeGreaterThan(0);
+	for (const body of counted)
+		expect(body.messages).toEqual(generated[0].messages);
+	const wire = generated[0];
+	expect(wire.messages).toEqual([
+		{ role: "system", content: "Notes only." },
+		...messages,
+	]);
+	expect(wire.max_tokens).toBe(8000);
+	expect(wire.continue_final_message).not.toBe(true);
+	expect(wire.add_generation_prompt).not.toBe(false);
 });
 
 it("reserves summary output independently when native counting is unavailable", () => {
