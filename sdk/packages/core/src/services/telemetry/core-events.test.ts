@@ -37,6 +37,12 @@ import {
 import type { ITelemetryAdapter } from "./ITelemetryAdapter";
 import { TelemetryService } from "./TelemetryService";
 
+// Exercise adapter opt-out independently of the Local Only policy gate.
+vi.mock("../global-settings", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../global-settings")>()),
+	isLocalOnlyProvidersEnabledGlobally: () => false,
+}));
+
 const gitSnapshot: GitSnapshotProperties = {
 	schema_version: 1,
 	sessionId: "session-1",

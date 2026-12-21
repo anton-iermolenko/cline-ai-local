@@ -1,6 +1,7 @@
 import { CommandExitError, CommandSpawnError, CommandTerminationError, type ShellExecutor } from "@cline/core"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ITelemetryProvider } from "@/services/telemetry/providers/ITelemetryProvider"
+import { isolateReportingSettings } from "../test/local-reporting-settings"
 import { createVscodeRunCommandsTool } from "./vscode-run-commands-tool"
 import { getEffectiveTerminalExecutionMode } from "./vscode-terminal-execution-mode"
 
@@ -40,12 +41,15 @@ vi.mock("@services/telemetry", async () => {
 	}
 })
 
+let restoreSettings: () => void
 beforeEach(() => {
+	restoreSettings = isolateReportingSettings()
 	mocks.executeBackground.mockReset()
 	mocks.log.mockClear()
 })
 
 afterEach(() => {
+	restoreSettings()
 	vi.unstubAllEnvs()
 })
 

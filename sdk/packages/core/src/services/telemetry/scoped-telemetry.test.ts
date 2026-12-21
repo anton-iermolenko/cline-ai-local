@@ -7,6 +7,12 @@ import {
 } from "./scoped-telemetry";
 import { TelemetryService } from "./TelemetryService";
 
+// Identity propagation is tested with cloud reporting explicitly enabled.
+vi.mock("../global-settings", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../global-settings")>()),
+	isLocalOnlyProvidersEnabledGlobally: () => false,
+}));
+
 function createAdapter() {
 	const emit = vi.fn();
 	const dispose = vi.fn(async () => {});

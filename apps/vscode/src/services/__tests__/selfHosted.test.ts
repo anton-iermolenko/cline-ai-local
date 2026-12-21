@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from "bun:test"
+import { afterEach, beforeEach, describe, it } from "bun:test"
 /**
  * Tests for selfHosted mode behavior across PostHog-based services.
  * When ClineEndpoint.isSelfHosted() returns true, all PostHog functionality should be disabled.
@@ -7,13 +7,19 @@ import { afterEach, describe, it } from "bun:test"
 import * as assert from "assert"
 import * as sinon from "sinon"
 import { ClineEndpoint } from "@/config"
+import { isolateReportingSettings } from "../../test/local-reporting-settings"
 import { ErrorProviderFactory } from "../error/ErrorProviderFactory"
 import { FeatureFlagsProviderFactory } from "../feature-flags/FeatureFlagsProviderFactory"
 
 describe("SelfHosted Mode - PostHog Disabling", () => {
 	let isSelfHostedStub: sinon.SinonStub
+	let restoreSettings: () => void
+	beforeEach(() => {
+		restoreSettings = isolateReportingSettings()
+	})
 
 	afterEach(() => {
+		restoreSettings()
 		if (isSelfHostedStub) {
 			isSelfHostedStub.restore()
 		}
