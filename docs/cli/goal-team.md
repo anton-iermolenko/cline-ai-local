@@ -129,17 +129,26 @@ Python projects should use a virtual environment. Normal shell/MCP approvals fol
 policy; use `--auto-approve false` to request approvals.
 
 Before completing an assignment or handing control back, workers must gracefully
-stop their own dev/preview servers, watchers, background builds/tests, automation
-browsers and private database/container instances, using bounded commands, and
-verify shutdown. Record exact process/service identities and restart commands
+stop their private dev/preview servers, watchers, background builds/tests,
+automation browsers and database/container instances, using bounded commands,
+and verify shutdown. Record exact process/service identities and restart commands
 when starting resources. Preserve project files, database data and evidence.
-Never use broad process-name kills or stop shared services, other roles' work,
-the editor, Cline or its Hub. Leaving a resource running requires explicit
-coordinator approval and a recorded transfer with its next owner and stop/restart
-commands. Include cleanup verification, approved transfers and failures in
-`goal_report`; unresolved cleanup requires blocked. The coordinator checks this
-before accepting completion. These are actor instructions, not an automatic
-process reaper, and are repeated on every assignment, including resumed workers.
+Never use broad process-name kills or stop other roles' work, the editor, Cline
+or its Hub. Leaving a private resource running requires explicit coordinator
+approval and a recorded transfer with its next owner and stop/restart commands.
+
+DevOps is authorized to provision shared resources for other roles and keep them
+running across assignment handoffs. Document their purpose, identity, endpoints,
+consumers, lifecycle owner and stop/restart commands for coordinator and consumers.
+DevOps retains ownership until explicitly transferred and coordinates shutdown
+when consumers no longer need the service. Other roles leave shared resources
+running and clean up their own private clients and processes.
+
+Include private-resource cleanup verification, intentionally running shared
+services and their owners, approved transfers and failures in `goal_report`;
+unresolved private-resource cleanup requires blocked. The coordinator checks this
+before accepting completion. These actor instructions are repeated on every
+assignment, including resumed workers.
 
 The architect may choose shared/system-wide dependencies and records the version,
 location, setup commands and rationale in the architecture decision log. For a
