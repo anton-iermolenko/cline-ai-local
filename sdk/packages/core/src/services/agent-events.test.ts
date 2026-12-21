@@ -10,6 +10,12 @@ import {
 import { TelemetryService } from "./telemetry/TelemetryService";
 import { createInitialAccumulatedUsage } from "./usage";
 
+// This fixture tests event contents with cloud reporting explicitly enabled.
+vi.mock("./global-settings", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./global-settings")>()),
+	isLocalOnlyProvidersEnabledGlobally: () => false,
+}));
+
 type UsageEvent = Extract<AgentEvent, { type: "usage" }>;
 
 function usageEvent(overrides: Partial<UsageEvent> = {}): UsageEvent {

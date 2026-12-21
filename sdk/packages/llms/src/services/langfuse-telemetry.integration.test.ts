@@ -50,6 +50,12 @@ let exporter: InMemorySpanExporter;
 beforeEach(() => {
 	settingsDir = mkdtempSync(path.join(tmpdir(), "cline-relay-"));
 	settingsPath.current = path.join(settingsDir, "settings.json");
+	// Relay-export fixtures explicitly opt into cloud reporting. Missing settings
+	// intentionally keep Local Only enabled in production.
+	writeFileSync(
+		settingsPath.current,
+		JSON.stringify({ localOnlyProviders: false }),
+	);
 	directExporters.length = 0;
 	vi.stubEnv("OTEL_SERVICE_NAME", "");
 	vi.stubEnv("LANGFUSE_BASE_URL", "");
