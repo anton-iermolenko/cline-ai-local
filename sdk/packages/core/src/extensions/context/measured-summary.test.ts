@@ -4,7 +4,7 @@ import { countUserRunMessages } from "../../session/user-run-messages";
 import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
 import { buildSummaryMessage, createTokenEstimator } from "./compaction-shared";
-import { summarySections } from "./measured-summary";
+import { summarizeMeasuredChunks } from "./measured-summary";
 
 const mocks = vi.hoisted(() => ({
 	count: vi.fn(),
@@ -121,6 +121,23 @@ function factualNotes(label: string): string {
 }
 function generationRequests(): string[] {
 	return mocks.generate.mock.calls.map(([, messages]) => messages[0].content);
+}
+
+function historyBlock(text: string, round: number) {
+	return `### Next chronological history section (round ${round})\n\n<!-- compaction-merge-level: 0 -->\n\n${text}\n\nAnd these are all the notes from round ${round}.`;
+}
+
+function summaryInput(blocks: string[], quota: number) {
+	return {
+		providerConfig,
+		messages: [] as MessageWithMetadata[],
+		fileOps: { readFiles: [], modifiedFiles: [] },
+		summaryTokens: quota,
+		previousSummary: blocks
+			.map((text, i) => historyBlock(text, i + 1))
+			.join("\n\n"),
+		signal: new AbortController().signal,
+	};
 }
 describe("measured summary checkpoints", () => {
 	beforeEach(() => {
@@ -368,7 +385,12 @@ describe("measured summary checkpoints", () => {
 				requests.filter((r) => source(r)?.includes(`BEGIN-${i}`)),
 			).toHaveLength(1);
 		expect(requests.every((r) => r.includes("1200 words"))).toBe(true);
-		expect(mocks.configs.every((c) => c.maxOutputTokens === 3000)).toBe(true);
+		expect(
+			mocks.configs.every(
+				(c) =>
+					c.maxOutputTokens === options.context.budget.request.summaryTokens,
+			),
+		).toBe(true);
 		const summary = result!.messages[0].metadata!.summary as string;
 		expect(summary).toContain("CAPPED evidence");
 		expect(summary).toContain(
@@ -476,7 +498,9 @@ describe("measured summary checkpoints", () => {
 		const old = Array.from(
 			{ length: 8 },
 			(_, i) => `- OLD-${i} ` + "x".repeat(1300),
-		).join("\n\n");
+		)
+			.map((text, i) => historyBlock(text, i + 1))
+			.join("\n\n");
 		options.context.messages = [
 			buildSummaryMessage({
 				summary: old,
@@ -507,36 +531,204 @@ describe("measured summary checkpoints", () => {
 			(result!.messages[0].content as { text: string }[])[0].text.length,
 		).toBeLessThanOrEqual(4000);
 	});
-	it("bounds an oversized reduction response locally instead of retrying its source", async () => {
+	it.each([
+		[900, 1200, 1800, 1200, 800],
+		[3000, 3500, 6000, 4200, 3200],
+	])("retries an oversized %s + %s pair conversationally and keeps the second response intact", async (left, right, quota, firstSize, secondSize) => {
+		const first = "  - First response ".padEnd(firstSize, "x") + " FIRST-END\n";
+		const second = "- Second response ".padEnd(secondSize, "y") + " SECOND-END";
 		mocks.generate.mockImplementation(async function* (_system, messages) {
-			const request = messages[0].content;
+			yield { type: "text", text: messages.length === 1 ? first : second };
+			yield { type: "done", success: true };
+		});
+		const blocks = ["- LEFT ".padEnd(left, "a"), "- RIGHT ".padEnd(right, "b")];
+		const result = await summarizeMeasuredChunks(summaryInput(blocks, quota));
+		expect(mocks.generate).toHaveBeenCalledTimes(2);
+		const initial = mocks.generate.mock.calls[0][1];
+		const retry = mocks.generate.mock.calls[1][1];
+		expect(retry).toEqual([
+			initial[0],
+			{ role: "assistant", content: first },
+			{
+				role: "user",
+				content: expect.stringContaining(
+					"Strictly reduce your previous summary by at least half",
+				),
+			},
+		]);
+		expect(retry[2].content).toContain(
+			`${Math.floor(first.trim().length / 2)} tokens`,
+		);
+		expect(initial[0].content).toContain(blocks[0]);
+		expect(initial[0].content).toContain(blocks[1]);
+		expect(result).toContain(second);
+		expect(result).not.toContain("FIRST-END");
+		expect(
+			mocks.configs.every(
+				(c) => c.maxOutputTokens === 8192 && !c.continueAssistantMessage,
+			),
+		).toBe(true);
+		const countedRetry = mocks.count.mock.calls.find(
+			([request]) => request.messages.length === 3,
+		)![0];
+		expect(
+			countedRetry.messages.map((m: any) => ({
+				role: m.role,
+				content: m.content[0].text,
+			})),
+		).toEqual(retry);
+	});
+
+	it("does not split large blocks and can merge an oversized second response with its neighbor", async () => {
+		const blocks = [
+			"- A ".padEnd(6000, "a"),
+			"- B ".padEnd(5000, "b"),
+			"- C nearby evidence",
+		];
+		const first = "- FIRST ".padEnd(10000, "x");
+		const second = "- SECOND ".padEnd(12000, "y") + " SECOND-END";
+		const final = "- Final complete facts.";
+		let n = 0;
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: [first, second, final][n++] };
+			yield { type: "done", success: true };
+		});
+		const result = await summarizeMeasuredChunks(summaryInput(blocks, 7000));
+		expect(mocks.generate).toHaveBeenCalledTimes(3);
+		const original = mocks.generate.mock.calls[0][1][0].content;
+		expect(original).toContain(blocks[0]);
+		expect(original).toContain(blocks[1]);
+		expect(original).not.toContain(blocks[2]);
+		const later = mocks.generate.mock.calls[2][1];
+		expect(later).toHaveLength(1);
+		expect(later[0].content).toContain(second);
+		expect(later[0].content).toContain(blocks[2]);
+		expect(result).toContain(final);
+		expect(result).toContain("rounds 1–3");
+	});
+
+	it("retries an oversized map response once and retains its full second output", async () => {
+		const options = summaryInput([], 10000);
+		options.messages = [{ role: "assistant", content: "Completed evidence." }];
+		const second = "- Second map ".padEnd(3500, "z") + " MAP-END";
+		mocks.generate.mockImplementation(async function* (_system, messages) {
 			yield {
 				type: "text",
-				text: request.startsWith("Merge these adjacent")
-					? "- Condensed observations " + "x".repeat(8000)
-					: factualNotes("NEW"),
+				text: messages.length === 1 ? "- First map ".padEnd(4500, "x") : second,
 			};
+			yield { type: "done", success: true };
+		});
+		const result = await summarizeMeasuredChunks(options);
+		expect(mocks.generate).toHaveBeenCalledTimes(2);
+		expect(result).toContain(second);
+	});
+
+	it("does not retry a pair already within half its source size", async () => {
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: "- Complete replacement." };
+			yield { type: "done", success: true };
+		});
+		await summarizeMeasuredChunks(
+			summaryInput(["- A ".padEnd(900, "a"), "- B ".padEnd(1200, "b")], 1800),
+		);
+		expect(mocks.generate).toHaveBeenCalledTimes(1);
+	});
+
+	it("measures the full retry conversation before sending it and preserves history if it cannot fit", async () => {
+		mocks.count.mockImplementation(async (request) => count(request, 4000));
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: "- Oversized ".padEnd(4200, "x") };
+			yield { type: "done", success: true };
+		});
+		const options = summaryInput(
+			["- A ".padEnd(900, "a"), "- B ".padEnd(1200, "b")],
+			1800,
+		);
+		const original = JSON.stringify(options);
+		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(
+			"Summary conversation exceeds",
+		);
+		expect(mocks.generate).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify(options)).toBe(original);
+	});
+
+	it("bounds persistent non-compression without clipping or modifying history", async () => {
+		const output = "- Uncompressed ".padEnd(3500, "x") + " END";
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: output };
+			yield { type: "done", success: true };
+		});
+		const options = summaryInput(
+			["- A ".padEnd(3000, "a"), "- B ".padEnd(3500, "b")],
+			2000,
+		);
+		const original = JSON.stringify(options);
+		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(/bounded/);
+		expect(mocks.generate.mock.calls.length).toBeLessThanOrEqual(128);
+		expect(JSON.stringify(options)).toBe(original);
+		for (const [, messages] of mocks.generate.mock.calls)
+			if (messages.length === 3) expect(messages[1].content).toBe(output);
+	});
+
+	it("reduces a final over-quota block as a whole after accepting the second response", async () => {
+		let n = 0;
+		const oversized = "- Still large ".padEnd(4200, "x") + " COMPLETE-END";
+		mocks.generate.mockImplementation(async function* () {
+			yield {
+				type: "text",
+				text: ++n <= 2 ? oversized : "- Complete final facts.",
+			};
+			yield { type: "done", success: true };
+		});
+		const result = await summarizeMeasuredChunks(
+			summaryInput(["- A ".padEnd(3000, "a"), "- B ".padEnd(3500, "b")], 4000),
+		);
+		expect(mocks.generate).toHaveBeenCalledTimes(3);
+		const last = mocks.generate.mock.calls[2][1];
+		expect(last).toHaveLength(1);
+		expect(last[0].content).toContain(
+			"Reduce this chronological memory section",
+		);
+		expect(last[0].content).toContain(oversized);
+		expect(result).toContain("- Complete final facts.");
+	});
+
+	it.each([
+		"empty",
+		"tools",
+		"filtered",
+		"cancel",
+	])("preserves history when the conversational retry is %s", async (failure) => {
+		const options = summaryInput(
+			["- A ".padEnd(3000, "a"), "- B ".padEnd(3500, "b")],
+			6000,
+		);
+		const abort = new AbortController();
+		options.signal = abort.signal;
+		mocks.generate.mockImplementation(async function* (_system, messages) {
+			if (messages.length === 1) {
+				yield { type: "text", text: "- First ".padEnd(4200, "x") };
+			} else {
+				if (failure === "cancel") abort.abort(new Error("cancelled retry"));
+				if (failure !== "empty")
+					yield { type: "text", text: "- Replacement notes." };
+				if (failure === "tools") yield { type: "tool_calls", tool_calls: [] };
+			}
 			yield {
 				type: "done",
 				success: true,
-				incompleteReason: "max_output_tokens",
+				incompleteReason:
+					messages.length === 3 && failure === "filtered"
+						? "content_filter"
+						: undefined,
 			};
 		});
-		const options = input();
-		options.context.budget.request.summaryTokens = 4000;
-		const original = JSON.stringify(options.context.messages);
-		const result = await runAgenticCompaction(options);
-		const requests = generationRequests();
-		const reductions = requests.filter((r) =>
-			r.startsWith("Merge these adjacent"),
+		const previous = options.previousSummary;
+		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(
+			failure === "cancel" ? "cancelled retry" : "empty or incomplete",
 		);
-		expect(reductions.length).toBeGreaterThan(0);
-		const content = (result!.messages[0].content as { text: string }[])[0].text;
-		expect(content.length).toBeLessThanOrEqual(4000);
-		expect(content).toMatch(
-			/And these are all the notes from rounds? 1(?:[ &–]+\d+)?\./,
-		);
-		expect(JSON.stringify(options.context.messages)).toBe(original);
+		expect(mocks.generate).toHaveBeenCalledTimes(2);
+		expect(options.previousSummary).toBe(previous);
 	});
 	it("carries original round spans through reductions and later compactions", async () => {
 		mocks.generate.mockImplementation(async function* (_system, messages) {
@@ -679,14 +871,6 @@ describe("measured summary checkpoints", () => {
 		expect(summary).toContain("And these are all the notes from rounds 1 & 2.");
 		expect(summary).toContain("And these are all the notes from rounds 3 & 4.");
 	});
-	it("does not split nested bullets or fenced code while partitioning summaries", () => {
-		const text =
-			"- Parent\n  - child\n```ts\n- code, not a note\n```\n\n- Second\n";
-		const parts = summarySections(text);
-		expect(parts).toHaveLength(2);
-		expect(parts.join("")).toBe(text);
-		expect(parts[0]).toContain("- code, not a note");
-	});
 	it("does not generate after cancellation during counting", async () => {
 		const abort = new AbortController();
 		mocks.count.mockImplementation(async (request) => {
@@ -788,7 +972,9 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 			summary: Array.from(
 				{ length: 8 },
 				(_, i) => `- Old note ${i} ` + "a".repeat(650),
-			).join("\n\n"),
+			)
+				.map((text, i) => historyBlock(text, i + 1))
+				.join("\n\n"),
 			fileOps: { readFiles: [], modifiedFiles: [] },
 			tokensBefore: 20000,
 			userRunSpan: 1,
@@ -801,12 +987,4 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 	expect(content.length).toBeLessThanOrEqual(4000);
 	expect(content).toContain("Verified field 13");
 	expect(content).toContain("End of summarized history.");
-});
-
-it("keeps an outer four-backtick fence intact around nested three-backtick examples", () => {
-	const text = "- Parent\n````md\n```ts\n- Inside code\n```\n````\n\n- Next\n";
-	const sections = summarySections(text);
-	expect(sections).toHaveLength(2);
-	expect(sections.join("")).toBe(text);
-	expect(sections[0]).toContain("- Inside code");
 });
