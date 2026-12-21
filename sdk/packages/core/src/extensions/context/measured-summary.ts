@@ -339,7 +339,7 @@ export async function summarizeMeasuredChunks(options: {
 		return (
 			await call({
 				response: first,
-				request: `The summary you provided is too long (${firstTokens} tokens). Strictly reduce your previous summary by at least half, to no more than ${Math.max(1, Math.floor(firstTokens / 2))} tokens. Return a complete replacement containing only factual bullet notes. Preserve distinct findings, necessary identifiers, user corrections and unfinished work; remove repetition and shorten wording. Do not comment on this request.`,
+				request: `The summary you provided is too long (${firstTokens} tokens). Strictly reduce your previous summary by at least half, to no more than ${Math.max(1, Math.floor(firstTokens / 2))} tokens. Return a complete shortened replacement, not a comment or edits proposal.`,
 			})
 		).trim();
 	};
