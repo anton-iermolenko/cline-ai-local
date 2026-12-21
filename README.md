@@ -16,7 +16,7 @@
 - **Count requests before sending.** On ninfer-all, QEngine, Seppia, oMLX, vLLM and llama.cpp, native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work. oMLX serves MLX models on Apple Silicon Macs.
 - **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
 - **Compaction for local models.** Lossy hierarchical summaries keep older findings within a measured budget while preserving recent exchanges and the latest human instruction. Balanced merges spread compression across history; targeted source checks can refresh missing or outdated details. The full recorded transcript remains available. [Technical approach](docs/compaction.md).
-- **Coordinate a goal team.** Define roles and acceptance criteria in Markdown. Workers use role-first Cline sessions with compaction, work on linked Git worktrees, and merge their own branches for coordinator-routed review, with a shared Cline task board for features and defects. See [Goal teams](docs/cli/goal-team.md).
+- **Run a goal team from the CLI.** Open `/goal goal.md` in the terminal UI to coordinate persistent specialists from a Markdown goal, with separate conversations, linked Git worktrees, worker-owned merges, and a shared task and defect board. See [Goal teams](docs/cli/goal-team.md).
 - **Explore files and pages.** Search saved pages and read files in focused chunks. Compatible MCP file results stream directly to verified local files without sending their bytes through the model. Revisit relevant passages without filling context with entire documents, keeping long investigations manageable for local models.
 - **Run commands through completion.** Native/headless commands outlasting the foreground wait continue under the same PID. Command/wait pairs follow captured logs and results, reducing repeated work and abrupt stops. Registered Selkie browser execution waits use the same verified waiting contract.
 - **Edit with guarded drafts.** Chunked drafts, exact-range edits, file hashes and conflict checks help prevent failed edits and repeated work. Previews and applied changes use the same editing engine.
@@ -24,6 +24,18 @@
 - **Restore sessions more reliably.** Resume, Undo, checkpoints and edited messages preserve compaction state. Code-server logging and transport fixes improve stability across long sessions and recovery.
 
 The [fork modification inventory](docs/fork-differences.md) links these features and supporting fixes to their implementation and integration history.
+
+### Run a goal with a persistent team
+
+Start with the [example goal file](docs/cli/goal-team.example.md). Define the result, acceptance criteria, coordinator instructions and roles such as research, product, design, architecture, development, testing and deployment. In the CLI's Act mode, enter `/goal goal.md`, or launch from the project folder:
+
+```sh
+cline --goal goal.md --tui
+```
+
+The coordinator assigns work and routes questions and reviews. Each worker has its own conversation with normal compaction, a linked Git worktree and a tool directory. Workers commit and integrate their own changes. Shared cards track owners, prerequisites, fixes and retest evidence; unresolved dependencies block dispatch, and the coordinator closes defects after verification or explicit disposition.
+
+Reopen the same goal file from the same project folder to resume the team. Add `--restart-role frontend` to start a fresh conversation for that role while retaining its worktree and tools. `/clear` returns to a regular chat. Goal integration stays local until you choose to push. The [goal teams guide](docs/cli/goal-team.md) covers setup, recovery and the task workflow.
 
 ### Why this fork exists
 
