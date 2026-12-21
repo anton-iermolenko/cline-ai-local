@@ -7,10 +7,11 @@ Checking out or building Cline does not install or activate anything here.
   non-YOLO defaults. The rules README maps default coverage to its source files
   and explains which local policies remain. Environment guidance is portable
   across hosts, containers, virtual machines, subsystems and remote systems.
-- [Optional `/goal` worker cleanup rule](examples/07-goal-resource-cleanup.md)
+- [Optional `/goal` team cleanup rule](examples/07-goal-resource-cleanup.md)
   for hosts with limited memory. To enable it, copy just this file to
   `~/.cline/rules/` on the host or container running Cline. It asks workers to
-  stop private processes before handoff and leave shared services running.
+  close private services and coordinators to resolve any leftovers before
+  the next assignment. Shared services stay running.
 - [`consult-expert/`](consult-expert/): the working stdio MCP implementation,
   regression tests, installation instructions and configuration templates.
   No credentials, task records, local installation scripts or private reports

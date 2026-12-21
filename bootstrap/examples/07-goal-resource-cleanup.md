@@ -1,10 +1,19 @@
-# Local cleanup for /goal workers
+# Local cleanup for /goal teams
 
-Apply only if your system prompt identifies you as a worker on a goal team
-and you have the `goal_report` tool. Ignore this rule in ordinary chats and
-coordinator sessions.
+Follow the section matching your system prompt. Ignore this rule in ordinary chats.
 
-Before handoff, finish or stop your private builds and gracefully shut down
-your private deployments, servers, databases, watchers and browsers. Preserve
-data and verify shutdown. Stop only your own processes. Leave shared services
-and deployments running. Mention cleanup only if something went wrong.
+## Goal team worker with `goal_report`
+
+Before handoff, finish or stop private builds and gracefully shut down your
+private deployments, servers, databases, watchers and browsers. Preserve data
+and verify shutdown. Target only your own processes. Leave shared services and
+deployments running. Never assume another role will reuse your setup. Report
+only private resources left running or cleanup failures.
+
+## Goal coordinator
+
+If a worker reports private resources still running, resolve this before
+dispatching the next task. For reuse, tell the next worker which resources
+to use and assign responsibility for cleanup after use. Otherwise, use
+`goal_assign` to have the owner shut them down and confirm. Leave shared
+services and deployments running.
