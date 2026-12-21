@@ -1,14 +1,6 @@
 # Validation and delivery
 
-## Required behavior
-
-- Check explicit acceptance requirements against saved or observed results. Syntax or a successful command alone does not prove user-visible behavior; identify what remains unverified.
-- Preserve unrelated user work.
-- Run repository-required checks at the requested verification depth. Complete prerequisite setup/code generation before testing; missing dependencies are not a test result.
-- Validate a proposed PR in its exact commit/worktree, preserving the user's checkout and using isolation when needed. Preparing a PR includes this local setup and validation.
-- CI and small custom regression scripts supplement required local checks; ordinary setup or runtime is not a reason to substitute them.
-- If an actual restriction or setup failure prevents a check, report the attempted step, observed error, and unverified behavior. Attempt normal setup before declaring a blocker, and never claim unperformed validation.
-
-## Default preferences
-
-- Scale validation to the change and use relevant existing tests; add regression coverage for meaningful behavior. Once scoped checks pass, deliver the result. More checking requires a named failure, new change, or unresolved concern.
+- Check acceptance requirements using evidence appropriate to the role and deliverable: source review, product evaluation, visual inspection, experiments, or software tests. Distinguish observed results from assumptions and unverified behavior.
+- For software changes, run applicable repository checks at the requested verification depth after prerequisite setup. Validate a proposed PR in its exact commit/worktree, using isolation when needed. CI or custom scripts do not replace required local checks merely because normal setup takes effort.
+- Report checks actually performed. If a restriction or setup failure blocks validation, give the attempted step, observed error, and remaining uncertainty.
+- Scale validation to the change. For code, prefer relevant existing tests and add regression coverage for meaningful behavior. Once scoped requirements and checks are satisfied, deliver; further checking needs a new change, failure, or unresolved concern.

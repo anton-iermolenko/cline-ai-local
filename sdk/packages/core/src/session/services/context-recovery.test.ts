@@ -4,6 +4,7 @@ import type {
 	ToolResultContent,
 } from "@cline/shared";
 import { describe, expect, it } from "vitest";
+import { FILE_INVENTORY_URI } from "../../extensions/context/summary-format";
 import { createFileReadExecutor } from "../../extensions/tools/executors/file-read";
 import {
 	createSessionCompactionState,
@@ -15,6 +16,7 @@ import {
 	collectContextMemory,
 	collectHumanInputs,
 	EVIDENCE_HISTORY_URI,
+	formatFileInventory,
 	formatUserHistory,
 	MAX_CONTINUITY_BYTES,
 	USER_HISTORY_URI,
@@ -101,9 +103,76 @@ const noteText = (messages: Message[]) =>
 						.map((b) => b.text)
 						.join("\n"),
 		)
-		.find((v) => v.includes("<CONTEXT_CONTINUITY>")) ?? "";
+		.find((v) => v.includes("<contextContinuity>")) ?? "";
 
 describe("fresh evidence recovery", () => {
+	it("does not invent an original length for legacy inputs already shortened in storage", () => {
+		const state = attachContextMemory(
+			[summary()],
+			[human("u", "x".repeat(5000))],
+		);
+		const memory = state[0].metadata!.contextMemory as {
+			inputs: { originalChars?: number }[];
+		};
+		delete memory.inputs[0].originalChars;
+		const output = new MessageBuilder().buildForApi(state);
+		expect(noteText(output)).toContain(
+			"[truncated; original length unavailable]",
+		);
+		expect(noteText(output)).not.toContain("[truncated from");
+	});
+	it("labels sliced requests with their original character count and leaves short requests complete", () => {
+		const long = "x".repeat(1881);
+		const output = new MessageBuilder().buildForApi(
+			attachContextMemory([summary()], [human("u", long)]),
+		);
+		expect(noteText(output)).toContain("[truncated from 1881 characters]");
+		expect(noteText(output)).toContain("x".repeat(700));
+		const short = new MessageBuilder().buildForApi(
+			attachContextMemory([summary()], [human("u", "Keep the design.")]),
+		);
+		expect(noteText(short)).toContain("Keep the design.");
+		expect(noteText(short)).not.toContain("[truncated from");
+	});
+	it("retains original length through memory truncation, restart and a constrained UTF-8 notice budget", () => {
+		const canonical = [human("u", "😀".repeat(5000))];
+		const state = JSON.parse(
+			JSON.stringify(attachContextMemory([summary()], canonical)),
+		);
+		const output = new MessageBuilder().buildForApi(state);
+		expect(noteText(output)).toContain("[truncated from 5000 characters]");
+		expect(
+			Buffer.byteLength(
+				noteText(output).split("</contextContinuity>")[0] +
+					"</contextContinuity>",
+			),
+		).toBeLessThanOrEqual(MAX_CONTINUITY_BYTES);
+		expect(noteText(output)).not.toContain("\uFFFD");
+	});
+	it("retrieves the full inventory on demand beyond the bounded source index", async () => {
+		const canonical = Array.from({ length: 30 }, (_, i) =>
+			read("r" + i, "/input-" + i + ".md", "Reviewed input"),
+		).flat();
+		const inventory = formatFileInventory(canonical);
+		expect(inventory).toContain("/input-0.md");
+		expect(inventory).toContain("/input-29.md");
+		const output = new MessageBuilder().buildForApi(
+			attachContextMemory([summary()], canonical),
+		);
+		expect(noteText(output)).toContain(FILE_INVENTORY_URI);
+		expect(noteText(output)).not.toContain("/input-0.md");
+		const result = await createFileReadExecutor()(
+			{ path: FILE_INVENTORY_URI, start_line: 1, end_line: 8 },
+			{
+				agentId: "a",
+				iteration: 1,
+				metadata: { readCanonicalHistory: () => canonical },
+			},
+		);
+		expect(String(result)).toContain("<fileInventory>");
+		expect(String(result)).toContain("/input-0.md");
+		expect(String(result)).not.toContain("/input-29.md");
+	});
 	it.each([
 		0, 65536,
 	])("keeps a newer ranged read after an older whole read at threshold %s", (threshold) => {
@@ -211,6 +280,41 @@ describe("recovery notice budget pressure", () => {
 });
 
 describe("compaction awareness and provenance", () => {
+	it("upgrades a legacy saved projection on reopen without rewriting canonical history", () => {
+		const canonical = [human("u", "Finish the design review.")];
+		const legacy = {
+			...summary(),
+			metadata: {
+				...summary().metadata,
+				summary:
+					"### Next chronological history section (rounds 1–4)\n\n<!-- compaction-merge-level: 3 -->\n\n- Review pending.\n\nAnd these are all the notes from rounds 1–4.\n\n## Files\nRead:\n- /design/spec.md\nModified:\n- /design/review.md",
+			},
+		};
+		const state = createSessionCompactionState({
+			sourceMessages: canonical,
+			compactedMessages: [legacy],
+		});
+		// Simulate a checkpoint written before format v2 existed.
+		state.messages = [legacy];
+		const original = JSON.stringify({ canonical, state });
+		const restored = projectSessionCompactionState(
+			JSON.parse(JSON.stringify(state)),
+			canonical,
+		)!;
+		expect(JSON.stringify(restored[0].content)).toContain("contextSummary");
+		expect(String(restored[0].metadata!.summary)).toContain('mergeLevel="3"');
+		expect(formatFileInventory(restored)).toContain("/design/review.md");
+		expect(JSON.stringify(restored[0].content)).not.toContain(
+			"/design/spec.md",
+		);
+		expect(JSON.stringify({ canonical, state })).toBe(original);
+		expect(
+			projectSessionCompactionState(
+				{ ...state, messages: restored },
+				canonical,
+			),
+		).toEqual(restored);
+	});
 	it("retains original requirements and later corrections without inventing a summarization request", () => {
 		const canonical = [
 			human("first", "Append events; preserve the log."),
@@ -405,12 +509,12 @@ describe("compaction awareness and provenance", () => {
 			),
 		).toHaveLength(0);
 		expect(repeated).toHaveLength(1);
-		expect(noteText(repeated).match(/<CONTEXT_CONTINUITY>/g)).toHaveLength(1);
+		expect(noteText(repeated).match(/<contextContinuity>/g)).toHaveLength(1);
 		expect(JSON.stringify(repeated)).toEqual(JSON.stringify(projected));
 		expect(
 			Buffer.byteLength(
-				noteText(repeated).split("</CONTEXT_CONTINUITY>")[0] +
-					"</CONTEXT_CONTINUITY>",
+				noteText(repeated).split("</contextContinuity>")[0] +
+					"</contextContinuity>",
 			),
 		).toBeLessThanOrEqual(MAX_CONTINUITY_BYTES);
 		expect(JSON.stringify(canonical)).toBe(original);

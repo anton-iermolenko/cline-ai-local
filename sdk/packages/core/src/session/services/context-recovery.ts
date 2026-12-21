@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
 import type { ContentBlock, Message } from "@cline/shared";
+import {
+	extractFileOps,
+	upgradeCompactionSummary,
+} from "../../extensions/context/compaction-shared";
+import {
+	escapeXml,
+	FILE_INVENTORY_URI,
+} from "../../extensions/context/summary-format";
 
 export const USER_HISTORY_URI = "cline://history/user-inputs.txt";
 export const CONTEXT_RECOVERY_KIND = "context_recovery_note";
@@ -8,6 +16,8 @@ const MAX_SOURCES = 24;
 export const MAX_CONTINUITY_BYTES = 2_400;
 const MAX_NOTICE_CHARS = MAX_CONTINUITY_BYTES;
 export const EVIDENCE_HISTORY_URI = "cline://history/evidence.txt";
+const SHORTENED_INPUT_NOTICE =
+	"[Input excerpt shortened; retrieve canonical history for exact complete wording.]";
 
 type StoredMessage = Message & {
 	id?: string;
@@ -18,6 +28,7 @@ interface HumanInput {
 	id: string;
 	order: number;
 	text: string;
+	originalChars?: number;
 	ts?: number;
 	kind: "request" | "clarification";
 }
@@ -27,6 +38,17 @@ interface SourceRead {
 	end?: number;
 	callId: string;
 	hash: string;
+}
+
+function originalInputChars(input: HumanInput): number | undefined {
+	// Older checkpoints shortened stored inputs without recording their full
+	// length. Do not present the retained excerpt's length as the original.
+	return (
+		input.originalChars ??
+		(input.text.includes(SHORTENED_INPUT_NOTICE)
+			? undefined
+			: Array.from(input.text).length)
+	);
 }
 export interface ContextMemory {
 	version: 1;
@@ -61,7 +83,9 @@ function humanText(message: Message): string | undefined {
 	const text = textOf(message);
 	if (
 		!text.trim() ||
-		/^\s*(?:Context summary:|<SYSTEM_NOTICE>|\[TASK RESUMPTION\])/.test(text)
+		/^\s*(?:Context summary:|<contextSummary\b|<contextContinuity>|<workSummary>|<SYSTEM_NOTICE>|\[TASK RESUMPTION\])/.test(
+			text,
+		)
 	)
 		return;
 	if (meta.userRunSpan === 0 && meta.humanInput !== true) return;
@@ -208,14 +232,18 @@ export function collectContextMemory(
 	for (const entry of candidates.length
 		? [candidates[0], ...candidates.slice(1).reverse()]
 		: []) {
+		const characters = Array.from(entry.text);
 		const text =
-			entry.text.length > 3_500
-				? entry.text.slice(0, 3_350) +
-					"\n[Input excerpt shortened; retrieve canonical history for exact complete wording.]"
+			characters.length > 3_500
+				? characters.slice(0, 3_350).join("") + `\n${SHORTENED_INPUT_NOTICE}`
 				: entry.text;
 		if (text !== entry.text) omittedInputs = true;
 		if (used + text.length > MAX_INPUT_CHARS) continue;
-		selected.push({ ...entry, text });
+		selected.push({
+			...entry,
+			text,
+			originalChars: originalInputChars(entry),
+		});
 		used += text.length;
 	}
 	selected.sort((a, b) => a.order - b.order);
@@ -316,13 +344,14 @@ export function formatUserHistory(messages: readonly Message[]): string {
 }
 
 const CONTINUITY_PATTERN =
-	/<CONTEXT_CONTINUITY>[\s\S]*?<\/CONTEXT_CONTINUITY>\n?/g;
+	/<(?:CONTEXT_CONTINUITY|contextContinuity)>[\s\S]*?<\/(?:CONTEXT_CONTINUITY|contextContinuity)>\n?/g;
 
 /** Strip request-only projections before rebuilding; durable history is untouched. */
 export function clearContextRecovery(messages: Message[]): Message[] {
 	return messages
 		.filter((m) => metadata(m).kind !== CONTEXT_RECOVERY_KIND)
-		.map((m) => {
+		.map((original) => {
+			const m = upgradeCompactionSummary(original);
 			if (!hasCompactedContext([m])) return m;
 			if (typeof m.content === "string")
 				return { ...m, content: m.content.replace(CONTINUITY_PATTERN, "") };
@@ -354,6 +383,21 @@ export function formatEvidenceHistory(messages: readonly Message[]): string {
 	].join("\n");
 }
 
+/** Full recognized file activity, retrieved only on explicit demand. */
+export function formatFileInventory(messages: readonly Message[]): string {
+	const files = extractFileOps([...messages]);
+	return [
+		"<fileInventory>",
+		"<inventoryNotice>Recognized historical file activity, not proof of current contents, full read coverage, or pending changes. Retrieve only a needed reference.</inventoryNotice>",
+		...(["readFiles", "modifiedFiles"] as const).flatMap((kind) => [
+			`<${kind}>`,
+			...files[kind].map((path) => `<file path="${escapeXml(path)}" />`),
+			`</${kind}>`,
+		]),
+		"</fileInventory>",
+	].join("\n");
+}
+
 /** Enrich the existing summary; never append a synthetic user turn after tools. */
 export function withContextRecovery(
 	messages: Message[],
@@ -370,39 +414,41 @@ export function withContextRecovery(
 	// Legacy summaries without memory keep the static retrieval guidance.
 	const memory = storedMemory(clean);
 	const recent = (memory?.inputs ?? []).slice(-2);
-	const text = [
-		"<CONTEXT_CONTINUITY>",
-		"This is generated working context from the SAME conversation, not a new human request. Continue from the remaining work.",
-		"Completed edits and checks stay completed unless later evidence invalidates them. Do not restart discovery or narrate context recovery at each tool step.",
-		"Use retained evidence. Retrieve only a specific missing or changed detail; prior paths alone do not establish coverage.",
-		"For a historical recap, retrieve canonical human inputs at " +
-			USER_HISTORY_URI +
-			". Prior source references are available on demand at " +
-			EVIDENCE_HISTORY_URI +
-			".",
-		"Human input captured at compaction (later messages take precedence):",
-		...recent.map(
-			(v) =>
-				"[" +
-				v.kind +
-				"; " +
-				v.id +
-				"] " +
-				JSON.stringify(v.text.slice(0, 700)),
-		),
-		"</CONTEXT_CONTINUITY>",
-	].join("\n");
 	const limit = Math.min(MAX_NOTICE_CHARS, maxNoticeBytes);
 	if (limit < 400) return clean;
-	let bounded = text;
-	if (Buffer.byteLength(bounded) > limit) {
-		const suffix =
-			"\n[Brief shortened; use canonical history for exact instructions.]\n</CONTEXT_CONTINUITY>";
-		let prefix = text.slice(0, Math.max(0, limit - Buffer.byteLength(suffix)));
-		while (Buffer.byteLength(prefix + suffix) > limit)
-			prefix = prefix.slice(0, -1);
-		bounded = prefix + suffix;
+	const render = (chars: number) =>
+		[
+			"<contextContinuity>",
+			"Generated context from the SAME conversation, not a new human request. Continue remaining work. Completed edits and checks stay completed unless invalidated. Use retained evidence; retrieve only a missing or changed detail.",
+			`Canonical human inputs: ${USER_HISTORY_URI}. Source references: ${EVIDENCE_HISTORY_URI}. Full file inventory: ${FILE_INVENTORY_URI}. Later messages take precedence.`,
+			...recent.map((v) => {
+				const points = Array.from(v.text);
+				const originalChars = originalInputChars(v);
+				const truncated =
+					points.length > chars ||
+					originalChars === undefined ||
+					originalChars > points.length;
+				const notice =
+					originalChars === undefined
+						? " [truncated; original length unavailable]"
+						: ` [truncated from ${originalChars} characters]`;
+				return `<humanInput kind="${v.kind}" messageId="${escapeXml(v.id)}">${escapeXml(JSON.stringify(points.slice(0, chars).join("")))}${truncated ? notice : ""}</humanInput>`;
+			}),
+			"</contextContinuity>",
+		].join("\n");
+	let chars = 700;
+	let bounded = render(chars);
+	while (Buffer.byteLength(bounded) > limit && chars > 0) {
+		chars = Math.max(0, chars - 25);
+		bounded = render(chars);
 	}
+	// Drop whole records if needed; never cut an XML tag or escaped entity.
+	while (Buffer.byteLength(bounded) > limit && recent.length) {
+		recent.shift();
+		bounded = render(chars);
+	}
+	if (Buffer.byteLength(bounded) > limit)
+		bounded = `<contextContinuity>Continue remaining work. Use retained evidence. Exact human inputs: ${USER_HISTORY_URI}. Full file inventory: ${FILE_INVENTORY_URI}.</contextContinuity>`;
 	const summary = clean[index];
 	const content =
 		typeof summary.content === "string"

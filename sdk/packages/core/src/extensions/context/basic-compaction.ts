@@ -18,6 +18,7 @@ import {
 	summarizeToolActivity,
 	type ToolActivitySummary,
 } from "./compaction-shared";
+import { escapeXml } from "./summary-format";
 
 function getTotalTokens(
 	messages: MessageWithMetadata[],
@@ -90,7 +91,7 @@ function buildDroppedWorkSummaryBlock(
 			: "";
 	return {
 		type: "text",
-		text: `<SYSTEM_NOTICE>\nEarlier context was compacted. Summary of your actions after the request above:\n${formatToolActivitySummary(summary, evidenceCharLimit)}${responsesSection}</SYSTEM_NOTICE>`,
+		text: `<workSummary>\n${escapeXml(`Earlier context was compacted. Summary of your actions after the request above:\n${formatToolActivitySummary(summary, evidenceCharLimit)}${responsesSection}`)}\n</workSummary>`,
 	};
 }
 

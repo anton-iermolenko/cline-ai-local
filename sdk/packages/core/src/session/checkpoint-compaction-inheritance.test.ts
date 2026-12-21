@@ -1,6 +1,7 @@
 import type { MessageWithMetadata } from "@cline/llms";
 import type { HubCommandEnvelope } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
+import { buildSummaryMessage } from "../extensions/context/compaction-shared";
 import type { HubTransportContext } from "../hub/server/handlers/context";
 import { handleSessionRestore } from "../hub/server/handlers/session-handlers";
 import { LocalRuntimeHost } from "../runtime/host/local-runtime-host";
@@ -51,11 +52,12 @@ const source: SessionRecord = {
 		},
 	},
 };
-const summary: MessageWithMetadata = {
-	role: "user",
-	content: "Summary of first run",
-	metadata: { kind: "compaction_summary" },
-};
+const summary: MessageWithMetadata = buildSummaryMessage({
+	summary: "Summary of first run",
+	fileOps: { readFiles: [], modifiedFiles: [] },
+	tokensBefore: 100,
+	userRunSpan: 1,
+});
 
 async function restore(
 	path: "hub" | "local",

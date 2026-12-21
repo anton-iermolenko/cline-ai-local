@@ -908,13 +908,10 @@ describe("createContextCompactionPrepareTurn", () => {
 		// request text plus the dropped-work summary for its turn's tool work
 		expect(texts).toHaveLength(2);
 		expect(texts[0]).toBe("request one");
-		expect(texts[1]).toContain("<SYSTEM_NOTICE>");
-		expect(texts[1]).toContain(
-			"Files read:\n/repo/webview/components/agent-sidebar.tsx:462-480",
-		);
-		expect(texts[1]).toContain(
-			"Files edited:\n/repo/webview/components/agent-sidebar.tsx:467-479",
-		);
+		expect(texts[1]).toContain("<workSummary>");
+		expect(texts[1]).toContain("cline://history/files.txt");
+		expect(texts[1]).not.toContain("Files read:");
+		expect(texts[1]).not.toContain("Files edited:");
 		// Kept assistant answers are not duplicated into the summaries.
 		expect(JSON.stringify(compacted)).not.toContain("Your recent responses");
 		expect(compacted[1].content).toBe("Done with the first request.");
@@ -1032,7 +1029,8 @@ describe("createContextCompactionPrepareTurn", () => {
 		const firstTexts = (
 			Array.isArray(compacted[1].content) ? compacted[1].content : []
 		).map((block) => (block.type === "text" ? block.text : ""));
-		expect(firstTexts[0]).toContain("Files read:\n/tmp/one.ts");
+		expect(firstTexts[0]).toContain("cline://history/files.txt");
+		expect(firstTexts[0]).not.toContain("/tmp/one.ts");
 		expect(firstTexts[0]).not.toContain("/tmp/two.ts");
 
 		// Tighter budget cutting inside the newest pair: the kept suffix
@@ -1187,7 +1185,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		expect(
 			firstPromptBlocks.filter(
 				(block) =>
-					block.type === "text" && block.text.includes("<SYSTEM_NOTICE>"),
+					block.type === "text" && block.text.includes("<workSummary>"),
 			),
 		).toHaveLength(1);
 		// Only the new turn was folded; the latest request stays untouched.
@@ -1196,12 +1194,11 @@ describe("createContextCompactionPrepareTurn", () => {
 			? secondPass[5].content
 			: [];
 		const newSummary = newPromptBlocks.find(
-			(block) =>
-				block.type === "text" && block.text.includes("<SYSTEM_NOTICE>"),
+			(block) => block.type === "text" && block.text.includes("<workSummary>"),
 		);
 		expect(
 			newSummary && newSummary.type === "text" ? newSummary.text : "",
-		).toContain("Files read:\n/tmp/b.ts");
+		).toContain("cline://history/files.txt");
 		expect(secondPass[6].metadata).toMatchObject({ compaction: "preserved" });
 		// Stats accumulate across passes instead of being overwritten.
 		expect(secondPass[0].metadata).toMatchObject({
@@ -1805,8 +1802,9 @@ describe("createContextCompactionPrepareTurn", () => {
 				? result.messages[0].content[0].text
 				: ""
 			: "";
-		expect(summaryContent).toContain("Context summary:");
-		expect(summaryContent).toContain("## Files");
+		expect(summaryContent).toContain('<contextSummary formatVersion="2"');
+		expect(summaryContent).toContain("cline://history/files.txt");
+		expect(summaryContent).not.toContain("## Files");
 		expect(result?.messages[1]).toEqual({
 			role: "user",
 			content: "Implement the change",

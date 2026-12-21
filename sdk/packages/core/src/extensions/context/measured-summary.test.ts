@@ -5,6 +5,7 @@ import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
 import { buildSummaryMessage, createTokenEstimator } from "./compaction-shared";
 import { summarizeMeasuredChunks } from "./measured-summary";
+import { normalizeSummary, savedHistoryNotes } from "./summary-format";
 
 const mocks = vi.hoisted(() => ({
 	count: vi.fn(),
@@ -155,7 +156,7 @@ describe("measured summary checkpoints", () => {
 		});
 	});
 	const source = (request: string) =>
-		request.split("<new_messages>\n")[1]?.split("\n</new_messages>")[0];
+		request.split("<newMessages>\n")[1]?.split("\n</newMessages>")[0];
 	it("summarizes independent whole history windows toward 16K and appends notes locally", async () => {
 		const options = input(),
 			original = JSON.stringify(options.context.messages);
@@ -166,7 +167,7 @@ describe("measured summary checkpoints", () => {
 			expect(source(requests[i])!.length).toBeLessThanOrEqual(16000);
 			expect(requests[i]).not.toContain("Old checkpoint evidence");
 			expect(requests[i]).not.toContain("UNIQUE-NOTE-");
-			expect(requests[i]).not.toContain("<saved_summary>");
+			expect(requests[i]).not.toContain("<savedSummary>");
 		}
 		for (let i = 0; i < 6; i++) {
 			const containing = requests.filter((r) =>
@@ -176,23 +177,21 @@ describe("measured summary checkpoints", () => {
 			expect(source(containing[0])).toContain(`END-${i}`);
 		}
 		const summary = result!.messages[0].metadata!.summary as string;
-		const sections = summary.split(
-			/\n\n### Next chronological history section \(round \d+\)\n\n/,
-		);
+		const sections = savedHistoryNotes(summary).map((note) => note.text);
 		expect(sections[0]).toContain("Old checkpoint evidence");
 		expect(sections).toHaveLength(requests.length + 1);
 		for (let i = 0; i < requests.length; i++)
 			expect(sections[i + 1]).toContain(`UNIQUE-NOTE-${i + 1}`);
 		for (let i = 0; i < requests.length; i++)
-			expect(sections[i + 1]).toContain(
-				`And these are all the notes from round ${i + 2}.`,
-			);
+			expect(savedHistoryNotes(summary)[i + 1].firstRound).toBe(i + 2);
 		const content = (result!.messages[0].content as { text: string }[])[0].text;
-		expect(content).toContain("oldest first");
-		expect(content.indexOf("End of summarized history.")).toBeGreaterThan(
+		expect(content).toContain('order="oldestFirst"');
+		expect(content.indexOf("</contextSummary>")).toBeGreaterThan(
 			content.lastIndexOf(`UNIQUE-NOTE-${requests.length}`),
 		);
-		expect(content).toContain("The messages below continue the investigation");
+		expect(content).toContain(
+			"The messages after this summary continue the conversation",
+		);
 		expect(JSON.stringify(options.context.messages)).toBe(original);
 	});
 	it("does not use assistant prefill, including on native vLLM", async () => {
@@ -217,8 +216,8 @@ describe("measured summary checkpoints", () => {
 		for (const [, messages] of mocks.generate.mock.calls) {
 			expect(messages).toHaveLength(1);
 			expect(messages[0].role).toBe("user");
-			expect(messages[0].content).toContain("<new_messages>");
-			expect(messages[0].content).not.toContain("<saved_summary>");
+			expect(messages[0].content).toContain("<newMessages>");
+			expect(messages[0].content).not.toContain("<savedSummary>");
 		}
 		expect(mocks.configs.every((c) => !c.continueAssistantMessage)).toBe(true);
 		expect(mocks.configs[0].maxOutputTokens).toBe(2400);
@@ -393,9 +392,11 @@ describe("measured summary checkpoints", () => {
 		).toBe(true);
 		const summary = result!.messages[0].metadata!.summary as string;
 		expect(summary).toContain("CAPPED evidence");
-		expect(summary).toContain(
-			"unfinished =\n```\n\nAnd these are all the notes from round 2.",
-		);
+		expect(
+			savedHistoryNotes(summary).some((note) =>
+				note.text.endsWith("unfinished ="),
+			),
+		).toBe(true);
 		expect(JSON.stringify(options.context.messages)).toBe(original);
 	});
 	it.each([
@@ -459,7 +460,7 @@ describe("measured summary checkpoints", () => {
 	});
 	it("keeps prior checkpoints verbatim below quota across repeated compactions", async () => {
 		const options = input();
-		let previous = "Old checkpoint retained verbatim.";
+		let previous = normalizeSummary("Old checkpoint retained verbatim.");
 		for (let round = 0; round < 3; round++) {
 			options.context.messages = [
 				buildSummaryMessage({
@@ -476,8 +477,8 @@ describe("measured summary checkpoints", () => {
 			expect(next.startsWith(previous)).toBe(true);
 			const content = (result!.messages[0].content as { text: string }[])[0]
 				.text;
-			expect(content.match(/End of summarized history\./g)).toHaveLength(1);
-			expect(next).not.toContain("End of summarized history.");
+			expect(content.match(/<contextSummary /g)).toHaveLength(1);
+			expect(next).not.toContain("<contextSummary ");
 			previous = next;
 		}
 	});
@@ -526,7 +527,7 @@ describe("measured summary checkpoints", () => {
 				"\n\n- NEWEST detail\n  - nested detail",
 		);
 		expect(final.length).toBeLessThan(4000);
-		expect(final).toContain("### Next chronological history section");
+		expect(final).toContain("<historySection ");
 		expect(
 			(result!.messages[0].content as { text: string }[])[0].text.length,
 		).toBeLessThanOrEqual(4000);
@@ -604,7 +605,11 @@ describe("measured summary checkpoints", () => {
 		expect(later[0].content).toContain(second);
 		expect(later[0].content).toContain(blocks[2]);
 		expect(result).toContain(final);
-		expect(result).toContain("rounds 1–3");
+		expect(savedHistoryNotes(result)[0]).toMatchObject({
+			firstRound: 1,
+			lastRound: 3,
+			mergeLevel: 2,
+		});
 	});
 
 	it("retries an oversized map response once and retains its full second output", async () => {
@@ -765,10 +770,10 @@ describe("measured summary checkpoints", () => {
 		const first = await runAgenticCompaction(options);
 		const summary = first!.messages[0].metadata!.summary as string;
 		expect(summary).toContain(
-			"### Next chronological history section (rounds 1 & 2)",
+			'<historySection firstRound="1" lastRound="2" mergeLevel="1">',
 		);
-		expect(summary).toContain("And these are all the notes from rounds 1 & 2.");
-		expect(summary).toContain("And these are all the notes from round 3.");
+		expect(savedHistoryNotes(summary)[0].lastRound).toBe(2);
+		expect(savedHistoryNotes(summary).at(-1)?.lastRound).toBe(3);
 		options.context.budget.request.summaryTokens = 16000;
 		options.context.messages = [
 			first!.messages[0],
@@ -778,8 +783,8 @@ describe("measured summary checkpoints", () => {
 		const second = await runAgenticCompaction(options);
 		const next = second!.messages[0].metadata!.summary as string;
 		expect(next.startsWith(summary)).toBe(true);
-		expect(next).toContain("And these are all the notes from rounds 1 & 2.");
-		expect(next).toContain("And these are all the notes from round 4.");
+		expect(savedHistoryNotes(next)[0].lastRound).toBe(2);
+		expect(savedHistoryNotes(next).at(-1)?.lastRound).toBe(4);
 	});
 	function balancedOptions(quota: number) {
 		const options = input();
@@ -837,8 +842,12 @@ describe("measured summary checkpoints", () => {
 			true,
 		);
 		const summary = result!.messages[0].metadata!.summary as string;
-		expect(summary).toContain("<!-- compaction-merge-level: 2 -->");
-		expect(summary).toContain("And these are all the notes from rounds 1–4.");
+		expect(summary).toContain('mergeLevel="2"');
+		expect(savedHistoryNotes(summary)[0]).toMatchObject({
+			firstRound: 1,
+			lastRound: 4,
+			mergeLevel: 2,
+		});
 		expect(
 			(result!.messages[0].content as { text: string }[])[0].text.length,
 		).toBeLessThanOrEqual(1300);
@@ -851,7 +860,7 @@ describe("measured summary checkpoints", () => {
 		);
 		expect(reductions).toHaveLength(1);
 		const firstSummary = first!.messages[0].metadata!.summary as string;
-		expect(firstSummary).toContain("<!-- compaction-merge-level: 1 -->");
+		expect(firstSummary).toContain('mergeLevel="1"');
 		options.context.messages = [
 			first!.messages[0],
 			{ role: "assistant", content: "Another new window." },
@@ -868,8 +877,12 @@ describe("measured summary checkpoints", () => {
 		expect(reductions[0]).toContain("SOURCE-D");
 		expect(reductions[0]).not.toContain("MERGED-AB");
 		const summary = second!.messages[0].metadata!.summary as string;
-		expect(summary).toContain("And these are all the notes from rounds 1 & 2.");
-		expect(summary).toContain("And these are all the notes from rounds 3 & 4.");
+		expect(savedHistoryNotes(summary)[0].lastRound).toBe(2);
+		expect(
+			savedHistoryNotes(summary).some(
+				(note) => note.firstRound === 3 && note.lastRound === 4,
+			),
+		).toBe(true);
 	});
 	it("does not generate after cancellation during counting", async () => {
 		const abort = new AbortController();
@@ -986,5 +999,5 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 	const content = (result!.messages[0].content as { text: string }[])[0].text;
 	expect(content.length).toBeLessThanOrEqual(4000);
 	expect(content).toContain("Verified field 13");
-	expect(content).toContain("End of summarized history.");
+	expect(content).toContain("</contextSummary>");
 });
