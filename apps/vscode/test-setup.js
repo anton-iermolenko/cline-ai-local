@@ -6,6 +6,19 @@ const mochaExportNames = Object.keys(require("mocha"))
 
 const baseUrl = path.resolve(__dirname)
 
+// The CommonJS integration host cannot import the ESM SDK. Keep its settings
+// facade responsive to the isolated files used by reporting tests.
+const testGlobalSettingsPath = () =>
+	process.env.CLINE_GLOBAL_SETTINGS_PATH ?? path.join(baseUrl, ".vscode-test", "shared-global-settings.json")
+const readTestGlobalSettings = () => {
+	try {
+		const settings = JSON.parse(fs.readFileSync(testGlobalSettingsPath(), "utf8"))
+		return settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {}
+	} catch {
+		return {}
+	}
+}
+
 const tsConfig = JSON.parse(fs.readFileSync(path.join(baseUrl, "tsconfig.json"), "utf-8"))
 
 /**
@@ -220,7 +233,13 @@ Module.prototype.require = function (id) {
 			resolveProviderConfig: async () => undefined,
 			getProviderConfigFields: () => [],
 			fetchClineRecommendedModels: async () => ({ recommended: [], free: [] }),
-			readGlobalSettings: () => ({ telemetryOptOut: false }),
+			readGlobalSettings: () => ({ telemetryOptOut: false, ...readTestGlobalSettings() }),
+			isLocalOnlyProvidersEnabledGlobally: () => readTestGlobalSettings().localOnlyProviders !== false,
+			setLocalOnlyProvidersEnabledGlobally: (enabled) => {
+				const settingsPath = testGlobalSettingsPath()
+				fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
+				fs.writeFileSync(settingsPath, JSON.stringify({ ...readTestGlobalSettings(), localOnlyProviders: enabled }))
+			},
 			setTelemetryOptOutGlobally: () => undefined,
 			prepareRemoteConfigCoreIntegration: () => undefined,
 			createDefaultExecutors: () => ({}),
