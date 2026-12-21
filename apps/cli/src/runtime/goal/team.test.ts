@@ -113,6 +113,12 @@ test("continues named workers, routes mail, and resets only the requested role",
 	expect(sent[2].sessionId).toBe(sent[0].sessionId);
 	expect(team.getSessionActor(sent[2].sessionId)?.label).toBe("front1");
 	expect(start).toHaveBeenCalledTimes(2);
+	// Reused sessions do not restart; cleanup guidance must reach every assignment.
+	for (const { prompt } of sent) {
+		expect(prompt).toContain("shut down the local development resources");
+		expect(prompt).toContain("Do not use broad process-name kills");
+		expect(prompt).toContain("unresolved cleanup must be reported as blocked");
+	}
 	expect(starts.get(sent[0].sessionId)?.systemPrompt).toContain(
 		"Your identity and responsibilities:",
 	);

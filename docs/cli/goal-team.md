@@ -128,6 +128,19 @@ Default to installing tools project-locally or in the role's tool directory;
 Python projects should use a virtual environment. Normal shell/MCP approvals follow startup
 policy; use `--auto-approve false` to request approvals.
 
+Before completing an assignment or handing control back, workers must gracefully
+stop their own dev/preview servers, watchers, background builds/tests, automation
+browsers and private database/container instances, using bounded commands, and
+verify shutdown. Record exact process/service identities and restart commands
+when starting resources. Preserve project files, database data and evidence.
+Never use broad process-name kills or stop shared services, other roles' work,
+the editor, Cline or its Hub. Leaving a resource running requires explicit
+coordinator approval and a recorded transfer with its next owner and stop/restart
+commands. Include cleanup verification, approved transfers and failures in
+`goal_report`; unresolved cleanup requires blocked. The coordinator checks this
+before accepting completion. These are actor instructions, not an automatic
+process reaper, and are repeated on every assignment, including resumed workers.
+
 The architect may choose shared/system-wide dependencies and records the version,
 location, setup commands and rationale in the architecture decision log. For a
 PostgreSQL project, evaluate a shared instance with a restricted login and separate

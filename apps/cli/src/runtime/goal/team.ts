@@ -53,6 +53,9 @@ function createGoalTool<Schema extends z.ZodType, Result>(definition: {
 
 const status = z.enum(["idle", "working", "done", "blocked", "interrupted"]);
 const note = z.string().trim().min(1).max(1600);
+
+const workerResourceCleanup = `Before completing an assignment or handing control back to coordinator, including goal_report with done or blocked, shut down the local development resources you started or explicitly own: dev/preview servers, watchers, background builds/tests, browser automation and private database/container instances. Track their exact PIDs/process groups, service/container IDs, ports and restart commands when launching them. Use graceful, bounded shutdowns and verify they stopped; preserve project files, database data and evidence.
+Target only your own resources. Do not use broad process-name kills or stop shared services, other roles' work, the editor, Cline or its Hub. Keep a resource running only with explicit coordinator approval and record its purpose, new owner, identity and stop/restart commands. Include cleanup verification, approved transfers and any shutdown failures in the handoff summary; unresolved cleanup must be reported as blocked.`;
 const actorLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,7}$/);
 const memberSchema = z.object({
 	sessionId: z.string(),
@@ -335,6 +338,7 @@ ${this.prompt}`;
 			"Use goal_task and goal_mission_log for the persistent shared board. Link [FEATURE], [BUG], [FIX] and [REVIEW] items to versioned requirements, defect reports and evidence. Route work through coordinator. Defects stay open until coordinator records verified closure or a documented disposition.",
 			"Creating a card with an assignee only queues it. Always set dependsOn to real task IDs (or [] for independent work), never just prose. Use goal_task action=update with taskId and reason to correct ownership/dependencies or return work to pending. Dispatch tracked work with goal_assign taskId: prerequisites are checked before dispatch and the card starts when the worker runs. Check role states separately from board ownership. Resume interrupted dirty worktrees with refresh=false; preserve their files and conversation.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
+			"Require workers to stop their owned development resources before handing back control and report cleanup verification. Approve any resource transfer explicitly, naming its next owner and stop/restart commands; route unresolved cleanup back to the owner before accepting completion.",
 			"Workers commit and merge their own role branches with goal_integrate. Route all role questions and feedback through the coordinator. Assign peer reviews of the integrated commits to the relevant specialists and send findings back to the author for correction.",
 			"Before the first assignment, commit the goal definition and .gitignore setup in the central repository, preserving unrelated edits. Keep the current goal file consolidated when the user changes scope. Verify the integrated result against the acceptance criteria before goal_finish. If blocked, say what is needed.",
 			this.plan.coordinator,
@@ -563,7 +567,7 @@ ${this.prompt}`;
 			createGoalTool({
 				name: "goal_report",
 				description:
-					"Finish this assignment. For done, changes must be committed and merged into the central repository. Report role-appropriate verification, integrated commit and deliverable paths, or name the blocker for the coordinator.",
+					"Finish this assignment after shutting down your owned development resources and verifying they stopped. Include cleanup verification, coordinator-approved resource transfers and shutdown failures in the summary; unresolved cleanup requires blocked. For done, changes must be committed and merged into the central repository. Report role-appropriate verification, integrated commit and deliverable paths, or name the blocker for the coordinator.",
 				inputSchema: z.object({
 					status: z.enum(["done", "blocked"]),
 					summary: note,
@@ -705,6 +709,7 @@ Use goal_task to read/create/claim shared board items. Use goal_mission_log for 
 Read the exact assigned inputs and revisions. Validate your deliverable with evidence appropriate to your role: source checks, product evaluation, visual inspection, experiments or software tests as applicable.
 Commit completed documents, assets or code and merge your branch with goal_integrate before reporting done. Resolve merge conflicts in your own worktree. Do not edit or switch the central checkout directly.
 Use goal_publish for optional evidence snapshots. Report the integrated commit, inputs reviewed, observations, remaining questions and deliverable paths with goal_report. A review may report findings without implementing fixes.
+${workerResourceCleanup}
 Read current repository state before work, especially after a restart. Historical instructions to use a separate clone or publish-only integration are superseded by this worktree workflow.`;
 				signal?.throwIfAborted();
 				await core.start({
@@ -773,6 +778,7 @@ Read current repository state before work, especially after a restart. Historica
 						existsSync(legacyCheckout)
 							? `A pre-worktree clone is preserved at ${legacyCheckout}. Inspect it for unfinished work relevant to this assignment; do not blindly overwrite newer central changes with old files.`
 							: undefined,
+						workerResourceCleanup,
 						`Assignment from coordinator: ${task}`,
 						boardTaskId
 							? `Board task: ${boardTaskId}. Already claimed for this dispatch. Record progress/evidence on this card; complete ordinary deliverables when review requirements are met. Notify coordinator for defect closure.`
