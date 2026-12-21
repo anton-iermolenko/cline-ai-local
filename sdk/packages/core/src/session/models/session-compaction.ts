@@ -4,6 +4,7 @@ import {
 	type MessageWithMetadata,
 } from "@cline/shared";
 import { z } from "zod";
+import { upgradeCompactionSummary } from "../../extensions/context/compaction-shared";
 import { attachContextMemory } from "../services/context-recovery";
 
 function isMessageWithMetadata(value: unknown): value is MessageWithMetadata {
@@ -160,7 +161,7 @@ export function createSessionCompactionState(input: {
 			? { source_last_message_key: sourceLastMessageKey }
 			: {}),
 		messages: attachContextMemory(
-			cloneMessages(input.compactedMessages),
+			cloneMessages(input.compactedMessages).map(upgradeCompactionSummary),
 			sourceMessages,
 		),
 		...(input.systemPrompt !== undefined
@@ -195,7 +196,9 @@ export function projectSessionCompactionState(
 		return undefined;
 	}
 
-	const compactedMessages = cloneMessages(state.messages);
+	const compactedMessages = cloneMessages(state.messages).map(
+		upgradeCompactionSummary,
+	);
 	// Older sidecars predate context memory. Reconstruct their immutable
 	// snapshot from the validated covered prefix, never from the live tail.
 	const snapshotMessages = compactedMessages.some(

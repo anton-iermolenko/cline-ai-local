@@ -1,9 +1,8 @@
 # Global rule supplements
 
-The six numbered files supplement Cline's default non-YOLO instructions. They
-do not restate its general Plan/Act contract, absolute-path requirement, tool
-batching, routine verification, or communication style. The Act prompt itself
-owns the balance between useful planning and prompt/context cost.
+The six numbered files supplement the active Act/Plan prompt or team-role definition. They apply to product, design, research, review, and implementation work. Software-specific requirements have explicit conditions; the rules do not turn every assignment into a coding task or override mode restrictions.
+
+Keep these supplements focused on operating preferences beyond the base prompt and tool contracts. Role responsibilities, tool-specific procedures, and project setup details belong with their owners.
 
 Install only `0[1-6]-*.md` as rules. This README is reference documentation;
 do not copy it into an active global rule directory. Copying rules alone does
@@ -33,15 +32,9 @@ which default text is used; check the prompt builder before relying on this map.
 | [01: Scope and authorization](01-scope-and-communication.md) | Latest corrections and continuing authorization, smallest complete scope, concrete need for added dependencies/refactors, and real permission boundaries. No separate communication-style override. |
 | [02: Workspace and evidence](02-workspace-and-evidence.md) | Host/container/VM/subsystem/remote distinctions; source versus installed/deployed copies; project knowledge maps; API evidence, privacy and focused repository research. |
 | [03: Setup and budgets](03-tools-and-edits.md) | Resolve prerequisites using the declared toolchain and lockfile; verify the actual execution shell; do not evade normal setup; keep complete generated calls within the model's output budget. No preference for obsolete MCP replacements or blanket same-file ban. |
-| [04: Recovery and continuity](04-recovery-and-continuity.md) | Explicit expert authorization and same-job continuation; focused failure recovery; preserve pending questions/working evidence; resume after compaction without repeating discovery. |
-| [05: Validation and delivery](05-validation-and-delivery.md) | Acceptance evidence rather than syntax alone; protect unrelated work; exact-worktree PR validation; local required checks; honest blockers and a clear stopping condition. |
-| [06: Documentation and recoverability](06-documentation-and-backups.md) | Stable entry instructions for cache reuse, authoritative feature documentation, privacy-safe recoverability, Git history instead of routine backups, and scratch cleanup. |
-
-Expert delegation is an additional MCP contract, not a stock Cline capability.
-Its [tool descriptions](../consult-expert/src/consult_expert/server.py) and
-[assignment contract](../consult-expert/src/consult_expert/contracts.py) supply
-the detailed workflow. Rule 04 preserves the user's explicit-authorization and
-continuation policy without copying the full tool manual.
+| [04: Recovery and continuity](04-recovery-and-continuity.md) | Focused failure recovery; preserve pending questions/working evidence; resume after compaction without repeating discovery. |
+| [05: Validation and delivery](05-validation-and-delivery.md) | Role-appropriate acceptance evidence; conditional software checks and exact-worktree PR validation; honest blockers and a clear stopping condition. |
+| [06: Documentation and recoverability](06-documentation-and-backups.md) | Accurate authoritative documentation, stable entry instructions, recoverability for unrelated content, Git history instead of routine backups, and scratch cleanup. |
 
 ## Same-file edits
 

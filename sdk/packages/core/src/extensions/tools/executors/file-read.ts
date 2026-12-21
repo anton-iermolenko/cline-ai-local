@@ -1,9 +1,11 @@
 import {
 	EVIDENCE_HISTORY_URI,
 	formatEvidenceHistory,
+	formatFileInventory,
 	formatUserHistory,
 	USER_HISTORY_URI,
 } from "../../../session/services/context-recovery";
+import { FILE_INVENTORY_URI } from "../../context/summary-format";
 /**
  * File Read Executor
  *
@@ -252,7 +254,11 @@ export function createFileReadExecutor(
 			128,
 			previewCap - 1024 - JSON.stringify(filePath).length,
 		);
-		if (filePath === USER_HISTORY_URI || filePath === EVIDENCE_HISTORY_URI) {
+		if (
+			filePath === USER_HISTORY_URI ||
+			filePath === EVIDENCE_HISTORY_URI ||
+			filePath === FILE_INVENTORY_URI
+		) {
 			context.signal?.throwIfAborted();
 			const getter = context.metadata?.readCanonicalHistory;
 			if (typeof getter !== "function")
@@ -261,7 +267,9 @@ export function createFileReadExecutor(
 				Readable.from([
 					filePath === USER_HISTORY_URI
 						? formatUserHistory(getter())
-						: formatEvidenceHistory(getter()),
+						: filePath === FILE_INVENTORY_URI
+							? formatFileInventory(getter())
+							: formatEvidenceHistory(getter()),
 				]),
 				includeLineNumbers,
 				start_line,

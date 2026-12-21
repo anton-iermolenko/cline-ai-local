@@ -16,7 +16,6 @@ import {
 	buildSummaryRequest,
 	DEFAULT_SUMMARY_MAX_OUTPUT_TOKENS,
 	type EstimateMessageTokens,
-	ensureFilesSection,
 	estimateTokens,
 	extractFileOps,
 	findCutIndex,
@@ -28,6 +27,7 @@ import {
 	serializeConversation,
 } from "./compaction-shared";
 import { summarizeMeasuredChunks } from "./measured-summary";
+import { normalizeSummary } from "./summary-format";
 import { generateSummary as generateSummaryOnce } from "./summary-generation";
 
 const MIN_AGENTIC_SUMMARY_INPUT_TOKENS = 1_024;
@@ -397,7 +397,7 @@ export async function runAgenticCompaction(options: {
 		return undefined;
 	}
 
-	const summary = ensureFilesSection(rawSummary, fileOps);
+	const summary = normalizeSummary(rawSummary);
 	const tokensBefore = messages.reduce(
 		(total, message) => total + options.estimateMessageTokens(message),
 		0,

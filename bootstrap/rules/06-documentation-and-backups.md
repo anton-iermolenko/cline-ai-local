@@ -1,13 +1,6 @@
 # Documentation and recoverability
 
-## Required behavior
-
-- Remove obsolete instructions and references when functionality is removed.
-- Preserve recoverability before overwriting/deleting external or untracked configuration that could contain unrelated content, or when the project requires it.
-- Keep frequently injected entry instructions, such as AGENTS.md, stable to preserve prompt-prefix cache reuse. Change them for stable, cross-cutting decisions or an explicit user request; put feature details, transient status, and work in progress in the appropriate feature document.
-
-## Default preferences
-
-- Keep technical and operating documents focused on current requirements, behavior, and unresolved limitations. Update the authoritative document instead of adding overlapping notes.
-- Use Git for tracked history. Avoid routine backups of tracked content, resolved-issue narratives, detailed change logs, and restoration chapters unless requested or required.
-- Clean up task-created scratch artifacts when their purpose is complete.
+- Update the authoritative documentation affected by the work and remove superseded instructions. Keep current requirements, behavior, and unresolved limitations together instead of adding overlapping notes.
+- Keep frequently injected entry instructions focused on stable, cross-cutting decisions. Put feature details and transient status in relevant documents. Prompt-cache stability is secondary to correcting inaccurate instructions.
+- Before overwriting or deleting external/untracked configuration that may contain unrelated content, preserve recoverability. Use Git for tracked history; avoid routine duplicate backups and resolved-issue narratives unless requested or required.
+- Remove task-created scratch artifacts when their purpose is complete.

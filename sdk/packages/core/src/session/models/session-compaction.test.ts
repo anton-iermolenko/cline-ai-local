@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildSummaryMessage } from "../../extensions/context/compaction-shared";
 import {
 	createSessionCompactionState,
 	deriveSessionCompactionState,
@@ -328,11 +329,12 @@ describe("compaction state copy boundaries", () => {
 		{ role: "user" as const, content: "second task" },
 		{ role: "assistant" as const, content: "second answer" },
 	];
-	const summary = {
-		role: "user" as const,
-		content: "first task summary",
-		metadata: { kind: "compaction_summary" },
-	};
+	const summary = buildSummaryMessage({
+		summary: "first task summary",
+		fileOps: { readFiles: [], modifiedFiles: [] },
+		tokensBefore: 100,
+		userRunSpan: 1,
+	});
 	const recoveredSummary = {
 		...summary,
 		metadata: {

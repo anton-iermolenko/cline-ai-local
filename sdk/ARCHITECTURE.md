@@ -1391,8 +1391,21 @@ remain in metadata, with only two recent human excerpts in the brief. Native inp
 counting uses the same projection. The brief reserves text budget before evidence
 trimming; rebuilding a request does not accumulate notices or mutate canonical history.
 
-The existing read_files tool accepts cline://history/user-inputs.txt and
-cline://history/evidence.txt with ordinary line ranges. Their callback is bound to the
+Summary format v2 uses camelCase XML: `contextSummary`, `historySection` with
+`firstRound`/`lastRound`/`mergeLevel` attributes, and `contextContinuity` with
+`humanInput` records. A format probe upgrades legacy Markdown windows and plain
+notes when a saved projection opens or is prepared; no model call or canonical
+history rewrite is needed. Recorded depths and spans survive conversion. Text
+is escaped once and repeated loads remain idempotent. Shortened request excerpts
+state their original character count; byte-budget enforcement keeps tags intact.
+The full historical file inventory stays in summary metadata/canonical activity,
+outside the prompt and summary quota. Notes retain only useful artifact references.
+
+The existing read_files tool accepts cline://history/user-inputs.txt,
+cline://history/evidence.txt and cline://history/files.txt with ordinary line ranges.
+The last resource exposes the full recognized read/edit inventory independently
+of the bounded source index, without claiming current file state or read coverage.
+Their callback is bound to the
 current runtime conversation, including after restore. Human inputs use reversible JSON
 string chunks; source references include prior read ranges and result hashes without
 claiming those details are currently visible or requesting a reread. No cross-session

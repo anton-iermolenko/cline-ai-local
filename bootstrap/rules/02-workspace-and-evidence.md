@@ -1,14 +1,7 @@
 # Workspace and evidence
 
-## Required behavior
-
-- Identify the actual target repository from the request and paths, even when Cline starts elsewhere. Read applicable AGENTS.md and required entry documents.
-- Identify the execution environment: host, container, virtual machine, subsystem, or remote system. Distinguish repository source, mounted/shared files, installed runtime, and deployment targets; verify which copy is authoritative for the task.
-- Before inferring API methods, parameters, limits, or failure causes, check the project's relevant API/workflow documentation and existing clients. When observed behavior contradicts them, verify the live version or implementation before expanding the investigation.
-- Keep credentials, raw exports, private payloads, and private evidence out of tool output, reports, and Git.
-
-## Default preferences
-
-- Follow the repository's knowledge map. When an entry document points to feature or area documents, read the relevant one and prefer it for current feature details.
-- For sustained repository research, reuse or create a full clone in a suitable workspace location. Inspect local source/history and the relevant branch, tag, or commit instead of repeatedly reading repository pages online.
-- Investigate the affected component; broaden the audit only for a concrete reason. Correct stale facts directly relevant to the work.
+- Identify the authoritative inputs and relevant versions. Follow applicable workspace instructions and their links to the area being investigated.
+- For repository or runtime work, verify the target repository and execution environment. Distinguish source, shared files, installed copies, and deployment targets.
+- When an API, workflow, or failure cause is uncertain, consult relevant documentation and existing usage. If observations contradict them, check the running version or implementation.
+- Keep investigation focused; broaden it for a concrete question. For sustained source/history research, reuse a suitable checkout or obtain the source needed instead of repeatedly browsing repository pages.
+- Minimize sensitive material in outputs and artifacts. Do not expose credentials or put private exports and evidence in Git; share only what the authorized task requires.
