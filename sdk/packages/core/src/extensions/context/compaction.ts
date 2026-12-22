@@ -32,6 +32,7 @@ import {
 	getMessageBuilderOptionsFromEnv,
 	MessageBuilder,
 } from "../../session/services/message-builder";
+import { repairMissingToolResults } from "../../session/services/tool-result-repair";
 import type {
 	CoreCompactionConfig,
 	CoreCompactionContext,
@@ -312,6 +313,15 @@ export function createContextCompactionPrepareTurn(
 
 	return async (context) => {
 		context.abortSignal.throwIfAborted();
+		// Plan cuts against the same repaired protocol used for provider requests.
+		// Keep typed follow-ups separate and preserve any unfinished trailing calls.
+		context = {
+			...context,
+			messages: repairMissingToolResults(context.messages, {
+				preservePendingTail: true,
+				mergeUserFollowups: false,
+			}),
+		};
 		const effectiveMode: CoreCompactionMode = context.overflowRecovery
 			? "overflow_recovery"
 			: mode;
