@@ -1,5 +1,17 @@
 # Changelog
 
+## AI Local 2026.12.12
+
+### Changed
+
+- Compaction checkpoints use camelCase XML boundaries with chronological ranges and merge levels. Existing summaries convert automatically in the working context while canonical history remains unchanged.
+- Truncated user-request excerpts include their original character counts when known. The complete file inventory is available on demand instead of being injected into every summary.
+- Supplemental rules are shorter and apply conditionally across engineering, product, design and research roles. Goal cleanup guidance uses worker and coordinator bullets under one rule heading.
+
+### Fixed
+
+- Historical tool calls without saved results no longer prevent compaction from folding later work. Compaction shares the normal request repair while preserving active trailing calls, recorded results and human follow-up metadata.
+
 ## AI Local 2026.12.8
 
 ### Added
