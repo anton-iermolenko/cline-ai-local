@@ -14,6 +14,9 @@ const client = new NodeHubClient({
 try {
 	await client.connect();
 	console.log(`connected under ${process.versions.bun ? "Bun" : "Node"}`);
+} catch (error) {
+	console.error(error instanceof Error ? error.stack : String(error));
+	process.exitCode = 1;
 } finally {
 	client.close();
 }

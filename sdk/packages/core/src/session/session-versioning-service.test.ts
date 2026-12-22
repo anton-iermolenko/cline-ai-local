@@ -483,10 +483,19 @@ describe("checkpoint restore compaction inheritance", () => {
 		content: "Summary of the first run",
 		metadata: { kind: "compaction_summary" },
 	};
-	const recoveredSummary = {
-		...summary,
-		metadata: {
+	const recoveredSummary = expect.objectContaining({
+		role: summary.role,
+		content: [
+			{
+				type: "text",
+				text: expect.stringContaining(
+					`\n${summary.content}\n</historySection>`,
+				),
+			},
+		],
+		metadata: expect.objectContaining({
 			...summary.metadata,
+			summary: expect.stringContaining(summary.content),
 			contextMemory: {
 				version: 1,
 				totalInputs: 1,
@@ -494,8 +503,8 @@ describe("checkpoint restore compaction inheritance", () => {
 				omittedInputs: false,
 				sources: [],
 			},
-		},
-	};
+		}),
+	});
 	const sourceState = createSessionCompactionState({
 		sourceMessages: messages.slice(0, 2),
 		compactedMessages: [summary],

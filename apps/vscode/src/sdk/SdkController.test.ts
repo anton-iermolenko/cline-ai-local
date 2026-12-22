@@ -604,7 +604,12 @@ describe("edit/regenerate compaction", () => {
 			...start.initialMessages,
 			{ role: "user", content: "edited newest" },
 		])
-		expect(projected?.map((m) => m.content)).toEqual(["First summary", "follow-up", "follow-up answer", "edited newest"])
+		expect(projected?.map((m) => m.content)).toEqual([
+			[{ type: "text", text: expect.stringContaining("\nFirst summary\n</historySection>") }],
+			"follow-up",
+			"follow-up answer",
+			"edited newest",
+		])
 		expect(JSON.stringify(start.initialCompactionState)).not.toContain("superseded")
 		expect(JSON.stringify(state)).toBe(before)
 		expect(sdkHost.readSessionCompactionState).toHaveBeenCalledWith("original")
