@@ -31,6 +31,7 @@ import {
 	validateAndReserveImageMedia,
 } from "@cline/shared";
 import { prepareToolResultPreview } from "./tool-result-cache";
+import { repairMissingToolResults } from "./tool-result-repair";
 
 export const DEFAULT_MAX_TOOL_RESULT_CHARS = 8_000;
 export const DEFAULT_MAX_FILE_CONTENT_CHARS = 50_000;
@@ -54,8 +55,6 @@ export const MESSAGE_BUILDER_LIMIT_ENV = {
 } as const;
 const READ_TOOL_NAMES = new Set(["read", "read_files"]);
 const OUTDATED_FILE_CONTENT = "[outdated - see the latest file content]";
-const MISSING_TOOL_RESULT_TEXT =
-	"Tool execution was interrupted before a result was produced.";
 const TRUNCATE_MARKER_DEFAULT = (n: number) =>
 	`\n\n...[truncated ${n} chars]...\n\n`;
 const TRUNCATE_MARKER_BUDGET = (n: number) =>
@@ -230,7 +229,7 @@ export class MessageBuilder {
 			this.countMessageTextBytes(messages) <=
 			this.maxTotalTextBytes - (hasRecovery ? noteBudget : 0);
 		this.commitOutdatedRewrites(messages);
-		const repairedMessages = this.addMissingToolResults(messages);
+		const repairedMessages = repairMissingToolResults(messages);
 
 		const prepared = repairedMessages.map((message) => {
 			if (!Array.isArray(message.content)) {
@@ -597,217 +596,6 @@ export class MessageBuilder {
 	private providerBoundEntryBytes(entry: unknown): number {
 		const providerBound = this.truncateNestedStrings(entry);
 		return utf8ByteLength(JSON.stringify(providerBound));
-	}
-
-	private addMissingToolResults(messages: Message[]): Message[] {
-		const existingToolResultIds = this.collectToolResultIds(messages);
-		const repaired: Message[] = [];
-		const pendingMissingToolCalls = new Map<string, string>();
-		let changed = false;
-
-		const flushMissing = () => {
-			if (pendingMissingToolCalls.size === 0) {
-				return;
-			}
-			pushRepairedMessage(
-				this.createMissingToolResultMessage(pendingMissingToolCalls),
-			);
-			pendingMissingToolCalls.clear();
-			changed = true;
-		};
-
-		const pushRepairedMessage = (message: Message) => {
-			const previous = repaired.at(-1);
-			if (this.shouldMergeUserAfterToolResults(previous, message)) {
-				repaired[repaired.length - 1] = {
-					...previous,
-					content: [
-						...previous.content,
-						...this.contentBlocksForUserMerge(message.content),
-					],
-				};
-				changed = true;
-				return;
-			}
-			repaired.push(message);
-		};
-
-		for (const message of messages) {
-			if (this.isToolResultOnlyMessage(message)) {
-				pushRepairedMessage(
-					this.appendMissingToolResults(message, pendingMissingToolCalls),
-				);
-				if (pendingMissingToolCalls.size > 0) {
-					pendingMissingToolCalls.clear();
-					changed = true;
-				}
-				continue;
-			}
-
-			if (Array.isArray(message.content)) {
-				const toolResults = message.content.filter(
-					(block): block is ToolResultContent => block.type === "tool_result",
-				);
-				const otherBlocks = message.content.filter(
-					(block) => block.type !== "tool_result",
-				);
-
-				if (toolResults.length > 0) {
-					const toolResultMessage = this.appendMissingToolResults(
-						{
-							...message,
-							role: "user",
-							content: toolResults,
-						},
-						pendingMissingToolCalls,
-					);
-					pushRepairedMessage(toolResultMessage);
-					if (pendingMissingToolCalls.size > 0) {
-						pendingMissingToolCalls.clear();
-					}
-					changed = true;
-				}
-
-				if (otherBlocks.length > 0 || toolResults.length === 0) {
-					if (toolResults.length === 0) {
-						flushMissing();
-					}
-					const nextMessage =
-						toolResults.length > 0
-							? {
-									...message,
-									content: otherBlocks,
-								}
-							: message;
-					pushRepairedMessage(nextMessage);
-					if (nextMessage.role === "assistant") {
-						this.trackMissingToolCalls(
-							nextMessage,
-							existingToolResultIds,
-							pendingMissingToolCalls,
-						);
-					}
-				}
-				continue;
-			}
-
-			flushMissing();
-			pushRepairedMessage(message);
-		}
-
-		flushMissing();
-		return changed ? repaired : messages;
-	}
-
-	private appendMissingToolResults(
-		message: Message,
-		pendingMissingToolCalls: ReadonlyMap<string, string>,
-	): Message {
-		if (pendingMissingToolCalls.size === 0 || !Array.isArray(message.content)) {
-			return message;
-		}
-		return {
-			...message,
-			role: "user",
-			content: [
-				...message.content,
-				...this.createMissingToolResultBlocks(pendingMissingToolCalls),
-			],
-		};
-	}
-
-	private shouldMergeUserAfterToolResults(
-		previous: Message | undefined,
-		next: Message,
-	): previous is Message & { content: ToolResultContent[] } {
-		return (
-			previous?.role === "user" &&
-			next.role === "user" &&
-			this.isToolResultOnlyMessage(previous) &&
-			this.contentBlocksForUserMerge(next.content).length > 0
-		);
-	}
-
-	private contentBlocksForUserMerge(
-		content: Message["content"],
-	): ContentBlock[] {
-		return typeof content === "string"
-			? content.length > 0
-				? [{ type: "text", text: content } satisfies TextContent]
-				: []
-			: content;
-	}
-
-	private collectToolResultIds(messages: Message[]): Set<string> {
-		const ids = new Set<string>();
-		for (const message of messages) {
-			if (!Array.isArray(message.content)) {
-				continue;
-			}
-			for (const block of message.content) {
-				if (block.type === "tool_result") {
-					ids.add(block.tool_use_id);
-				}
-			}
-		}
-		return ids;
-	}
-
-	private isToolResultOnlyMessage(message: Message): boolean {
-		return (
-			message.role === "user" &&
-			Array.isArray(message.content) &&
-			message.content.length > 0 &&
-			message.content.every((block) => block.type === "tool_result")
-		);
-	}
-
-	private trackMissingToolCalls(
-		message: Message,
-		existingToolResultIds: Set<string>,
-		pendingMissingToolCalls: Map<string, string>,
-	): void {
-		if (!Array.isArray(message.content)) {
-			return;
-		}
-		for (const block of message.content) {
-			if (block.type !== "tool_use" || existingToolResultIds.has(block.id)) {
-				continue;
-			}
-			pendingMissingToolCalls.set(block.id, block.name);
-		}
-	}
-
-	private createMissingToolResultMessage(
-		toolCalls: ReadonlyMap<string, string>,
-	): Message {
-		return {
-			role: "user",
-			content: this.createMissingToolResultBlocks(toolCalls),
-		};
-	}
-
-	private createMissingToolResultBlocks(
-		toolCalls: ReadonlyMap<string, string>,
-	): ToolResultContent[] {
-		return Array.from(toolCalls, ([toolUseId, toolName]) => ({
-			type: "tool_result",
-			tool_use_id: toolUseId,
-			name: toolName,
-			content: [
-				{
-					type: "text",
-					text: this.formatMissingToolResultText(toolName),
-				},
-			],
-			is_error: true,
-		}));
-	}
-
-	private formatMissingToolResultText(toolName: string): string {
-		return toolName
-			? `${MISSING_TOOL_RESULT_TEXT} Tool: ${toolName}.`
-			: MISSING_TOOL_RESULT_TEXT;
 	}
 
 	private resetIndexes(): void {

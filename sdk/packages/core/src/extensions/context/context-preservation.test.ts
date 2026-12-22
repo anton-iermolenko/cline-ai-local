@@ -4,11 +4,17 @@ import type {
 	ToolResultContent,
 } from "@cline/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createSessionCompactionState } from "../../session/models/session-compaction";
+import { MessageBuilder } from "../../session/services/message-builder";
 import type { CoreCompactionContext } from "../../types/config";
 import { runAgenticCompaction } from "./agentic-compaction";
 import { runBasicCompaction } from "./basic-compaction";
-import { createContextCompactionPrepareTurn } from "./compaction";
 import {
+	createCompactionStateAwarePrepareTurn,
+	createContextCompactionPrepareTurn,
+} from "./compaction";
+import {
+	buildSummaryMessage,
 	createTokenEstimator,
 	extractFileOps,
 	findCutIndex,
@@ -16,6 +22,7 @@ import {
 	serializeConversation,
 	summarizeToolActivity,
 } from "./compaction-shared";
+import { escapeXml } from "./summary-format";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), count: vi.fn() }));
 vi.mock("@cline/llms", () => ({
@@ -131,6 +138,102 @@ describe("task execution context survives compaction", () => {
 		});
 	});
 	it.each([
+		false,
+		true,
+	])("folds new history after an interrupted assignment (saved checkpoint: %s)", async (savedCheckpoint) => {
+		const latest = user(
+			"latest-human",
+			"Keep this exact instruction and finish the work.",
+			{
+				humanInput: true,
+				userRunSpan: 0,
+			},
+		);
+		const canonical = [
+			user("initial", "Earlier completed request."),
+			{ role: "assistant" as const, content: "Earlier completed answer." },
+			call("historical-assignment", "goal_assign", { role: "designer" }),
+			user("resumption", "Resume as coordinator.", { userRunSpan: 0 }),
+			call("verification", "run_commands", { commands: ["verify"] }),
+			result("verification", "UNCOMPACTED_HISTORY ".repeat(8000)),
+			latest,
+			{ role: "assistant" as const, content: "Recent progress." },
+		];
+		const before = JSON.stringify(canonical);
+		const state = savedCheckpoint
+			? createSessionCompactionState({
+					sourceMessages: canonical.slice(0, 2),
+					compactedMessages: [
+						buildSummaryMessage({
+							summary: "- Earlier work completed.",
+							fileOps: { readFiles: [], modifiedFiles: [] },
+							tokensBefore: 10000,
+							userRunSpan: 1,
+						}),
+					],
+				})
+			: undefined;
+		const saveState = vi.fn();
+		const compact = createContextCompactionPrepareTurn({
+			...providerConfig,
+			providerConfig,
+			compaction: {
+				enabled: true,
+				strategy: "agentic",
+				preserveRecentTokens: 1,
+			},
+		});
+		expect(compact).toBeDefined();
+		const prepare = createCompactionStateAwarePrepareTurn({
+			compact,
+			getState: () => state,
+			saveState,
+			prepareApiMessages: async (messages) =>
+				new MessageBuilder().buildForApi(messages),
+		});
+		const compacted = await prepare({
+			agentId: "coordinator",
+			conversationId: "repair-test",
+			parentAgentId: null,
+			iteration: 1,
+			messages: canonical,
+			apiMessages: new MessageBuilder().buildForApi(canonical),
+			systemPrompt: "Coordinate this work.",
+			tools: [],
+			abortSignal: new AbortController().signal,
+			model: {
+				id: "local",
+				provider: "openai-compatible",
+				info: providerConfig.knownModels.local,
+			},
+			countRequestInputTokens: async (messages) => ({
+				inputTokens: JSON.stringify(messages).includes("UNCOMPACTED_HISTORY")
+					? 72000
+					: 2000,
+				maxInputTokens: 73727,
+				maxOutputTokens: 8192,
+				contextWindow: 81920,
+				source: "tokenized",
+				fingerprint: "repair",
+				budgetRevision: "repair",
+				compactionBufferTokens: 2048,
+				serverBoundaryTokens: 1,
+			}),
+		});
+		expect(mocks.generate).toHaveBeenCalled();
+		const summaryRequests = JSON.stringify(mocks.generate.mock.calls);
+		expect(summaryRequests).toContain("UNCOMPACTED_HISTORY");
+		expect(summaryRequests).toContain("goal_assign");
+		expect(summaryRequests).toContain("interrupted before a result");
+		expect(JSON.stringify(compacted?.messages)).not.toContain(
+			"UNCOMPACTED_HISTORY",
+		);
+		expect(compacted?.messages.find((m) => m.id === latest.id)).toEqual(latest);
+		expect(saveState).toHaveBeenCalledTimes(1);
+		expect(saveState.mock.calls[0][1]).toBe(canonical);
+		expect(JSON.stringify(canonical)).toBe(before);
+	});
+	it.each([
 		user(
 			"steer",
 			"Remove the note, use unit tests, and update the PR checklist.",
@@ -216,7 +319,7 @@ describe("task execution context survives compaction", () => {
 			);
 		const first = basic(messages)!;
 		expect(text(first.messages)).toContain(
-			"LogSink = (msg: string) => unknown",
+			escapeXml("LogSink = (msg: string) => unknown"),
 		);
 		expect(text(first.messages)).toContain("CHECK_TYPES_EXIT=0");
 		expect(text(first.messages)).toContain("may still need committing");
@@ -226,7 +329,7 @@ describe("task execution context survives compaction", () => {
 			result("new", "large log ".repeat(1000)),
 		];
 		expect(text(basic(next)?.messages)).toContain(
-			"LogSink = (msg: string) => unknown",
+			escapeXml("LogSink = (msg: string) => unknown"),
 		);
 		expect(text(basic(next)?.messages)).toContain("CHECK_TYPES_EXIT=0");
 		expect(summarizeToolActivity(messages).editedFiles.join("\n")).toContain(
