@@ -1,5 +1,11 @@
 # Changelog
 
+## AI Local 2026.12.14
+
+### Fixed
+
+- Extension end-to-end tests wait for the sidebar application to render after state hydration before checking onboarding controls, avoiding premature failures on cold macOS launches.
+
 ## AI Local 2026.12.13
 
 ### Fixed

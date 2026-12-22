@@ -107,7 +107,15 @@ export class E2ETestHelper {
 		// loading progress bar.
 		const sidebarTimeoutMs = process.platform === "win32" ? 60_000 : 30_000
 		await E2ETestHelper.waitUntil(async () => (await findSidebarFrame()) !== null, sidebarTimeoutMs)
-		return (await findSidebarFrame()) || page.mainFrame()
+		const sidebar = await findSidebarFrame()
+		if (!sidebar) {
+			throw new Error("Cline sidebar detached before its application was ready")
+		}
+		// The frame title appears before React receives extension state. On cold
+		// macOS launches the document can stay blank longer than the 5s assertion
+		// budget. Wait for an interactive application control before yielding it.
+		await expect(sidebar.locator("#root").getByRole("button").first()).toBeVisible({ timeout: sidebarTimeoutMs })
+		return sidebar
 	}
 
 	public static async rmForRetries(path: PathLike, options?: RmOptions): Promise<void> {
