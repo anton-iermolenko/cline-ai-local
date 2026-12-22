@@ -1,5 +1,12 @@
 # Changelog
 
+## AI Local 2026.12.13
+
+### Fixed
+
+- Recovery and editor tests accept migrated XML checkpoints while continuing to verify canonical history, retained recent messages and human-input metadata.
+- Proxy tunnel test failures report TLS server and upstream connection errors without dumping minified runtime code.
+
 ## AI Local 2026.12.12
 
 ### Changed
