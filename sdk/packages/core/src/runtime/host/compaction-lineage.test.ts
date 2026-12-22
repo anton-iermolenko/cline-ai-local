@@ -21,10 +21,17 @@ const summary = {
 	content: "summary",
 	metadata: { kind: "compaction_summary" },
 };
-const recoveredSummary = {
-	...summary,
-	metadata: {
+const recoveredSummary = expect.objectContaining({
+	role: summary.role,
+	content: [
+		{
+			type: "text",
+			text: expect.stringContaining(`\n${summary.content}\n</historySection>`),
+		},
+	],
+	metadata: expect.objectContaining({
 		...summary.metadata,
+		summary: expect.stringContaining(summary.content),
 		contextMemory: {
 			version: 1,
 			totalInputs: 1,
@@ -32,8 +39,8 @@ const recoveredSummary = {
 			omittedInputs: false,
 			sources: [],
 		},
-	},
-};
+	}),
+});
 const dirs: string[] = [];
 afterEach(() => {
 	for (const dir of dirs.splice(0))

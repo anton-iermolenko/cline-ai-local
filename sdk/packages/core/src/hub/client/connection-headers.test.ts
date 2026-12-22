@@ -204,9 +204,13 @@ describe("NodeHubClient connection headers", () => {
 					type: "pkcs8",
 				}).export({ format: "pem", type: "pkcs8" });
 				const destinationUpgrades: IncomingMessage[] = [];
+				const connectionErrors: string[] = [];
 				const destinationServer = secure
 					? createHttpsServer({ cert: certificate, key })
 					: createServer();
+				destinationServer.on("tlsClientError", (error: Error) => {
+					connectionErrors.push(`TLS: ${error.message}`);
+				});
 				const hubServer = new WebSocketServer({ server: destinationServer });
 				servers.push(hubServer);
 				configureHubServer(hubServer, {
@@ -228,7 +232,10 @@ describe("NodeHubClient connection headers", () => {
 					// the tunnel may see a reset; a proxy treats that as the end of
 					// the tunnel, not an error.
 					clientSocket.on("error", () => upstream.destroy());
-					upstream.on("error", () => clientSocket.destroy());
+					upstream.on("error", (error) => {
+						connectionErrors.push(`Proxy upstream: ${error.message}`);
+						clientSocket.destroy();
+					});
 					upstream.once("connect", () => {
 						clientSocket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
 						if (head.length > 0) upstream.write(head);
@@ -262,7 +269,10 @@ describe("NodeHubClient connection headers", () => {
 					child.once("error", reject);
 					child.once("exit", resolve);
 				});
-				expect(exitCode, Buffer.concat(stderr).toString()).toBe(0);
+				expect(
+					exitCode,
+					[Buffer.concat(stderr).toString(), ...connectionErrors].join("\n"),
+				).toBe(0);
 				expect(Buffer.concat(stdout).toString()).toContain(
 					`connected under ${runtime}`,
 				);

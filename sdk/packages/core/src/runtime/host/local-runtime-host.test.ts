@@ -6988,7 +6988,14 @@ describe("LocalRuntimeHost", () => {
 		expect((await summarized.runPrepareTurn())?.messages).toMatchObject([
 			{
 				role: "user",
-				content: "earlier summary",
+				content: [
+					{
+						type: "text",
+						text: expect.stringContaining(
+							"\nearlier summary\n</historySection>",
+						),
+					},
+				],
 				metadata: {
 					kind: "compaction_summary",
 					contextMemory: {
