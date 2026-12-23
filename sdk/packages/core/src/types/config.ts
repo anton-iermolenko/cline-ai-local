@@ -76,6 +76,8 @@ export interface CoreCompactionBudget {
 		/** Dedicated summary output reservation, independent of normal turns. */
 		summaryTokens?: number;
 		hardCapTokens?: number;
+		/** Conservative calibration for locally estimated summary inputs. */
+		inputEstimationFactor?: number;
 		/** Fixed system-prompt, tool-definition, and request framing cost. */
 		overheadTokens: number;
 		thresholdRatio: number;

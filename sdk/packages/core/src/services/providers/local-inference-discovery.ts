@@ -74,6 +74,16 @@ export function parseLocalModelDefaults(
 		: undefined;
 	const thinking = record(raw.thinking);
 	const reasoning = record(caps.reasoning);
+	const supportedParameters = Array.isArray(raw.supported_parameters)
+		? raw.supported_parameters
+		: [];
+	if (supportedParameters.includes("tools")) controls.supportsTools = true;
+	if (
+		supportedParameters.some((value) =>
+			["reasoning", "reasoning_effort", "thinking"].includes(String(value)),
+		)
+	)
+		controls.supportsReasoning = true;
 	if (Array.isArray(reasoning.allowed_options))
 		controls.supportsReasoning = reasoning.allowed_options.some(
 			(v) => v !== "off",
@@ -155,6 +165,7 @@ export function parseLocalModelDefaults(
 		raw.max_output_tokens ??
 			raw.max_output_token_limit ??
 			raw.max_tokens ??
+			record(raw.top_provider).max_completion_tokens ??
 			params.max_tokens ??
 			params.n_predict ??
 			params.num_predict,
@@ -200,6 +211,12 @@ export async function discoverLocalInferenceModels(
 	const headers = {
 		...config.headers,
 		...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
+		...(config.providerId === "anthropic-compatible"
+			? {
+					"anthropic-version": "2023-06-01",
+					...(config.apiKey ? { "x-api-key": config.apiKey } : {}),
+				}
+			: {}),
 	};
 	const response = await fetcher(
 		config.providerId === "ollama"

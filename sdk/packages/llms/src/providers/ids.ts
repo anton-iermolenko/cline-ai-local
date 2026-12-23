@@ -16,6 +16,7 @@ export enum BUILT_IN_PROVIDER {
 	ELEVENLABS = "elevenlabs",
 	// OpenAI variants
 	OPENAI_COMPATIBLE = "openai-compatible",
+	ANTHROPIC_COMPATIBLE = "anthropic-compatible",
 	OPENAI_NATIVE = "openai-native",
 	OPENAI_CODEX = "openai-codex",
 	OPENAI_CODEX_CLI = "openai-codex-cli",

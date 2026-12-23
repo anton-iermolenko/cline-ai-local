@@ -33,6 +33,112 @@ type FakeChunk = Record<string, unknown>;
 
 const createHandlerMock = vi.fn();
 
+it.each([
+	"openai-compatible",
+	"anthropic-compatible",
+])("preserves context when a %s history summary fails", async (providerId) => {
+	createHandlerMock.mockReturnValue({
+		createMessage: () => {
+			throw new Error("summary service unavailable");
+		},
+	});
+	const messages: MessageWithMetadata[] = [
+		...Array.from({ length: 6 }, () => ({
+			role: "assistant" as const,
+			content: "evidence ".repeat(2000),
+		})),
+		{ role: "user", content: "Keep this instruction." },
+		{ role: "assistant", content: "Current response" },
+	];
+	const original = structuredClone(messages);
+	const prepare = createContextCompactionPrepareTurn({
+		providerId,
+		modelId: "generic",
+		providerConfig: {
+			providerId,
+			modelId: "generic",
+			maxOutputTokens: 8000,
+			localInference: { contextWindow: 40000, maxOutputTokens: 8000 },
+		},
+		compaction: { enabled: true, strategy: "agentic" },
+	})!;
+	await expect(
+		prepare({
+			agentId: "summary",
+			conversationId: "summary",
+			parentAgentId: null,
+			iteration: 1,
+			abortSignal: new AbortController().signal,
+			systemPrompt: "Instructions",
+			tools: [],
+			messages,
+			apiMessages: messages,
+			model: {
+				id: "generic",
+				provider: providerId,
+				info: { id: "generic", contextWindow: 40000, maxInputTokens: 32000 },
+			},
+		}),
+	).rejects.toThrow(
+		"Estimated summary compaction failed; original context was preserved",
+	);
+	expect(messages).toEqual(original);
+});
+
+describe.each([
+	"openai-compatible",
+	"anthropic-compatible",
+])("%s estimated profile budgets", (providerId) => {
+	it("uses the configured buffer instead of an extra percentage trigger", async () => {
+		const compact = vi.fn(async (_context: CoreCompactionContext) => undefined);
+		const messages: MessageWithMetadata[] = [
+			{ role: "assistant", content: "x".repeat(87000) },
+			{ role: "user", content: "Preserve the current instruction." },
+		];
+		const context = {
+			agentId: "budget",
+			conversationId: "budget",
+			parentAgentId: null,
+			iteration: 1,
+			abortSignal: new AbortController().signal,
+			systemPrompt: "Instructions",
+			tools: [],
+			messages,
+			apiMessages: messages,
+			model: {
+				id: "generic",
+				provider: providerId,
+				info: { id: "generic", contextWindow: 40000, maxInputTokens: 32000 },
+			},
+		};
+		const prepare = (bufferTokens?: number) =>
+			createContextCompactionPrepareTurn({
+				providerId,
+				modelId: "generic",
+				providerConfig: {
+					providerId,
+					modelId: "generic",
+					maxOutputTokens: 8000,
+					localInference: {
+						contextWindow: 40000,
+						maxOutputTokens: 8000,
+						compaction:
+							bufferTokens === undefined ? undefined : { bufferTokens },
+					},
+				},
+				compaction: { enabled: true, compact },
+			});
+		await prepare()!(context);
+		expect(compact).not.toHaveBeenCalled();
+		await prepare(4096)!(context);
+		expect(compact).toHaveBeenCalledTimes(1);
+		expect(compact.mock.calls[0][0].budget.request).toMatchObject({
+			triggerTokens: 27904,
+			hardCapTokens: 22570,
+		});
+	});
+});
+
 vi.mock("@cline/llms", () => ({
 	MODEL_COLLECTIONS_BY_PROVIDER_ID: {},
 	createHandlerAsync: (config: unknown) => createHandlerMock(config),

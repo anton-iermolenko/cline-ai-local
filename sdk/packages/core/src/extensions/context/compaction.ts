@@ -287,11 +287,17 @@ export function createContextCompactionPrepareTurn(
 		return undefined;
 	}
 
-	const localSettings = config.providerConfig?.localInference
-		? resolveLocalInferenceSettings(config.providerConfig.localInference)
-		: undefined;
 	const providerId =
 		config.providerId ?? config.providerConfig?.providerId ?? "";
+	const localSettings = config.providerConfig?.localInference
+		? resolveLocalInferenceSettings({
+				...config.providerConfig.localInference,
+				inputTokenCounting: hasLocalInferenceTokenCounter(
+					providerId,
+					config.providerConfig.localInference,
+				),
+			})
+		: undefined;
 	const isLocal =
 		isLocalHostingProvider(providerId) &&
 		(localSettings !== undefined ||
@@ -437,7 +443,8 @@ export function createContextCompactionPrepareTurn(
 				? resolveLocalModelBudget(
 						{
 							...localSettings,
-							compaction: localSettings.compaction,
+							inputTokenCounting: beforeMeasurement?.source === "tokenized",
+							compaction: { ...localSettings.compaction, bufferTokens: buffer },
 						},
 						{
 							contextWindow: beforeMeasurement?.contextWindow,
@@ -494,14 +501,20 @@ export function createContextCompactionPrepareTurn(
 			throw new Error(
 				"Compaction targetTokens must not exceed maxTargetTokens",
 			);
-		const requestTriggerTokens = beforeMeasurement
-			? Math.max(1, maxInputTokens - buffer)
-			: Math.min(
-					maxInputTokens * COMPACTION_TRIGGER_RATIO,
-					localBudget
-						? localBudget.inputCapTokens / underestimateFactor
-						: Infinity,
-				);
+		// Profile budgets reserve the configured counting margin exactly once.
+		// Estimated generic endpoints use the same trigger as native endpoints;
+		// their larger margin replaces the unrelated percentage threshold.
+		const requestTriggerTokens = localBudget
+			? Math.max(
+					1,
+					Math.min(
+						(rawMaxInputTokens - buffer) / underestimateFactor,
+						localBudget.inputCapTokens / underestimateFactor,
+					),
+				)
+			: beforeMeasurement
+				? Math.max(1, maxInputTokens - buffer)
+				: maxInputTokens * COMPACTION_TRIGGER_RATIO;
 		if (beforeMeasurement)
 			context.emitStatusNotice?.("input-token-count", {
 				kind: "input_token_count",
@@ -621,7 +634,18 @@ export function createContextCompactionPrepareTurn(
 			countRequestInputTokens: beforeMeasurement
 				? (messages: CoreCompactionContext["messages"]) =>
 						countRequest(messages)
-				: undefined,
+				: localBudget
+					? async (messages: CoreCompactionContext["messages"]) => ({
+							inputTokens: estimateRequestInputTokens({
+								systemPrompt: context.systemPrompt,
+								messages: new MessageBuilder(
+									getMessageBuilderOptionsFromEnv(),
+								).buildPreviewForApi(messages),
+								tools: context.tools,
+							}),
+							maxInputTokens: requestTriggerTokens,
+						})
+					: undefined,
 			agentId: context.agentId,
 			conversationId: context.conversationId,
 			parentAgentId: context.parentAgentId,
@@ -639,6 +663,7 @@ export function createContextCompactionPrepareTurn(
 					summaryTokens:
 						localBudget?.summaryTokens ?? userCompaction.summaryTokens,
 					hardCapTokens: localBudget ? maxResultTokens : undefined,
+					inputEstimationFactor: underestimateFactor,
 					overheadTokens: requestOverheadTokens,
 					thresholdRatio: requestTriggerTokens / maxInputTokens,
 					utilizationRatio:
@@ -701,7 +726,7 @@ export function createContextCompactionPrepareTurn(
 					) ??
 					localModelProfileConfig(
 						connection,
-						connection.localInference ?? {},
+						localSettings ?? {},
 						COMPACTION_MODEL_PROFILE_ID,
 					))
 				: undefined;
@@ -808,9 +833,10 @@ export function createContextCompactionPrepareTurn(
 				) {
 					throw error;
 				}
-				if (beforeMeasurement)
+				if (beforeMeasurement || localBudget)
 					throw new Error(
-						"Measured summary compaction failed; original context was preserved. " +
+						(beforeMeasurement ? "Measured" : "Estimated") +
+							" summary compaction failed; original context was preserved. " +
 							(error instanceof Error ? error.message : String(error)),
 						{ cause: error },
 					);
@@ -826,10 +852,56 @@ export function createContextCompactionPrepareTurn(
 			}
 		}
 
+		const estimatedSemantic =
+			!beforeMeasurement && localBudget && executedStrategy === "agentic";
+		if (estimatedSemantic) {
+			const candidateTokens = result?.messages?.length
+				? estimateRequestInputTokens({
+						systemPrompt: result.systemPrompt ?? context.systemPrompt,
+						messages: new MessageBuilder(
+							getMessageBuilderOptionsFromEnv(),
+						).buildPreviewForApi(result.messages),
+						tools: context.tools,
+					})
+				: undefined;
+			const latestPrompt = [...context.messages]
+				.reverse()
+				.find(isTurnStartMessage);
+			const protectsPrompt =
+				!latestPrompt ||
+				result?.messages.some(
+					(message) =>
+						message.role === latestPrompt.role &&
+						JSON.stringify(message.content) ===
+							JSON.stringify(latestPrompt.content),
+				);
+			const ceiling =
+				effectiveMode === "auto"
+					? maxResultTokens!
+					: Math.min(requestTargetTokens, maxResultTokens!);
+			if (
+				candidateTokens === undefined ||
+				!protectsPrompt ||
+				candidateTokens > ceiling ||
+				candidateTokens >= requestInputTokens
+			) {
+				if (
+					context.messages.length <= 1 &&
+					requestInputTokens <= requestTriggerTokens &&
+					effectiveMode !== "overflow_recovery"
+				)
+					return undefined;
+				throw new Error(
+					`Estimated summary compaction could not fit the request (${candidateTokens ?? requestInputTokens} tokens; cap ${Math.floor(ceiling)}). Original context was preserved.`,
+				);
+			}
+		}
+
 		// A declined summary is not a reason to send the same oversized request.
 		// Retry with a deterministic fold, including previously preserved output.
 		if (
 			!beforeMeasurement &&
+			!estimatedSemantic &&
 			!userCompaction?.compact &&
 			(effectiveMode === "auto" ||
 				(effectiveMode === "manual" &&

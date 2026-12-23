@@ -1,9 +1,15 @@
 import type { BasicLogger, MessageWithMetadata } from "@cline/shared";
+import {
+	DEFAULT_COMPACTION_BUFFER_TOKENS,
+	estimateRequestInputTokens,
+	hasLocalInferenceTokenCounter,
+} from "@cline/shared";
 import { createAgentModelFromConfig } from "../../services/llms/handler-factory";
 import type { ProviderConfig } from "../../types/provider-settings";
 import {
 	type FileOperationSummary,
 	formatSummaryContent,
+	resolveProviderMaxInputTokens,
 	resolveSummarizerConfig,
 	serializeMessage,
 } from "./compaction-shared";
@@ -80,6 +86,7 @@ export async function summarizeMeasuredChunks(options: {
 	messages: MessageWithMetadata[];
 	fileOps: FileOperationSummary;
 	summaryTokens: number;
+	inputEstimationFactor?: number;
 	previousSummary?: string;
 	signal: AbortSignal;
 	logger?: BasicLogger;
@@ -100,27 +107,64 @@ export async function summarizeMeasuredChunks(options: {
 			activeProviderConfig: base,
 			summaryTokens: output,
 		});
-	const counter = createAgentModelFromConfig(
-		{
-			providerId: base.providerId,
-			modelId: base.modelId,
-			providerConfig: configFor(cap),
-			systemPrompt: instruction,
-			tools: [],
-		},
-		undefined,
-	);
+	const model = base.modelInfo ?? base.knownModels?.[base.modelId];
+	const nativeCounting =
+		typeof model?.metadata?.inputTokenCountUrl === "string" ||
+		hasLocalInferenceTokenCounter(base.providerId, base.localInference);
+	const counter = nativeCounting
+		? createAgentModelFromConfig(
+				{
+					providerId: base.providerId,
+					modelId: base.modelId,
+					providerConfig: configFor(cap),
+					systemPrompt: instruction,
+					tools: [],
+				},
+				undefined,
+			)
+		: undefined;
+	const estimatedInputLimit = nativeCounting
+		? undefined
+		: resolveProviderMaxInputTokens(configFor(cap));
+	const margin =
+		base.localInference?.compaction?.bufferTokens ??
+		DEFAULT_COMPACTION_BUFFER_TOKENS;
+	const estimationFactor = options.inputEstimationFactor ?? 1;
+	if (!Number.isFinite(estimationFactor) || estimationFactor < 1)
+		throw new Error("Input estimation factor must be at least one");
+	if (!nativeCounting && (!Number.isSafeInteger(margin) || margin < 0))
+		throw new Error("Compaction bufferTokens must be a nonnegative integer");
+	if (
+		!nativeCounting &&
+		(estimatedInputLimit === undefined || estimatedInputLimit <= margin)
+	)
+		throw new Error(
+			"Maximum context size and counting margin leave no summarizer input capacity",
+		);
 	let inputAllowance: number | undefined;
 	const count = async (
 		input: string | ReturnType<typeof buildSummaryMessages>,
 	) => {
 		options.signal.throwIfAborted();
-		const measured = await counter.countInputTokens?.({
-			systemPrompt: instruction,
-			messages: (typeof input === "string"
+		const messages =
+			typeof input === "string"
 				? buildSummaryMessages({ request: input })
-				: input
-			).map((message, index) => ({
+				: input;
+		if (!nativeCounting) {
+			return {
+				inputTokens: estimateRequestInputTokens({
+					systemPrompt: instruction,
+					messages,
+					tools: [],
+				}),
+				maxInputTokens: Math.floor(
+					(estimatedInputLimit! - margin) / estimationFactor,
+				),
+			};
+		}
+		const measured = await counter!.countInputTokens?.({
+			systemPrompt: instruction,
+			messages: messages.map((message, index) => ({
 				id: `summary-count-${index}`,
 				createdAt: 0,
 				role: message.role,

@@ -129,7 +129,9 @@ export function LocalInferenceSettingsForm({
 		setError(undefined)
 		setFieldDrafts({})
 	}, [config?.localInferenceJson, config?.localInferenceModelId, config?.localInferenceScope, config?.localInferenceProfile])
-	const estimated = ["ollama", "lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
+	const estimated = ["ollama", "lmstudio", "litellm", "openai", "openai-compatible", "anthropic-compatible"].includes(
+		config?.providerId ?? "",
+	)
 	const generic = ["lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const profile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
@@ -161,7 +163,7 @@ export function LocalInferenceSettingsForm({
 		if (disabled || !config?.localInferenceModelId) return
 		setError(undefined)
 		try {
-			next = applyLocalModelProfile(next, profile)
+			next = applyLocalModelProfile({ ...(estimated ? { inputTokenCounting: false } : {}), ...next }, profile)
 			resolveLocalModelBudget(next)
 			setSaving(true)
 			await write({
@@ -467,13 +469,19 @@ export function LocalInferenceSettingsForm({
 						(estimated || effective.inputTokenCounting === false
 							? DEFAULT_COMPACTION_BUFFER_TOKENS
 							: DEFAULT_NATIVE_COMPACTION_BUFFER_TOKENS),
-					"Adjustment if preflight and final token counts differ.",
+					estimated || effective.inputTokenCounting === false
+						? "Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."
+						: "Adjustment if preflight and final token counts differ.",
 				)}
 				<h4>Sampling & penalties</h4>
 				<div style={grid}>
 					{samplingFields
 						.filter(([key]) => config?.providerId !== "omlx" || ["temperature", "topP", "topK"].includes(key))
-						.filter(([key]) => !["qengine", "ninfer"].includes(config?.providerId ?? "") || key !== "repeatPenalty")
+						.filter(([key]) =>
+							config?.providerId === "anthropic-compatible"
+								? ["temperature", "topP", "topK"].includes(key)
+								: !["qengine", "ninfer"].includes(config?.providerId ?? "") || key !== "repeatPenalty",
+						)
 						.map(([key, label]) => numeric(key, label, effective[key]))}
 				</div>
 				<h4 style={{ marginTop: 32 }}>Model capabilities</h4>

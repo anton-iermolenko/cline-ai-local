@@ -8,6 +8,7 @@ export type ApiProvider =
 	| "qengine"
 	| "ninfer"
 	| "anthropic"
+	| "anthropic-compatible"
 	| "claude-code"
 	| "openrouter"
 	| "bedrock"

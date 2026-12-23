@@ -1,12 +1,16 @@
 # Lossy hierarchical compaction in Cline / AI Local
 
-Cline / AI Local keeps a bounded working context for long coding and research sessions. Its native counted **agentic** path builds chronological summaries of older exchanges and progressively consolidates them. Recent original messages and the latest human instruction remain alongside those notes. CLI and VS Code use the same SDK implementation.
+Cline / AI Local keeps a bounded working context for long coding and research sessions. Its shared **agentic** path builds chronological summaries of older exchanges and progressively consolidates them. Recent original messages and the latest human instruction remain alongside those notes. CLI and VS Code use the same SDK implementation.
 
 This is **lossy semantic compression of working context**. A summary cannot preserve every observation, exact quotation, failed attempt or reasoning step. The canonical recorded transcript is retained separately; shrinking what the model receives does not delete that transcript. Retained source history and faithful model recall are different properties.
 
-This guide describes the measured path used with native ninfer-all, QEngine, Seppia, oMLX, vLLM and llama.cpp input counting, or a compatible configured counter. Agentic is the default strategy, but disabling counting or selecting Basic changes the algorithm. The balanced hierarchy described here is not a promise about every provider or compaction mode.
+This guide describes the measured path used with native ninfer-all, QEngine, Seppia, oMLX, vLLM and llama.cpp input counting, or a compatible configured counter. Configured Local-Only providers also use this hierarchy with local estimates when no counter is declared. OpenAI Compatible and Anthropic Compatible use the same windows and balanced merges without requiring a server counting endpoint. Selecting Basic changes the algorithm.
 
 ## How the context budget is calculated
+
+OpenAI Compatible generates through `/v1/chat/completions`; Anthropic Compatible generates through `/v1/messages`. Enter the server's `/v1` base URL and its model ID. Both retain Default, Profile 1 and Compaction (Non-Thinking) settings per server/model. A known context size is required, either reported by discovery or entered manually. Generic endpoints estimate complete requests locally and read actual usage from responses; choosing Anthropic Compatible does not assume that `/messages/count_tokens` exists.
+
+Estimated requests reserve a configurable **2,048-token counting margin** by default, compared with 128 tokens for native preflight counting. Change **Advanced settings → Counting margin (tokens)** per model/profile to cover server tokenizer and formatting differences. The trigger is context minus output and this margin, with no additional 90% trigger for profile budgets. Summary windows and retry conversations also reserve the margin before generation. Prior response usage that demonstrates undercounting conservatively reduces subsequent chat and summary input allowances. The margin reduces overflow risk; it cannot guarantee agreement with a remote tokenizer.
 
 ![Context allocation and thresholds for an illustrative 100,000-token native model request.](../assets/docs/context-budget.png)
 
@@ -47,14 +51,14 @@ higher-level summaries as newer records are added. For example, merge A+B+C and
 D+E+F before merging those summaries with a newer record. A deeper level means
 another summarization pass, not a measured amount of information loss.
 
-The measured implementation follows this sequence:
+The shared measured/estimated implementation follows this sequence:
 
 1. **Choose a retention boundary.** Account for system/tool overhead, the summary reservation, the latest human instruction and the recent suffix. Preview the prepared request and adjust whole-exchange boundaries before asking the summarizer to write notes.
 2. **Map newly folded history.** Partition it into intact messages and associated tool calls/results. A map request receives only its own historical window. Earlier summaries stay in local orchestration state; they are not supplied as assistant prefill or repeated with every new window.
 3. **Append independent notes.** Each generated window becomes a level-zero record with a chronological round number. If the old checkpoint plus new records fits the total history quota, preserve the old checkpoint and append the additions. It need not be rewritten on every compaction.
 4. **Consolidate only under pressure.** If the rendered checkpoint exceeds its quota, merge three adjacent chronological records without splitting existing notes into smaller sections. Prefer the oldest triple at the lowest equal merge level. If no equal-level triple remains, choose the shallowest adjacent triple as a fallback. A final remainder of two records merges as a pair; a lone record is reduced whole. Existing binary-merge checkpoints retain their recorded spans and depths.
 5. **Record the resulting depth.** A merged record spans its children's first and last rounds and receives `max(source merge levels) + 1`. Repeat only until the checkpoint fits. An oversized second response remains intact and can participate in a later adjacent merge within the same bounded work limits. This spreads repeated compression across available shallow records instead of constantly rewriting one ever-older rolling summary.
-6. **Admit the complete result.** Recount the actual prepared request, including the protected prompt, recent messages and wrappers. The final request must satisfy the live allowance and applicable compaction cap before replacing the working projection.
+6. **Admit the complete result.** Recount the prepared request, or estimate it locally when no server counter is declared, including the protected prompt, recent messages and wrappers. The final request must satisfy the live allowance and applicable compaction cap before replacing the working projection.
 
 The hierarchy is a sequence of active notes carrying spans and depth metadata. It is not a full persistent tree exposing every intermediate summary as a node the model can expand. Older original material remains in canonical session history.
 
@@ -82,7 +86,7 @@ These limits are implementation bounds, not recommended values for every model. 
 
 Automatic measured compaction can accept a semantic checkpoint above the preferred target when it still fits the derived hard cap and leaves the required growth reserve. A strict manual target has different admission requirements. A preferred size is therefore not a guarantee of an exact token count after compaction.
 
-If counting disappears, its input allowance changes during the operation, an intact exchange, block group or retry conversation cannot fit, bounded consolidation cannot reach the quota, or a candidate fails admission, the measured agentic path preserves the original working context and reports failure. A single non-shrinking merge is not an immediate failure. It does not silently replace a failed semantic checkpoint with a destructive deterministic fold. Basic and estimated fallback paths have their own policies.
+If counting disappears, its input allowance changes during the operation, an intact exchange, block group or retry conversation cannot fit, bounded consolidation cannot reach the quota, or a candidate fails admission, the shared agentic path preserves the original working context and reports failure. A single non-shrinking merge is not an immediate failure. It does not silently replace a failed semantic checkpoint with a destructive deterministic fold. Explicit Basic and overflow-recovery modes retain their own policies.
 
 ## Rediscovery brings useful detail back into recent context
 

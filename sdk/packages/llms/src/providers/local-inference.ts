@@ -29,9 +29,16 @@ export function normalizeLocalInferenceRequest(
 	settings: LocalInferenceSettings,
 	continueAssistantMessage = false,
 ): Record<string, unknown> {
-	settings = resolveLocalInferenceSettings(settings);
+	settings = resolveLocalInferenceSettings({
+		...settings,
+		inputTokenCounting: hasLocalInferenceTokenCounter(engine, settings),
+	});
 	resolveLocalModelBudget(settings);
-	if (engine === "seppia" || engine === "omlx")
+	if (
+		engine === "seppia" ||
+		engine === "omlx" ||
+		engine === "anthropic-compatible"
+	)
 		return normalizeCountedMessagesRequest(body, engine, settings);
 	if (engine === "ollama") return normalizeOllamaRequest(body, settings);
 	const out = { ...body };
@@ -230,7 +237,13 @@ export function createLocalInferenceFetch(
 				: new Request(String(input), init);
 		if (
 			!new URL(request.url).pathname.endsWith(
-				["qengine", "ninfer", "seppia", "omlx"].includes(options.engine ?? "")
+				[
+					"qengine",
+					"ninfer",
+					"seppia",
+					"omlx",
+					"anthropic-compatible",
+				].includes(options.engine ?? "")
 					? "/messages"
 					: options.engine === "ollama"
 						? "/chat"

@@ -1,5 +1,8 @@
 import type { BasicLogger } from "@cline/shared";
-import { hasLocalInferenceTokenCounter } from "@cline/shared";
+import {
+	hasLocalInferenceTokenCounter,
+	isLocalHostingProvider,
+} from "@cline/shared";
 import { countUserRunMessages } from "../../session/user-run-messages";
 import type {
 	CoreCompactionContext,
@@ -230,6 +233,8 @@ export async function runAgenticCompaction(options: {
 		summarizerProviderConfig.modelInfo ??
 		summarizerProviderConfig.knownModels?.[summarizerProviderConfig.modelId];
 	if (
+		(isLocalHostingProvider(summarizerProviderConfig.providerId) &&
+			summarizerProviderConfig.localInference !== undefined) ||
 		typeof summaryInfo?.metadata?.inputTokenCountUrl === "string" ||
 		hasLocalInferenceTokenCounter(
 			summarizerProviderConfig.providerId,
@@ -243,6 +248,8 @@ export async function runAgenticCompaction(options: {
 			messages: newMessagesToFold,
 			previousSummary,
 			summaryTokens: summaryReserveTokens,
+			inputEstimationFactor:
+				options.context.budget.request.inputEstimationFactor,
 			fileOps,
 			signal: options.context.abortSignal ?? new AbortController().signal,
 			logger: options.logger,
