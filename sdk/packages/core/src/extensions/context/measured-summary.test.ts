@@ -155,6 +155,96 @@ describe("measured summary checkpoints", () => {
 			yield { type: "done", success: true };
 		});
 	});
+	it.each([
+		"openai-compatible",
+		"anthropic-compatible",
+	])("uses the history-window flow for %s without a remote counter", async (providerId) => {
+		const options = input();
+		const result = await runAgenticCompaction({
+			...options,
+			providerConfig: {
+				providerId,
+				modelId: "generic",
+				maxOutputTokens: 8000,
+				localInference: {
+					contextWindow: 40000,
+					maxOutputTokens: 8000,
+					inputTokenCounting: false,
+				},
+			},
+			context: {
+				...options.context,
+				messages: [
+					...Array.from({ length: 4 }, (_, i) => ({
+						role: "assistant" as const,
+						content: `WINDOW-${i} ` + "evidence ".repeat(3500),
+					})),
+					{ role: "user", content: "Keep my current instruction verbatim." },
+					{ role: "assistant", content: "Latest live response" },
+				],
+			},
+		});
+		expect(mocks.count).not.toHaveBeenCalled();
+		expect(mocks.generate.mock.calls.length).toBeGreaterThan(1);
+		expect(
+			generationRequests().every((request) =>
+				request.includes("<newMessages>"),
+			),
+		).toBe(true);
+		expect(
+			result?.messages.some(
+				(message) =>
+					message.content === "Keep my current instruction verbatim.",
+			),
+		).toBe(true);
+		expect(JSON.stringify(result?.messages)).toContain("historySection");
+		expect(
+			mocks.configs.every(
+				(config) =>
+					config.thinking === false &&
+					config.localInference.inputTokenCounting === false,
+			),
+		).toBe(true);
+	});
+	it("reserves the configured estimate buffer before sending an intact summary window", async () => {
+		const options = {
+			providerConfig: {
+				providerId: "anthropic-compatible",
+				modelId: "generic",
+				maxOutputTokens: 1000,
+				localInference: {
+					contextWindow: 10000,
+					maxOutputTokens: 1000,
+					inputTokenCounting: false,
+					compaction: { bufferTokens: 8000 },
+				},
+			},
+			messages: [
+				{ role: "assistant" as const, content: "evidence ".repeat(1000) },
+			],
+			fileOps: { readFiles: [], modifiedFiles: [] },
+			summaryTokens: 1000,
+			signal: new AbortController().signal,
+		};
+		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(
+			"intact message/tool exchange",
+		);
+		expect(mocks.generate).not.toHaveBeenCalled();
+		expect(mocks.count).not.toHaveBeenCalled();
+		await expect(
+			summarizeMeasuredChunks({
+				...options,
+				providerConfig: {
+					...options.providerConfig,
+					localInference: {
+						...options.providerConfig.localInference,
+						compaction: { bufferTokens: 2048 },
+					},
+				},
+			}),
+		).resolves.toContain("historySection");
+		expect(mocks.count).not.toHaveBeenCalled();
+	});
 	const source = (request: string) =>
 		request.split("<newMessages>\n")[1]?.split("\n</newMessages>")[0];
 	it("summarizes independent whole history windows toward 16K and appends notes locally", async () => {

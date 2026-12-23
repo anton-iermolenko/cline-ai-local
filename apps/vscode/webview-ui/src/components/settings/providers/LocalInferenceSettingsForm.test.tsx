@@ -298,15 +298,27 @@ it("explains counting discrepancies and shows the larger default without preflig
 		/>,
 	)
 	expect(screen.getByLabelText("Counting margin (tokens)")).toHaveValue(2048)
-	expect(screen.getByText("Adjustment if preflight and final token counts differ.")).toBeInTheDocument()
+	expect(
+		screen.getByText("Tokens reserved in case the server counts more input than the local estimate. Default: 2,048."),
+	).toBeInTheDocument()
 	expect(screen.queryByText("Counting margin (tokens)")).not.toBeInTheDocument()
 })
 
 describe("provider-specific local controls", () => {
-	it.each(["ollama", "lmstudio", "litellm", "openai"])("shows estimated counting for %s", (providerId) => {
+	it.each([
+		"ollama",
+		"lmstudio",
+		"litellm",
+		"openai",
+		"anthropic-compatible",
+	])("shows estimated counting for %s", (providerId) => {
 		render(<LocalInferenceSettingsForm config={{ ...config(), providerId }} selectedModelId="A" write={vi.fn()} />)
 		expect(screen.getByText(/estimated; 2,048 tokens per image/)).toBeInTheDocument()
-		if (providerId === "ollama") expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
+		if (providerId === "anthropic-compatible") {
+			expect(screen.getByLabelText("Counting margin (tokens)")).toHaveValue(2048)
+			expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
+			expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
+		} else if (providerId === "ollama") expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
 		else expect(screen.getByLabelText("Thinking request format")).toBeEnabled()
 	})
 	it("offers ninfer history preservation and native counting", () => {

@@ -107,7 +107,7 @@ function streamResponse() {
 	);
 }
 function createFixture(
-	providerId: "ninfer" | "seppia" | "omlx",
+	providerId: "ninfer" | "seppia" | "omlx" | "anthropic-compatible",
 	options: {
 		count?: unknown;
 		status?: number;
@@ -177,6 +177,45 @@ function createFixture(
 	};
 }
 afterEach(() => vi.unstubAllEnvs());
+
+describe("generic Anthropic-compatible Messages", () => {
+	it("does not call an unavailable counter, streams Messages and preserves actual usage", async () => {
+		const { model, calls } = createFixture("anthropic-compatible", {
+			apiKey: "proxy-key",
+		});
+		expect(await model.countInputTokens!(request)).toBeUndefined();
+		expect(calls).toHaveLength(0);
+		const events = [];
+		for await (const event of await model.stream(request)) events.push(event);
+		expect(calls.map((call) => call.url)).toEqual([`${baseUrl}/messages`]);
+		expect(calls[0].headers.get("authorization")).toBe("Bearer proxy-key");
+		expect(calls[0].body).toMatchObject({
+			model: "fixture",
+			max_tokens: 8000,
+			thinking: { type: "enabled", budget_tokens: 2048 },
+		});
+		expect(calls[0].body).not.toHaveProperty("chat_template_kwargs");
+		expect(JSON.stringify(calls[0].body)).toContain("tool_result");
+		expect(JSON.stringify(calls[0].body)).toContain("image/png");
+		expect(events).toContainEqual(
+			expect.objectContaining({
+				type: "usage",
+				usage: expect.objectContaining({ inputTokens: 1234, outputTokens: 7 }),
+			}),
+		);
+	});
+	it("uses the non-thinking compaction profile on the Messages route", async () => {
+		const { model, calls } = createFixture("anthropic-compatible", {
+			profileId: "p2",
+		});
+		for await (const _event of await model.stream(request)) {
+			/* consume stream */
+		}
+		expect(calls).toHaveLength(1);
+		expect(calls[0].body?.thinking).toEqual({ type: "disabled" });
+		expect(calls[0].body).not.toHaveProperty("reasoning_effort");
+	});
+});
 describe.each([
 	"ninfer",
 	"seppia",

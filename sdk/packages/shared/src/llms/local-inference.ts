@@ -152,6 +152,7 @@ export function isLocalHostingProvider(provider: string): boolean {
 		"lmstudio",
 		"litellm",
 		"openai-compatible",
+		"anthropic-compatible",
 		"openai",
 	].includes(provider);
 }
@@ -165,7 +166,8 @@ export type LocalInferenceEngine =
 	| "ollama"
 	| "lmstudio"
 	| "litellm"
-	| "openai-compatible";
+	| "openai-compatible"
+	| "anthropic-compatible";
 export function localInferenceEngine(
 	provider: string,
 ): LocalInferenceEngine | undefined {

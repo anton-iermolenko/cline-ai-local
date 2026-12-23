@@ -16,6 +16,7 @@ const KNOWN_API_PROVIDERS = {
 	qengine: true,
 	ninfer: true,
 	anthropic: true,
+	"anthropic-compatible": true,
 	"claude-code": true,
 	openrouter: true,
 	bedrock: true,

@@ -1351,7 +1351,7 @@ effect when constructing child tools. Inherited runtime hooks are unchanged.
 
 Core merges local model limits/pricing through the shared provider registry. Providers with `ModelInfo.metadata.inputTokenCountUrl` can count a candidate through the real AI SDK serializer using `AgentModel.countInputTokens`. Count-only transports never submit inference or execute tools. The native local adapter counts its normalized body with llama-server's `/v1/chat/completions/input_tokens`, verifies running capacity, and guards final submission.
 
-Core recounts compaction candidates using an independent message-builder preview before committing a sidecar. Tokenized input uses a configurable fixed compaction buffer (2048 by default), separate from completion reservation and server boundary slack. Estimated providers retain their existing percentage trigger. `input-token-count` is observational status, not provider usage or cost. Doctor reports the installed SDK fingerprint and running hub fingerprint because daemon code can differ from the client even at the same semver.
+Core recounts compaction candidates using an independent message-builder preview before committing a sidecar. Native tokenized input uses a configurable fixed compaction buffer (128 by default), separate from completion reservation and server boundary slack. Configured Local-Only profile budgets use the same input trigger and history-window compactor with a 2,048-token default margin when counts are estimated. Other provider paths retain their existing percentage trigger. Locally estimated summary windows and retry conversations reserve the configured margin and apply any conservative prior-usage calibration. `input-token-count` is observational status, not provider usage or cost. Doctor reports the installed SDK fingerprint and running hub fingerprint because daemon code can differ from the client even at the same semver.
 
 ## Compaction state during checkpoint restore
 
@@ -1508,3 +1508,5 @@ guard and queue session rebuilds; CLI consumes the same stored active settings.
 Native profiles carry model-specific compaction policy so a prior model's global
 limits do not leak into a newly selected model. See the local-inference provider
 guide for UI and endpoint contracts.
+
+OpenAI Compatible and Anthropic Compatible share the server/model profile controls and agentic history hierarchy. Their generation protocols remain distinct: Chat Completions and Messages. Generic Anthropic endpoints use typed thinking/output controls and proxy authentication without declaring a native counting API. Native counter failures never switch to estimates. Estimated semantic checkpoint failures preserve the original working projection; explicit Basic and overflow recovery remain separate policies.

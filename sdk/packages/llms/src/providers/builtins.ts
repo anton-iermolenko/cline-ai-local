@@ -889,6 +889,23 @@ const OPENAI_COMPATIBLE_SPEC_OVERRIDES: BuiltinSpecOverride[] = [
 			localInferenceEngine: "openai-compatible",
 		},
 	},
+	{
+		id: "anthropic-compatible",
+		name: "Anthropic Compatible",
+		description:
+			"Anthropic-compatible Messages endpoint with estimated input counting",
+		family: "anthropic",
+		protocol: "anthropic",
+		client: "anthropic",
+		modelsSourceUrl: "/v1/models",
+		capabilities: ["tools"],
+		apiKeyEnv: [],
+		defaults: { baseUrl: "http://localhost:8080/v1", timeoutMs: 900000 },
+		metadata: {
+			apiKeyOptional: true,
+			localInferenceEngine: "anthropic-compatible",
+		},
+	},
 	cline,
 	clinePass,
 	{

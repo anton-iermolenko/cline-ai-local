@@ -6,7 +6,7 @@ import {
 /** These counters accept typed Messages controls, not arbitrary template kwargs. */
 export function normalizeCountedMessagesRequest(
 	body: Record<string, unknown>,
-	engine: "seppia" | "omlx",
+	engine: "seppia" | "omlx" | "anthropic-compatible",
 	settings: LocalInferenceSettings,
 ): Record<string, unknown> {
 	const out = { ...body };
@@ -64,7 +64,7 @@ export function normalizeCountedMessagesRequest(
 			out.output_config = { ...((out.output_config as object) ?? {}), effort };
 		}
 	}
-	// Unlike Seppia, oMLX's Messages schema exposes only these three samplers.
+	// Generic Messages endpoints and oMLX expose the standard Anthropic samplers.
 	const sampling = {
 		temperature: "temperature",
 		topP: "top_p",
@@ -76,10 +76,10 @@ export function normalizeCountedMessagesRequest(
 	} as const;
 	for (const [key, wire] of Object.entries(sampling)) {
 		const value = settings[key as keyof typeof sampling];
-		if (engine === "omlx" && !["temperature", "topP", "topK"].includes(key)) {
+		if (engine !== "seppia" && !["temperature", "topP", "topK"].includes(key)) {
 			if (value !== undefined || out[wire] !== undefined)
 				throw new Error(
-					`oMLX Messages does not support ${wire}; configure it on the server instead`,
+					`${engine === "omlx" ? "oMLX" : "Anthropic-compatible"} Messages does not support ${wire}; configure it on the server instead`,
 				);
 		} else if (value !== undefined) out[wire] = value;
 	}

@@ -765,6 +765,7 @@ const LOCAL_SERVER_PROVIDERS = new Set([
 	"lmstudio",
 	"ollama",
 	"openai-compatible",
+	"anthropic-compatible",
 	"litellm",
 	"vllm",
 	"llamacpp",

@@ -21,6 +21,47 @@ function manager() {
 	return new ProviderSettingsManager({ filePath: join(dir, "providers.json") });
 }
 describe("native local model profiles", () => {
+	it.each([
+		"openai-compatible",
+		"anthropic-compatible",
+	])("restores %s buffers and isolates the non-thinking summary profile", (provider) => {
+		const store = manager();
+		store.saveProviderSettings({
+			provider,
+			model: "peer/model",
+			baseUrl: "http://gateway-fixture/v1",
+			localInference: {
+				contextWindow: 40000,
+				maxOutputTokens: 8000,
+				thinking: true,
+				thinkingBudgetTokens: 2048,
+				compaction: { bufferTokens: 4096 },
+			},
+		});
+		const config = store.getProviderConfig(provider)!;
+		expect(config.localInference).toMatchObject({
+			inputTokenCounting: false,
+			compaction: { bufferTokens: 4096 },
+		});
+		const summary = store.getLocalModelProfileConfig(config, "p2");
+		expect(summary.localInference).toMatchObject({
+			profileId: "p2",
+			inputTokenCounting: false,
+			thinking: false,
+			thinkingBudgetTokens: 0,
+			compaction: { bufferTokens: 4096 },
+		});
+		expect(store.getProviderConfig(provider)?.localInference?.thinking).toBe(
+			true,
+		);
+		const fresh = new ProviderSettingsManager({
+			filePath: store.getFilePath(),
+		});
+		expect(
+			fresh.getProviderConfig(provider)?.localInference?.compaction
+				?.bufferTokens,
+		).toBe(4096);
+	});
 	it("restores a complete profile after A -> B -> A and never copies credentials", () => {
 		const store = manager();
 		const a = {

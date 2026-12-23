@@ -26,9 +26,14 @@ export async function createAnthropicProviderModule(
 		apiKey,
 		baseURL: config.baseUrl,
 		headers: {
-			...(["qengine", "ninfer", "seppia", "omlx"].includes(
-				context.provider.metadata?.localInferenceEngine ?? "",
-			) && resolvedApiKey
+			...([
+				"qengine",
+				"ninfer",
+				"seppia",
+				"omlx",
+				"anthropic-compatible",
+			].includes(context.provider.metadata?.localInferenceEngine ?? "") &&
+			resolvedApiKey
 				? { Authorization: `Bearer ${resolvedApiKey}` }
 				: {}),
 			...config.headers,
@@ -61,9 +66,13 @@ export async function createAnthropicProviderModule(
 			language: (modelId) => {
 				const model = provider(modelId);
 				if (
-					["qengine", "ninfer", "seppia", "omlx"].includes(
-						context.provider.metadata?.localInferenceEngine ?? "",
-					)
+					[
+						"qengine",
+						"ninfer",
+						"seppia",
+						"omlx",
+						"anthropic-compatible",
+					].includes(context.provider.metadata?.localInferenceEngine ?? "")
 				)
 					return wrapLanguageModel({
 						model: model as LanguageModelV4,
