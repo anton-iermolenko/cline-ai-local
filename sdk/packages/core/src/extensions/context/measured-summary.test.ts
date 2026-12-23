@@ -482,7 +482,7 @@ describe("measured summary checkpoints", () => {
 			previous = next;
 		}
 	});
-	it("reduces balanced old pairs only when over quota and keeps an unpaired newer note unchanged", async () => {
+	it("reduces balanced old triples only when over quota and keeps a newer remainder unchanged", async () => {
 		mocks.generate.mockImplementation(async function* (_system, messages) {
 			const request = messages[0].content;
 			yield {
@@ -497,7 +497,7 @@ describe("measured summary checkpoints", () => {
 		});
 		const options = input();
 		const old = Array.from(
-			{ length: 8 },
+			{ length: 9 },
 			(_, i) => `- OLD-${i} ` + "x".repeat(1300),
 		)
 			.map((text, i) => historyBlock(text, i + 1))
@@ -533,7 +533,7 @@ describe("measured summary checkpoints", () => {
 		).toBeLessThanOrEqual(4000);
 	});
 	it.each([
-		[900, 1200, 1800, 1200, 800],
+		[900, 1200, 1800, 1500, 800],
 		[3000, 3500, 6000, 4200, 3200],
 	])("retries an oversized %s + %s pair conversationally and keeps the second response intact", async (left, right, quota, firstSize, secondSize) => {
 		const first = "  - First response ".padEnd(firstSize, "x") + " FIRST-END\n";
@@ -580,11 +580,12 @@ describe("measured summary checkpoints", () => {
 		).toEqual(retry);
 	});
 
-	it("does not split large blocks and can merge an oversized second response with its neighbor", async () => {
+	it("does not split a triple's large blocks and can merge an oversized second response with its neighbor", async () => {
 		const blocks = [
 			"- A ".padEnd(6000, "a"),
 			"- B ".padEnd(5000, "b"),
 			"- C nearby evidence",
+			"- D nearby evidence",
 		];
 		const first = "- FIRST ".padEnd(10000, "x");
 		const second = "- SECOND ".padEnd(12000, "y") + " SECOND-END";
@@ -599,15 +600,16 @@ describe("measured summary checkpoints", () => {
 		const original = mocks.generate.mock.calls[0][1][0].content;
 		expect(original).toContain(blocks[0]);
 		expect(original).toContain(blocks[1]);
-		expect(original).not.toContain(blocks[2]);
+		expect(original).toContain(blocks[2]);
+		expect(original).not.toContain(blocks[3]);
 		const later = mocks.generate.mock.calls[2][1];
 		expect(later).toHaveLength(1);
 		expect(later[0].content).toContain(second);
-		expect(later[0].content).toContain(blocks[2]);
+		expect(later[0].content).toContain(blocks[3]);
 		expect(result).toContain(final);
 		expect(savedHistoryNotes(result)[0]).toMatchObject({
 			firstRound: 1,
-			lastRound: 3,
+			lastRound: 4,
 			mergeLevel: 2,
 		});
 	});
@@ -628,15 +630,30 @@ describe("measured summary checkpoints", () => {
 		expect(result).toContain(second);
 	});
 
-	it("does not retry a pair already within half its source size", async () => {
-		mocks.generate.mockImplementation(async function* () {
-			yield { type: "text", text: "- Complete replacement." };
+	it.each([
+		0.5, 0.55, 0.6, 0.61,
+	])("retries only above 60%% of source tokens (response ratio %s)", async (ratio) => {
+		const blocks = ["A", "B", "C"].map((label) =>
+			`- ${label} `.padEnd(900, label),
+		);
+		const sourceTokens = blocks.join("\n\n").length;
+		const first = "- Complete replacement ".padEnd(
+			Math.floor(sourceTokens * ratio),
+			"x",
+		);
+		mocks.generate.mockImplementation(async function* (_system, messages) {
+			yield {
+				type: "text",
+				text: messages.length === 1 ? first : "- Retried replacement.",
+			};
 			yield { type: "done", success: true };
 		});
-		await summarizeMeasuredChunks(
-			summaryInput(["- A ".padEnd(900, "a"), "- B ".padEnd(1200, "b")], 1800),
+		const result = await summarizeMeasuredChunks(summaryInput(blocks, 2400));
+		expect(mocks.generate).toHaveBeenCalledTimes(ratio > 0.6 ? 2 : 1);
+		expect(generationRequests()[0]).toContain(
+			`about ${Math.floor(Math.floor(sourceTokens * 0.6) * 0.4)} words`,
 		);
-		expect(mocks.generate).toHaveBeenCalledTimes(1);
+		expect(result).toContain(ratio > 0.6 ? "- Retried replacement." : first);
 	});
 
 	it("measures the full retry conversation before sending it and preserves history if it cannot fit", async () => {
@@ -740,7 +757,7 @@ describe("measured summary checkpoints", () => {
 			yield {
 				type: "text",
 				text: messages[0].content.startsWith("Merge these adjacent")
-					? "- MERGED first two rounds " + "m".repeat(850)
+					? "- MERGED first three rounds " + "m".repeat(850)
 					: factualNotes("NEW WINDOW"),
 			};
 			yield {
@@ -751,7 +768,7 @@ describe("measured summary checkpoints", () => {
 		});
 		const options = input();
 		options.context.budget.request.summaryTokens = 4000;
-		const earlier = [1, 2]
+		const earlier = [1, 2, 3]
 			.map(
 				(n) =>
 					`### Next chronological history section (round ${n})\n\n- SOURCE-${n} ${"x".repeat(1800)}\n\nAnd these are all the notes from round ${n}.`,
@@ -770,10 +787,10 @@ describe("measured summary checkpoints", () => {
 		const first = await runAgenticCompaction(options);
 		const summary = first!.messages[0].metadata!.summary as string;
 		expect(summary).toContain(
-			'<historySection firstRound="1" lastRound="2" mergeLevel="1">',
+			'<historySection firstRound="1" lastRound="3" mergeLevel="1">',
 		);
-		expect(savedHistoryNotes(summary)[0].lastRound).toBe(2);
-		expect(savedHistoryNotes(summary).at(-1)?.lastRound).toBe(3);
+		expect(savedHistoryNotes(summary)[0].lastRound).toBe(3);
+		expect(savedHistoryNotes(summary).at(-1)?.lastRound).toBe(4);
 		options.context.budget.request.summaryTokens = 16000;
 		options.context.messages = [
 			first!.messages[0],
@@ -783,13 +800,13 @@ describe("measured summary checkpoints", () => {
 		const second = await runAgenticCompaction(options);
 		const next = second!.messages[0].metadata!.summary as string;
 		expect(next.startsWith(summary)).toBe(true);
-		expect(savedHistoryNotes(next)[0].lastRound).toBe(2);
-		expect(savedHistoryNotes(next).at(-1)?.lastRound).toBe(4);
+		expect(savedHistoryNotes(next)[0].lastRound).toBe(3);
+		expect(savedHistoryNotes(next).at(-1)?.lastRound).toBe(5);
 	});
 	function balancedOptions(quota: number) {
 		const options = input();
 		options.context.budget.request.summaryTokens = quota;
-		const summary = ["A", "B", "C", "D"]
+		const summary = ["A", "B", "C", "D", "E", "F"]
 			.map(
 				(letter, i) =>
 					`### Next chronological history section (round ${i + 1})\n\n- SOURCE-${letter} ${"x".repeat(1600)}\n\nAnd these are all the notes from round ${i + 1}.`,
@@ -810,7 +827,7 @@ describe("measured summary checkpoints", () => {
 			if (request.startsWith("Merge these adjacent")) {
 				const letters = Array.from(
 					new Set(
-						[...request.matchAll(/(?:SOURCE|MERGED)-([A-D]+)/g)].flatMap(
+						[...request.matchAll(/(?:SOURCE|MERGED)-([A-F]+)/g)].flatMap(
 							(m) => [...m[1]],
 						),
 					),
@@ -823,8 +840,8 @@ describe("measured summary checkpoints", () => {
 		});
 		return options;
 	}
-	it("pairs A+B, then C+D, then AB+CD instead of repeatedly rewriting A", async () => {
-		const options = balancedOptions(1300);
+	it("merges A+B+C, then D+E+F, then their summaries and the newest block", async () => {
+		const options = balancedOptions(1000);
 		const result = await runAgenticCompaction(options);
 		const reductions = generationRequests().filter((r) =>
 			r.startsWith("Merge these adjacent"),
@@ -832,12 +849,15 @@ describe("measured summary checkpoints", () => {
 		expect(reductions).toHaveLength(3);
 		expect(reductions[0]).toContain("SOURCE-A");
 		expect(reductions[0]).toContain("SOURCE-B");
-		expect(reductions[0]).not.toContain("SOURCE-C");
-		expect(reductions[1]).toContain("SOURCE-C");
+		expect(reductions[0]).toContain("SOURCE-C");
+		expect(reductions[0]).not.toContain("SOURCE-D");
 		expect(reductions[1]).toContain("SOURCE-D");
-		expect(reductions[1]).not.toContain("MERGED-AB");
-		expect(reductions[2]).toContain("MERGED-AB");
-		expect(reductions[2]).toContain("MERGED-CD");
+		expect(reductions[1]).toContain("SOURCE-E");
+		expect(reductions[1]).toContain("SOURCE-F");
+		expect(reductions[1]).not.toContain("MERGED-ABC");
+		expect(reductions[2]).toContain("MERGED-ABC");
+		expect(reductions[2]).toContain("MERGED-DEF");
+		expect(reductions[2]).toContain("NEW-WINDOW");
 		expect(reductions.every((r) => !r.includes("compaction-merge-level"))).toBe(
 			true,
 		);
@@ -845,15 +865,15 @@ describe("measured summary checkpoints", () => {
 		expect(summary).toContain('mergeLevel="2"');
 		expect(savedHistoryNotes(summary)[0]).toMatchObject({
 			firstRound: 1,
-			lastRound: 4,
+			lastRound: 7,
 			mergeLevel: 2,
 		});
 		expect(
 			(result!.messages[0].content as { text: string }[])[0].text.length,
-		).toBeLessThanOrEqual(1300);
+		).toBeLessThanOrEqual(1000);
 	});
-	it("remembers the AB merge across compactions and pairs C+D next", async () => {
-		const options = balancedOptions(5000);
+	it("remembers the ABC merge across compactions and merges D+E+F next", async () => {
+		const options = balancedOptions(8000);
 		const first = await runAgenticCompaction(options);
 		let reductions = generationRequests().filter((r) =>
 			r.startsWith("Merge these adjacent"),
@@ -866,23 +886,74 @@ describe("measured summary checkpoints", () => {
 			{ role: "assistant", content: "Another new window." },
 			{ role: "assistant", content: "Recent" },
 		];
-		options.context.budget.request.summaryTokens = 4000;
+		options.context.budget.request.summaryTokens = 2200;
 		mocks.generate.mockClear();
 		const second = await runAgenticCompaction(options);
 		reductions = generationRequests().filter((r) =>
 			r.startsWith("Merge these adjacent"),
 		);
 		expect(reductions).toHaveLength(1);
-		expect(reductions[0]).toContain("SOURCE-C");
 		expect(reductions[0]).toContain("SOURCE-D");
-		expect(reductions[0]).not.toContain("MERGED-AB");
+		expect(reductions[0]).toContain("SOURCE-E");
+		expect(reductions[0]).toContain("SOURCE-F");
+		expect(reductions[0]).not.toContain("MERGED-ABC");
 		const summary = second!.messages[0].metadata!.summary as string;
-		expect(savedHistoryNotes(summary)[0].lastRound).toBe(2);
+		expect(savedHistoryNotes(summary)[0].lastRound).toBe(3);
 		expect(
 			savedHistoryNotes(summary).some(
-				(note) => note.firstRound === 3 && note.lastRound === 4,
+				(note) => note.firstRound === 4 && note.lastRound === 6,
 			),
 		).toBe(true);
+	});
+	it("merges the shallowest mixed triple from a binary checkpoint without rewriting a deeper neighbor", async () => {
+		const options = summaryInput([], 2400);
+		options.previousSummary = [
+			{
+				text: "- LEGACY-AB ".padEnd(900, "a"),
+				firstRound: 1,
+				lastRound: 2,
+				mergeLevel: 1,
+			},
+			{
+				text: "- LEGACY-C ".padEnd(900, "c"),
+				firstRound: 3,
+				lastRound: 3,
+				mergeLevel: 0,
+			},
+			{
+				text: "- LEGACY-D ".padEnd(900, "d"),
+				firstRound: 4,
+				lastRound: 4,
+				mergeLevel: 0,
+			},
+			{
+				text: "- DEEP-EFGH ".padEnd(900, "e"),
+				firstRound: 5,
+				lastRound: 8,
+				mergeLevel: 2,
+			},
+		]
+			.map(
+				(note) =>
+					`<historySection firstRound="${note.firstRound}" lastRound="${note.lastRound}" mergeLevel="${note.mergeLevel}">\n${note.text}\n</historySection>`,
+			)
+			.join("\n\n");
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: "- MERGED-ABCD verified findings." };
+			yield { type: "done", success: true };
+		});
+		const result = await summarizeMeasuredChunks(options);
+		expect(mocks.generate).toHaveBeenCalledTimes(1);
+		const request = generationRequests()[0];
+		expect(request).toContain("LEGACY-AB");
+		expect(request).toContain("LEGACY-C");
+		expect(request).toContain("LEGACY-D");
+		expect(request).not.toContain("DEEP-EFGH");
+		expect(savedHistoryNotes(result)).toMatchObject([
+			{ firstRound: 1, lastRound: 4, mergeLevel: 2 },
+			{ firstRound: 5, lastRound: 8, mergeLevel: 2 },
+		]);
+		expect(result).toContain("- DEEP-EFGH ".padEnd(900, "e"));
 	});
 	it("does not generate after cancellation during counting", async () => {
 		const abort = new AbortController();
@@ -983,7 +1054,7 @@ it("accepts a capped first reduction and meets the complete summary quota", asyn
 	options.context.messages = [
 		buildSummaryMessage({
 			summary: Array.from(
-				{ length: 8 },
+				{ length: 9 },
 				(_, i) => `- Old note ${i} ` + "a".repeat(650),
 			)
 				.map((text, i) => historyBlock(text, i + 1))

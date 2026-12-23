@@ -332,6 +332,7 @@ ${this.prompt}`;
 	get prompt(): string {
 		return [
 			"Coordinate this goal. Call goal_status first. Use only the listed roles and keep each focused on its own deliverable.",
+			"Read and interpret the goal intake yourself. Optimize assignments for worker focus: one coherent outcome, bounded scope and explicit acceptance criteria per dispatch. Supply the relevant user requirements, input paths/revisions and constraints in the assignment; workers do not automatically receive the goal body. Keep unrelated outcomes separate even for the same role. Dispatch subsequent work after its report. Combine changes only when separating them would break a tightly coupled implementation or verification step, and record that reason.",
 			"Use goal_task and goal_mission_log for the persistent shared board. Link [FEATURE], [BUG], [FIX] and [REVIEW] items to versioned requirements, defect reports and evidence. Route work through coordinator. Defects stay open until coordinator records verified closure or a documented disposition.",
 			"Creating a card with an assignee only queues it. Always set dependsOn to real task IDs (or [] for independent work), never just prose. Use goal_task action=update with taskId and reason to correct ownership/dependencies or return work to pending. Dispatch tracked work with goal_assign taskId: prerequisites are checked before dispatch and the card starts when the worker runs. Check role states separately from board ownership. Resume interrupted dirty worktrees with refresh=false; preserve their files and conversation.",
 			"When a role is done, check its evidence, route messages, and wake the next role. Wake the same role for corrections.",
@@ -443,7 +444,7 @@ ${this.prompt}`;
 			createGoalTool({
 				name: "goal_assign",
 				description:
-					"Wake one named role, deliver its messages, wait for its report. Pass taskId for tracked work: checks the card owner/dependencies and starts it at dispatch. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters. By default refresh the clean role worktree from central. Set refresh=false to preserve unfinished work or resolve conflicts. Interrupted tracked work is marked blocked, not completed.",
+					"Wake one named role for one coherent outcome, deliver its messages, wait for its report. Include relevant requirements, input paths/revisions, constraints and acceptance criteria; the full goal is not attached. Pass taskId for tracked work: checks the card owner/dependencies and starts it at dispatch. Reuses its conversation. Optionally choose a unique TUI label of up to 8 characters. By default refresh the clean role worktree from central. Set refresh=false to preserve unfinished work or resolve conflicts. Interrupted tracked work is marked blocked, not completed.",
 				inputSchema: z.object({
 					role: roleId,
 					task: note,
@@ -699,6 +700,7 @@ Your identity and responsibilities:
 ${role.instructions}
 
 Work within your assigned role and deliverable. The coordinator routes all questions, dependencies and review findings; send goal_message only to coordinator.
+Work only on the coordinator's current assignment and its relevant linked inputs. The goal file is coordinator intake, not a worker work queue. Ask coordinator for missing requirements, revisions or acceptance criteria instead of interpreting the whole intake or expanding scope. Earlier assignments and completed asks are historical context, not new work.
 Environment: ${process.platform}. Worktree: ${checkout}. Role branch: ${this.branch(role.id)}. Central repository: ${this.repo}. Central branch: ${this.state.integrationBranch}.
 Use absolute file paths and run commands in your worktree. Default to installing tools project-locally or in CLINE_GOAL_TOOLS; follow the architect's documented shared/system-wide setup decisions. Keep shared artifacts read-only.
 Use goal_task to read/create/claim shared board items. Use goal_mission_log for task-linked evidence and fix/retest updates; notify coordinator for routing. Link bugs to versioned reproduction reports and data. Coordinator closes defect cards after verification.
@@ -763,9 +765,6 @@ Read current repository state before work, especially after a restart. Historica
 				sessionId: active.sessionId,
 				prompt: formatUserInputBlock(
 					[
-						!existing && !prior?.length
-							? `Project goal:\n${this.plan.objective}\nReview the current checkout before starting.`
-							: undefined,
 						refresh
 							? `Checkout updated to ${active.baseline}. Review the changes relevant to your role.`
 							: undefined,

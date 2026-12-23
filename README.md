@@ -49,9 +49,16 @@ Start with the context budget. Normal output and a counting margin are reserved 
 
 The layout starts from capacity-based defaults and an instruction estimate. Native counters then measure the prepared request, including system instructions, tools, messages and serialization overhead; this actual count governs admission. Thinking is included in normal output, not reserved twice. [Budget formulas and limits](docs/compaction.md#how-the-context-budget-is-calculated).
 
-The native counted path uses **lossy hierarchical compaction**: summarize newly aged history into chronological notes, then merge adjacent notes only when their combined token budget becomes too large. The reducer prefers shallow pairs before repeatedly compressing an already condensed record. This keeps a bounded working history alongside recent original messages and the latest human instruction.
+The native counted path uses **lossy hierarchical compaction**: summarize newly aged history into chronological notes, then merge adjacent notes only when their combined token budget becomes too large. The reducer prefers shallow groups of three before repeatedly compressing an already condensed record. This keeps a bounded working history alongside recent original messages and the latest human instruction.
 
-![Progressive historical compression: independent window summaries become adjacent merged summaries, then higher-level summaries, while newer records arrive.](assets/docs/progressive-historical-compression.png)
+```mermaid
+flowchart LR
+  A[Window A] & B[Window B] & C[Window C] --> ABC[Notes A–C]
+  D[Window D] & E[Window E] & F[Window F] --> DEF[Notes D–F]
+  ABC & DEF & G[Window G] --> AG[Notes A–G]
+```
+
+Each merge happens only when the current checkpoint exceeds its quota.
 
 The tradeoff favors a simple continuation context and fresh evidence over routinely searching and expanding an archive of old observations. Some details will be lost from the summaries. When one matters again, the agent can inspect the relevant code, file, command result or page and bring a new observation into recent context. This **rediscovery** can also reveal that an earlier fact has changed; it requires an actual source check and is not automatic recall.
 

@@ -92,6 +92,15 @@ test("continues named workers, routes mail, and resets only the requested role",
 		/Unknown role/,
 	);
 	await assign("frontend", "Send API needs", "front1");
+	expect(team.systemPrompt).toContain("Create a working site.");
+	expect(team.systemPrompt).toContain("one coherent outcome");
+	expect(sent[0].prompt).toContain(
+		"Assignment from coordinator: Send API needs",
+	);
+	expect(sent[0].prompt).not.toContain("Create a working site.");
+	expect(starts.get(sent[0].sessionId)?.systemPrompt).toContain(
+		"The goal file is coordinator intake, not a worker work queue.",
+	);
 	expect(team.getSessionActor(sent[0].sessionId)).toEqual({
 		label: "front1",
 		worker: true,
@@ -110,6 +119,10 @@ test("continues named workers, routes mail, and resets only the requested role",
 	await assign("backend", "Implement the endpoint");
 	expect(sent[1].prompt).toContain("Need the users endpoint.");
 	await assign("frontend", "Fix mobile layout");
+	expect(sent[2].prompt).toContain(
+		"Assignment from coordinator: Fix mobile layout",
+	);
+	expect(sent[2].prompt).not.toContain("Create a working site.");
 	expect(sent[2].sessionId).toBe(sent[0].sessionId);
 	expect(team.getSessionActor(sent[2].sessionId)?.label).toBe("front1");
 	expect(start).toHaveBeenCalledTimes(2);
@@ -182,6 +195,8 @@ test("continues named workers, routes mail, and resets only the requested role",
 	expect(team.coordinatorSessionId).toBe(coordinator);
 	await assign("backend", "Check response");
 	await assign("frontend", "Review current checkout");
+	expect(sent[3].prompt).not.toContain("Create a working site.");
+	expect(sent[4].prompt).not.toContain("Create a working site.");
 	expect(sent[3].sessionId).toBe(sent[1].sessionId);
 	expect(sent[4].sessionId).not.toBe(sent[0].sessionId);
 	expect(team.getSessionActor(sent[4].sessionId)?.label).toBe("fronte-2");
