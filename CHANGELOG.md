@@ -1,5 +1,12 @@
 # Changelog
 
+## AI Local 2026.12.15
+
+### Changed
+
+- Goal coordinators dispatch one coherent outcome with relevant requirements, input revisions and acceptance criteria. Workers receive scoped assignments instead of an automatic copy of the full goal, including on first assignment and role restart.
+- Measured compaction merges three adjacent chronological blocks at a time, with a 60% source-token target before retrying. The conversational halving retry, whole-block preservation and bounded failure recovery remain in place; saved binary-merge checkpoints retain their spans and depths.
+
 ## AI Local 2026.12.14
 
 ### Fixed
