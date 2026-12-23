@@ -16,6 +16,19 @@ Configured global/project rules still load. Validation is appropriate to the
 role: sources and product evaluations, rendered design comparisons, architecture
 experiments or software tests as applicable.
 
+The goal body is coordinator intake. It is not automatically attached to worker
+assignments, including the first assignment or a restarted role. Coordinator
+supplies each worker with the relevant requirements, input paths/revisions,
+constraints and acceptance criteria. Workers follow that scoped assignment and
+ask coordinator for missing context; role descriptions and project rules should
+not direct every worker to interpret the whole goal intake.
+
+Optimize dispatches for worker focus: one coherent outcome per assignment. Keep
+unrelated outcomes separate even for the same role, and dispatch its next work
+after its report. Combine changes only when separating them would break a tightly
+coupled implementation or verification step, recording why. This is assignment
+scoping, not a fixed relationship between requirements and board cards.
+
 Use the same project folder and goal file to resume. `--restart-role frontend`
 starts a new conversation for that role while retaining its worktree and tools.
 Edit the goal file between launches; keep it as a consolidated current brief.

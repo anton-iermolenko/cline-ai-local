@@ -42,17 +42,18 @@ Opening or preparing a saved summary probes its format and converts legacy Markd
 
 ## Incremental windows, then balanced consolidation
 
-![Chronological window summaries are combined into adjacent pairs, then into higher-level summaries as newer records are added.](../assets/docs/progressive-historical-compression.png)
-
-Numbers in the diagram identify historical summary windows, not individual chat messages. Colors indicate compression depth. Intermediate steps are omitted; six visible records are illustrative, not an implementation limit. A deeper level means another summarization pass, not a measured amount of information loss.
+Chronological window summaries are combined in adjacent groups of three, then into
+higher-level summaries as newer records are added. For example, merge A+B+C and
+D+E+F before merging those summaries with a newer record. A deeper level means
+another summarization pass, not a measured amount of information loss.
 
 The measured implementation follows this sequence:
 
 1. **Choose a retention boundary.** Account for system/tool overhead, the summary reservation, the latest human instruction and the recent suffix. Preview the prepared request and adjust whole-exchange boundaries before asking the summarizer to write notes.
 2. **Map newly folded history.** Partition it into intact messages and associated tool calls/results. A map request receives only its own historical window. Earlier summaries stay in local orchestration state; they are not supplied as assistant prefill or repeated with every new window.
 3. **Append independent notes.** Each generated window becomes a level-zero record with a chronological round number. If the old checkpoint plus new records fits the total history quota, preserve the old checkpoint and append the additions. It need not be rewritten on every compaction.
-4. **Consolidate only under pressure.** If the rendered checkpoint exceeds its quota, merge adjacent chronological records without splitting existing notes into smaller sections. Prefer the oldest adjacent pair at the lowest equal merge level. If no equal-level neighbors remain, choose the shallowest adjacent pair as a fallback.
-5. **Record the resulting depth.** A merged record spans its children's first and last rounds and receives `max(left level, right level) + 1`. Repeat only until the checkpoint fits. An oversized second response remains intact and can participate in a later adjacent merge. If only one over-quota record remains, reduce it as a whole within the same bounded work limits. This spreads repeated compression across available shallow records instead of constantly rewriting one ever-older rolling summary.
+4. **Consolidate only under pressure.** If the rendered checkpoint exceeds its quota, merge three adjacent chronological records without splitting existing notes into smaller sections. Prefer the oldest triple at the lowest equal merge level. If no equal-level triple remains, choose the shallowest adjacent triple as a fallback. A final remainder of two records merges as a pair; a lone record is reduced whole. Existing binary-merge checkpoints retain their recorded spans and depths.
+5. **Record the resulting depth.** A merged record spans its children's first and last rounds and receives `max(source merge levels) + 1`. Repeat only until the checkpoint fits. An oversized second response remains intact and can participate in a later adjacent merge within the same bounded work limits. This spreads repeated compression across available shallow records instead of constantly rewriting one ever-older rolling summary.
 6. **Admit the complete result.** Recount the actual prepared request, including the protected prompt, recent messages and wrappers. The final request must satisfy the live allowance and applicable compaction cap before replacing the working projection.
 
 The hierarchy is a sequence of active notes carrying spans and depth metadata. It is not a full persistent tree exposing every intermediate summary as a node the model can expand. Older original material remains in canonical session history.
@@ -71,9 +72,9 @@ The merge prompt removes repetition and routine transcript first, then shortens 
 | --- | --- |
 | Preferred map input | Up to 16,000 tokens, additionally limited to 40% of the counter-reported summarizer input allowance. An intact exchange can exceed the preference if the full request still fits the hard allowance. |
 | Per-call summary target | Up to 3,000 tokens, bounded by the configured total summary quota and summarizer output limit. This is a soft target, separate from the total history budget. The profile output allowance is reserved for generation so a response can finish naturally. |
-| Reduction target | Also limited to half the measured source-note tokens. Existing memory blocks are kept whole rather than repartitioned at 3,000 tokens. |
+| Reduction target | Also limited to 60% of the measured source-note tokens. Existing memory blocks are kept whole rather than repartitioned at 3,000 tokens. The first response is retried only above the resulting soft target; the profile output allowance and 3,000-token ceiling still apply. |
 | Oversized response retry | If the first response exceeds its target, send one follow-up containing the original user request, the exact assistant response and a new user instruction to reduce that response by at least half. Count this complete conversation before sending. A usable second response is retained whole even if it exceeds the target or does not shrink; further consolidation handles the total quota. Prefix caching depends on the inference server. |
-| Bounded work | At most 128 summary-generation calls and 64 pair reductions within one measured compaction attempt. |
+| Bounded work | At most 128 summary-generation calls and 64 group reductions within one measured compaction attempt. |
 | Output validation | Require nonempty factual bullet notes; reject failed or tool-using responses and unusable incomplete output. Substantial uncapped inputs also have a small minimum-detail check. |
 | Length-limited output | Usable notes stopped by the configured profile output cap can be accepted. There is no local clipping to the soft target. Generation logs distinguish attempt number, target, profile cap, provider truncation and whether the output remains above target. |
 
@@ -81,7 +82,7 @@ These limits are implementation bounds, not recommended values for every model. 
 
 Automatic measured compaction can accept a semantic checkpoint above the preferred target when it still fits the derived hard cap and leaves the required growth reserve. A strict manual target has different admission requirements. A preferred size is therefore not a guarantee of an exact token count after compaction.
 
-If counting disappears, its input allowance changes during the operation, an intact exchange, block pair or retry conversation cannot fit, bounded consolidation cannot reach the quota, or a candidate fails admission, the measured agentic path preserves the original working context and reports failure. A single non-shrinking merge is not an immediate failure. It does not silently replace a failed semantic checkpoint with a destructive deterministic fold. Basic and estimated fallback paths have their own policies.
+If counting disappears, its input allowance changes during the operation, an intact exchange, block group or retry conversation cannot fit, bounded consolidation cannot reach the quota, or a candidate fails admission, the measured agentic path preserves the original working context and reports failure. A single non-shrinking merge is not an immediate failure. It does not silently replace a failed semantic checkpoint with a destructive deterministic fold. Basic and estimated fallback paths have their own policies.
 
 ## Rediscovery brings useful detail back into recent context
 

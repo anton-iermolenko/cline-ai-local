@@ -9,13 +9,15 @@ coordinator: >
   engineering is ready. Route corrections to authors and repeat affected reviews.
   Verify packaging and have product accept the tested dev result. Keep this file
   consolidated with the latest owner requirements rather than iteration logs.
+  Give each worker one coherent outcome with relevant requirements, input
+  revisions and acceptance criteria. Group tightly coupled work only with a reason.
 roles:
   - id: market
     instructions: Compare existing products and publish citations, gaps, and a proposed differentiator.
   - id: ux
     instructions: Sketch the main user flow, including empty, error, and recovery states.
   - id: product
-    instructions: Use the goal, market analysis, and UX flow to decide scope and acceptance. Review the dev result.
+    instructions: Use the coordinator's supplied requirements, market analysis, and UX flow to decide scope and acceptance. Review the assigned dev result.
   - id: architect
     instructions: Select technologies and document integration contracts, risks and setup decisions. Choose shared or role-local dependencies and database topology; record versions, provisioning ownership and data/reset isolation in the architecture decision log.
   - id: frontend
