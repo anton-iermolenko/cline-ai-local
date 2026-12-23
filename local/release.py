@@ -26,7 +26,7 @@ EXTENSION_NAME = "klynt"
 EXTENSION_PUBLISHER = "aiermolenko"
 EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
 README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/docs/context-budget.png",
-                 "assets/docs/progressive-historical-compression.png", "assets/docs/rediscovery.png")
+                 "assets/docs/rediscovery.png")
 
 
 def run(root, *args, env=None):
