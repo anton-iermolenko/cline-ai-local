@@ -208,7 +208,7 @@ export async function summarizeMeasuredChunks(options: {
 		base.localInference?.contextWindow ??
 		model?.contextWindow ??
 		empty.maxInputTokens + cap;
-	const preference = Math.max(1, Math.floor(contextWindow * 0.1));
+	const preference = Math.max(12_000, Math.floor(contextWindow * 0.1));
 	const targetFor = (sourceTokens: number) =>
 		Math.max(1, Math.min(cap, Math.floor(sourceTokens * 0.6)));
 	let calls = 0,

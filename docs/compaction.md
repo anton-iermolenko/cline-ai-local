@@ -74,7 +74,7 @@ The merge prompt removes repetition and routine transcript first, then shortens 
 
 | Limit | Current behavior |
 | --- | --- |
-| Preferred map input | 10% of the configured context window. For example, a 150,000-token context gives 15,000-token windows, and a 300,000-token context gives 30,000-token windows. An intact exchange can exceed the preference if the full request still fits the hard allowance. |
+| Preferred map input | 10% of the configured context window, with a 12,000-token minimum target. For example, a 64,000-token context targets 12,000, and a 300,000-token context targets 30,000. Less history or a smaller input allowance can yield a shorter window. An intact exchange can exceed the target if the full request fits the allowance. |
 | Per-call summary target | 60% of the measured source tokens for both a history window and a merge, bounded by the summarizer output allowance. This is a soft target. The generated response can use the full output allowance. |
 | Oversized response retry | If the first response exceeds its target, send one follow-up containing the original user request, the exact assistant response and a new user instruction to reduce that response by at least half. Count this complete conversation before sending. A usable second response is retained whole even if it exceeds the target or does not shrink; further consolidation handles the total quota. Prefix caching depends on the inference server. |
 | Bounded work | At most 128 summary-generation calls and 64 group reductions within one measured compaction attempt. |

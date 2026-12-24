@@ -28,7 +28,7 @@ Native llama.cpp and vLLM reasoning controls preserve the server/template's defa
 
 The [technical compaction guide](compaction.md) explains the fork's lossy hierarchical working memory, balanced chronological merges, protected recent context and targeted rediscovery. It distinguishes summary loss from canonical transcript retention and the bounded source-recovery facilities already present.
 
-Both first-pass windows and balanced merges use a soft target of 60% of their source tokens, bounded by the configured output allowance. A response above the target gets one shortening retry before the combined checkpoint quota is checked.
+First-pass windows target 10% of the configured context, with a 12,000-token minimum target bounded by the input allowance. Both first-pass windows and balanced merges use a soft output target of 60% of their source tokens, bounded by the configured output allowance. A response above the target gets one shortening retry before the combined checkpoint quota is checked.
 
 OpenAI Compatible offers an explicit `reasoning.max_tokens` transport. Anthropic Compatible discovers models at the configured URL and offers the Messages budget and effort transports. The OpenAI Compatible editor form can load the selected model's profiles when the settings store is scoped to another model. See [compatible provider configuration](provider-config/local-inference.mdx).
 

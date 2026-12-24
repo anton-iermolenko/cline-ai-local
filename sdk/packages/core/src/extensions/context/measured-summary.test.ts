@@ -627,9 +627,10 @@ describe("measured summary checkpoints", () => {
 		).toBeLessThanOrEqual(4000);
 	});
 	it.each([
+		[64000, 2],
 		[150000, 2],
 		[300000, 1],
-	])("sizes raw history windows at 10 percent of a %i-token context", async (contextWindow, windows) => {
+	])("sizes raw history windows for a %i-token context with a 12K floor", async (contextWindow, windows) => {
 		const options = summaryInput([], 16000);
 		options.providerConfig = {
 			...providerConfig,
@@ -639,14 +640,16 @@ describe("measured summary checkpoints", () => {
 		};
 		options.messages = Array.from({ length: 4 }, (_, i) => ({
 			role: "assistant",
-			content: `Evidence ${i}: `.padEnd(7000, "x"),
+			content: `Evidence ${i}: `.padEnd(5800, "x"),
 		}));
 		await summarizeMeasuredChunks(options);
 
 		const requests = generationRequests();
 		expect(requests).toHaveLength(windows);
 		for (const request of requests)
-			expect(source(request)?.length).toBeLessThanOrEqual(contextWindow / 10);
+			expect(source(request)?.length).toBeLessThanOrEqual(
+				Math.max(12000, contextWindow / 10),
+			);
 	});
 	it.each([
 		"window",
