@@ -230,6 +230,38 @@ describe("OpenAICompatibleProvider", () => {
 		})
 	})
 
+	it("loads the selected model’s profiles before sending a scoped compaction switch", async () => {
+		const selected = "router/selected-model"
+		const config = {
+			providerId: "openai",
+			baseUrl: "http://localhost:1234/v1",
+			actSelection: { modelId: selected },
+			localInferenceModelId: "router/previous-model",
+			localInferenceScope: "old-scope",
+			localInferenceJson: JSON.stringify({ contextWindow: 100000, maxOutputTokens: 8000 }),
+		}
+		const hooks = { commitSelection: mocks.commitSelection, write: mocks.write }
+		mocks.useProviderConfig.mockReturnValue({ config, ...hooks })
+		const provider = <OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />
+		const view = render(provider)
+		const profile = screen.getByRole("button", { name: "Compaction (Non-Thinking)" })
+		expect(profile).toBeDisabled()
+		await act(async () => fireEvent.click(screen.getByRole("button", { name: "Load model profiles" })))
+		expect(mocks.commitSelection).toHaveBeenCalledWith("act", { providerId: "openai", modelId: selected })
+		mocks.useProviderConfig.mockReturnValue({
+			config: { ...config, localInferenceModelId: selected, localInferenceScope: "new-scope" },
+			...hooks,
+		})
+		view.rerender(<OpenAICompatibleProvider currentMode="act" providerId="openai" showModelOptions={false} />)
+		expect(profile).toBeEnabled()
+		await act(async () => fireEvent.click(profile))
+		expect(mocks.write).toHaveBeenCalledWith({
+			localInferenceProfile: "p2",
+			localInferenceModelId: selected,
+			localInferenceScope: "new-scope",
+		})
+	})
+
 	it("refreshes keyless endpoints and displays only the saved-key mask", async () => {
 		renderProvider()
 

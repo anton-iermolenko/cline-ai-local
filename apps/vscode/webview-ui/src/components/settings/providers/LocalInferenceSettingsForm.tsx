@@ -133,6 +133,7 @@ export function LocalInferenceSettingsForm({
 		config?.providerId ?? "",
 	)
 	const generic = ["lmstudio", "litellm", "openai", "openai-compatible"].includes(config?.providerId ?? "")
+	const messagesCompatible = config?.providerId === "anthropic-compatible"
 	const disabled = saving || !config?.localInferenceModelId || config.localInferenceModelId !== selectedModelId
 	const profile = LocalModelProfileIdSchema.parse(config?.localInferenceProfile ?? "default")
 	const thinkingLocked = profile === COMPACTION_MODEL_PROFILE_ID
@@ -408,21 +409,30 @@ export function LocalInferenceSettingsForm({
 				{config?.providerId === "ninfer" && (
 					<div style={grid}>{select("preserveThinking", "Preserve thinking history")}</div>
 				)}
-				{generic && (
+				{(generic || messagesCompatible) && (
 					<>
 						<h4>Provider-specific reasoning transport</h4>
 						<p style={hint}>
-							Choose the request format your server supports. Thinking-object format requires a token budget when
-							enabled; reasoning-effort format requires an effort. Unsupported controls may be rejected by the
-							server.
+							Choose the reasoning fields your server accepts for this endpoint.
+							{messagesCompatible
+								? " The thinking format uses Messages thinking.budget_tokens and supports adaptive thinking. The reasoning-effort format uses output_config.effort."
+								: " The thinking format requires a token budget when enabled. The reasoning-effort format requires an effort."}
 						</p>
+						{effective.reasoningFormat === "reasoning-max-tokens" && (
+							<p style={hint}>
+								Sends reasoning.max_tokens or reasoning.effort. Choose a token budget or an effort, not both.
+								OpenRouter may translate token budgets to effort levels for models without a hard token cap.
+							</p>
+						)}
 						<div style={grid}>
 							{(
 								[
 									[
 										"reasoningFormat",
 										"Thinking request format",
-										["chat-template", "thinking", "reasoning-effort", "none"],
+										messagesCompatible
+											? ["thinking", "reasoning-effort", "none"]
+											: ["chat-template", "thinking", "reasoning-effort", "reasoning-max-tokens", "none"],
 									],
 									[
 										"thinkingBudgetField",
@@ -430,34 +440,46 @@ export function LocalInferenceSettingsForm({
 										["none", "thinking_budget", "thinking_token_budget", "reasoning_budget_tokens"],
 									],
 								] as const
-							).map(([key, label, values]) => (
-								<label key={key}>
-									<select
-										aria-label={label}
-										disabled={disabled}
-										onChange={(event) => {
-											const next = mark({ ...settings, [key]: event.target.value }, key)
-											setSettings(next)
-											void save(next)
-										}}
-										style={inputStyle}
-										value={
-											effective[key] ??
-											(key === "reasoningFormat"
-												? config?.providerId === "litellm"
-													? "thinking"
-													: "chat-template"
-												: "none")
-										}>
-										{values.map((value) => (
-											<option key={value} value={value}>
-												{value}
-											</option>
-										))}
-									</select>
-									<span>{label}</span>
-								</label>
-							))}
+							)
+								.filter(([key]) => !messagesCompatible || key === "reasoningFormat")
+								.map(([key, label, values]) => (
+									<label key={key}>
+										<select
+											aria-label={label}
+											disabled={
+												disabled ||
+												(key === "thinkingBudgetField" &&
+													effective.reasoningFormat === "reasoning-max-tokens")
+											}
+											onChange={(event) => {
+												const next = mark({ ...settings, [key]: event.target.value }, key)
+												setSettings(next)
+												void save(next)
+											}}
+											style={inputStyle}
+											value={
+												effective[key] ??
+												(key === "reasoningFormat"
+													? messagesCompatible || config?.providerId === "litellm"
+														? "thinking"
+														: "chat-template"
+													: "none")
+											}>
+											{values.map((value) => (
+												<option key={value} value={value}>
+													{value === "reasoning-max-tokens"
+														? "reasoning.max_tokens"
+														: messagesCompatible && value === "thinking"
+															? "thinking.budget_tokens"
+															: messagesCompatible && value === "reasoning-effort"
+																? "output_config.effort"
+																: value}
+												</option>
+											))}
+										</select>
+										<span>{label}</span>
+									</label>
+								))}
 						</div>
 					</>
 				)}

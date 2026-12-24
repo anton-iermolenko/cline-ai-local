@@ -1,6 +1,7 @@
 import type {
 	GatewayProviderContext,
 	GatewayStreamRequest,
+	LocalInferenceSettings,
 } from "@cline/shared";
 import { DEFAULT_GATEWAY_MAX_OUTPUT_TOKENS } from "../gateway";
 import { isPositiveFiniteNumber } from "../utils";
@@ -11,6 +12,37 @@ import { isPositiveFiniteNumber } from "../utils";
 // - https://openrouter.ai/docs/api/reference/parameters
 // - https://openrouter.ai/docs/api/reference/responses/reasoning
 const OPENROUTER_REASONING_BUDGET_FRACTION = 0.6;
+
+/** Explicit compatible-endpoint contract; never inferred from a model or host. */
+export function encodeCompatibleNestedReasoning(
+	settings: LocalInferenceSettings,
+	maxOutputTokens: unknown,
+): Record<string, unknown> | undefined {
+	if (
+		settings.thinking === false ||
+		settings.thinkingBudgetTokens === 0 ||
+		settings.reasoningEffort === "none" ||
+		settings.reasoningEffort === "off"
+	)
+		return { enabled: false };
+	if (settings.thinkingBudgetTokens !== undefined) {
+		if (settings.reasoningEffort !== undefined)
+			throw new Error(
+				"Choose either a thinking token budget or a reasoning effort; sending both can override the budget",
+			);
+		if (
+			typeof maxOutputTokens === "number" &&
+			settings.thinkingBudgetTokens >= maxOutputTokens
+		)
+			throw new Error(
+				"Thinking budget must leave room within the total output allowance",
+			);
+		return { enabled: true, max_tokens: settings.thinkingBudgetTokens };
+	}
+	if (settings.reasoningEffort !== undefined)
+		return { effort: settings.reasoningEffort };
+	return settings.thinking === true ? { enabled: true } : undefined;
+}
 
 export function hasReasoningControls(
 	reasoning: GatewayStreamRequest["reasoning"],

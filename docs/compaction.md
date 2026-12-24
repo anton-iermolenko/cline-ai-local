@@ -74,9 +74,8 @@ The merge prompt removes repetition and routine transcript first, then shortens 
 
 | Limit | Current behavior |
 | --- | --- |
-| Preferred map input | Up to 16,000 tokens, additionally limited to 40% of the counter-reported summarizer input allowance. An intact exchange can exceed the preference if the full request still fits the hard allowance. |
-| Per-call summary target | Up to 3,000 tokens, bounded by the configured total summary quota and summarizer output limit. This is a soft target, separate from the total history budget. The profile output allowance is reserved for generation so a response can finish naturally. |
-| Reduction target | Also limited to 60% of the measured source-note tokens. Existing memory blocks are kept whole rather than repartitioned at 3,000 tokens. The first response is retried only above the resulting soft target; the profile output allowance and 3,000-token ceiling still apply. |
+| Preferred map input | 10% of the configured context window. For example, a 150,000-token context gives 15,000-token windows, and a 300,000-token context gives 30,000-token windows. An intact exchange can exceed the preference if the full request still fits the hard allowance. |
+| Per-call summary target | 60% of the measured source tokens for both a history window and a merge, bounded by the summarizer output allowance. This is a soft target. The generated response can use the full output allowance. |
 | Oversized response retry | If the first response exceeds its target, send one follow-up containing the original user request, the exact assistant response and a new user instruction to reduce that response by at least half. Count this complete conversation before sending. A usable second response is retained whole even if it exceeds the target or does not shrink; further consolidation handles the total quota. Prefix caching depends on the inference server. |
 | Bounded work | At most 128 summary-generation calls and 64 group reductions within one measured compaction attempt. |
 | Output validation | Require nonempty factual bullet notes; reject failed or tool-using responses and unusable incomplete output. Substantial uncapped inputs also have a small minimum-detail check. |

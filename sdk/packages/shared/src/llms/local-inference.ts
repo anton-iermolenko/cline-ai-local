@@ -87,7 +87,13 @@ export const LocalInferenceSettingsSchema = z
 		/** LiteLLM server counting can use a local tokenizer, so it keeps estimated margins. */
 		useServerTokenCounter: z.boolean().optional(),
 		reasoningFormat: z
-			.enum(["chat-template", "thinking", "reasoning-effort", "none"])
+			.enum([
+				"chat-template",
+				"thinking",
+				"reasoning-effort",
+				"reasoning-max-tokens",
+				"none",
+			])
 			.optional(),
 		thinkingBudgetField: z
 			.enum([

@@ -28,6 +28,10 @@ Native llama.cpp and vLLM reasoning controls preserve the server/template's defa
 
 The [technical compaction guide](compaction.md) explains the fork's lossy hierarchical working memory, balanced chronological merges, protected recent context and targeted rediscovery. It distinguishes summary loss from canonical transcript retention and the bounded source-recovery facilities already present.
 
+Both first-pass windows and balanced merges use a soft target of 60% of their source tokens, bounded by the configured output allowance. A response above the target gets one shortening retry before the combined checkpoint quota is checked.
+
+OpenAI Compatible offers an explicit `reasoning.max_tokens` transport. Anthropic Compatible discovers models at the configured URL and offers the Messages budget and effort transports. The OpenAI Compatible editor form can load the selected model's profiles when the settings store is scoped to another model. See [compatible provider configuration](provider-config/local-inference.mdx).
+
 | Change | Current implementation | Representative commits |
 | --- | --- | --- |
 | Measured compaction admission and overflow recovery, shared missing-tool-result repair for resumed history, camelCase XML history sections with legacy-format conversion and merge-depth attributes, labeled request truncation, on-demand full file inventory, balanced adjacent three-block reductions with a 60% source-token target, and one conversational halving retry for oversized notes without local clipping | [Compaction policy](../sdk/packages/core/src/extensions/context/compaction.ts), [window summaries](../sdk/packages/core/src/extensions/context/measured-summary.ts), [summary format](../sdk/packages/core/src/extensions/context/summary-format.ts), [recovery](../sdk/packages/core/src/session/services/context-recovery.ts) | `1620052d8`, `09ee22f84`, `daaca2d6e`, `7f0d1b3b8`, `495627658`, `d84b93bb2` |

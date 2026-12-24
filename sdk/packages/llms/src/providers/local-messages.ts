@@ -18,6 +18,21 @@ export function normalizeCountedMessagesRequest(
 	// SDK defaults must not override an unknown local model's thinking default.
 	delete out.thinking;
 	delete out.reasoning_effort;
+	const format =
+		engine === "anthropic-compatible"
+			? (settings.reasoningFormat ?? "thinking")
+			: "thinking";
+	if (engine === "anthropic-compatible") {
+		delete out.reasoning;
+		if (out.output_config && typeof out.output_config === "object") {
+			const outputConfig = {
+				...(out.output_config as Record<string, unknown>),
+			};
+			delete outputConfig.effort;
+			if (Object.keys(outputConfig).length) out.output_config = outputConfig;
+			else delete out.output_config;
+		}
+	}
 	const kwargs = {
 		...((out.chat_template_kwargs as Record<string, unknown>) ?? {}),
 	};
@@ -43,8 +58,20 @@ export function normalizeCountedMessagesRequest(
 				: typeof templateThinking === "boolean"
 					? templateThinking
 					: undefined));
-	if (locked || settings.supportsReasoning !== false) {
-		const budget = enabled === false ? 0 : settings.thinkingBudgetTokens;
+	if (format !== "none" && (locked || settings.supportsReasoning !== false)) {
+		const budget =
+			enabled === false || format === "reasoning-effort"
+				? 0
+				: settings.thinkingBudgetTokens;
+		if (
+			engine === "anthropic-compatible" &&
+			budget &&
+			effort &&
+			!["none", "off"].includes(effort)
+		)
+			throw new Error(
+				"Choose either a thinking token budget or a reasoning effort; sending both can override the budget",
+			);
 		if (
 			budget &&
 			typeof out.max_tokens === "number" &&
