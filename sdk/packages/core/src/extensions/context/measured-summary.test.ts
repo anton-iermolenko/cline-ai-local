@@ -825,7 +825,7 @@ describe("measured summary checkpoints", () => {
 		expect(JSON.stringify(options)).toBe(original);
 	});
 
-	it("bounds persistent non-compression without clipping or modifying history", async () => {
+	it("stops after six final-section reductions and preserves history", async () => {
 		const output = "- Uncompressed ".padEnd(3500, "x") + " END";
 		mocks.generate.mockImplementation(async function* () {
 			yield { type: "text", text: output };
@@ -836,10 +836,20 @@ describe("measured summary checkpoints", () => {
 			2000,
 		);
 		const original = JSON.stringify(options);
-		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(/bounded/);
-		expect(mocks.generate.mock.calls.length).toBeLessThanOrEqual(128);
+		await expect(summarizeMeasuredChunks(options)).rejects.toThrow(
+			"Final summary section could not fit its token quota after 6 reduction passes; original context was preserved",
+		);
+		const requests = mocks.generate.mock.calls.map(([, messages]) => messages);
+		expect(requests).toHaveLength(13);
+		expect(
+			requests.filter(
+				(messages) =>
+					messages.length === 1 &&
+					messages[0].content.startsWith("Reduce this chronological memory section"),
+			),
+		).toHaveLength(6);
 		expect(JSON.stringify(options)).toBe(original);
-		for (const [, messages] of mocks.generate.mock.calls)
+		for (const messages of requests)
 			if (messages.length === 3) expect(messages[1].content).toBe(output);
 	});
 
