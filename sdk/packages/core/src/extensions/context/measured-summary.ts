@@ -305,17 +305,35 @@ export async function summarizeMeasuredChunks(options: {
 			return result.text;
 		};
 		const first = await call();
-		const firstTokens = await tokens(first.trim());
-		if (firstTokens <= softTarget) return first.trim();
+		const draft = first.trim();
+		const firstTokens = await tokens(draft);
+		if (firstTokens <= softTarget) return draft;
+		const targetTokens = Math.max(
+			1,
+			Math.min(Math.floor(firstTokens / 2), softTarget, options.summaryTokens),
+		);
+		// Use the draft's measured density and leave room for variation in the rewrite.
+		const draftWords = draft.match(/\S+/g)?.length ?? 0;
+		const maxWords = Math.max(
+			1,
+			Math.floor((draftWords * targetTokens * 0.8) / firstTokens),
+		);
+		const maxChars = Math.max(
+			1,
+			Math.floor((draft.length * targetTokens * 0.9) / firstTokens),
+		);
 		options.logger?.log("Compaction summary retry requested", {
 			purpose: reduce ? "reduce" : "append",
 			firstOutputTokens: firstTokens,
 			softTargetTokens: softTarget,
+			retryTargetTokens: targetTokens,
+			retryMaxWords: maxWords,
+			retryMaxChars: maxChars,
 		});
 		return (
 			await call({
 				response: first,
-				request: `The summary you provided is too long (${firstTokens} tokens). Strictly reduce your previous summary by at least half, to no more than ${Math.max(1, Math.floor(firstTokens / 2))} tokens. Return a complete shortened replacement, not a comment or edits proposal.`,
+				request: `Write a fresh handoff for the next agent from the evidence above. Treat the previous answer as a reference, and select only information that would change the next agent's decisions or actions. Start with the current task, restrictions, blockers, pending work and latest verified state. Keep older evidence only where it explains a current decision or prevents repeating a known mistake. Earlier preservation instructions are best effort and yield to the size limit. Leave out whole low-value topics instead of carrying forward every section. Stay under ${maxWords.toLocaleString("en-US")} words and ${maxChars.toLocaleString("en-US")} characters, with a target below ${targetTokens.toLocaleString("en-US")} tokens. Return only the replacement factual bullet notes, with no preamble.`,
 			})
 		).trim();
 	};

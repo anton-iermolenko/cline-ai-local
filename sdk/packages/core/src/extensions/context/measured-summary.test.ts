@@ -680,9 +680,10 @@ describe("measured summary checkpoints", () => {
 		]);
 	});
 	it.each([
-		[900, 1200, 1800, 1500, 800],
-		[3000, 3500, 6000, 4200, 3200],
-	])("retries an oversized %s + %s pair conversationally and keeps the second response intact", async (left, right, quota, firstSize, secondSize) => {
+		[900, 1200, 1800, 1500, 800, "678 characters", "754 tokens"],
+		[3000, 3500, 6000, 4200, 3200, "1,893 characters", "2,104 tokens"],
+		[900, 1200, 650, 1500, 55, "585 characters", "650 tokens"],
+	] as const)("retries an oversized %s + %s pair with a budgeted handoff and keeps the second response intact", async (left, right, quota, firstSize, secondSize, charLimit, tokenTarget) => {
 		const first = "  - First response ".padEnd(firstSize, "x") + " FIRST-END\n";
 		const second = "- Second response ".padEnd(secondSize, "y") + " SECOND-END";
 		mocks.generate.mockImplementation(async function* (_system, messages) {
@@ -700,12 +701,15 @@ describe("measured summary checkpoints", () => {
 			{
 				role: "user",
 				content: expect.stringContaining(
-					"Strictly reduce your previous summary by at least half",
+					"Write a fresh handoff for the next agent",
 				),
 			},
 		]);
 		expect(retry[2].content).toContain(
-			`${Math.floor(first.trim().length / 2)} tokens`,
+			`${charLimit}, with a target below ${tokenTarget}`,
+		);
+		expect(retry[2].content).toContain(
+			"Earlier preservation instructions are best effort and yield to the size limit.",
 		);
 		expect(initial[0].content).toContain(blocks[0]);
 		expect(initial[0].content).toContain(blocks[1]);
