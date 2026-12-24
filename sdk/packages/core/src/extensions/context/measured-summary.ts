@@ -21,6 +21,8 @@ import {
 } from "./summary-format";
 import { buildSummaryMessages, generateSummary } from "./summary-generation";
 
+const MAX_FINAL_SECTION_REDUCTIONS = 6;
+
 /** Finish the oldest available triple at the lowest equal level before revisiting it. */
 function findMergeGroup(notes: HistoryNotes[]): {
 	index: number;
@@ -401,6 +403,7 @@ export async function summarizeMeasuredChunks(options: {
 	}
 	let checkpoint = normalizeSummary(additions.join("\n\n"));
 	let reductions = 0;
+	let finalSectionReductions = 0;
 	if (
 		(await tokens(formatSummaryContent(checkpoint))) > options.summaryTokens
 	) {
@@ -414,6 +417,13 @@ export async function summarizeMeasuredChunks(options: {
 					"Summary could not fit its token quota after bounded balanced-group reductions; original context was preserved",
 				);
 			const { index, count: sectionCount } = findMergeGroup(leaves);
+			if (
+				sectionCount === 1 &&
+				++finalSectionReductions > MAX_FINAL_SECTION_REDUCTIONS
+			)
+				throw new Error(
+					`Final summary section could not fit its token quota after ${MAX_FINAL_SECTION_REDUCTIONS} reduction passes; original context was preserved`,
+				);
 			const group = leaves.slice(index, index + sectionCount);
 			const first = group[0];
 			const last = group[group.length - 1];
