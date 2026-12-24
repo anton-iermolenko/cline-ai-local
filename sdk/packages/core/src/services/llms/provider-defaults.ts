@@ -703,8 +703,11 @@ async function getPublicProviderModels(
 			"llamacpp",
 			"qengine",
 			"ninfer",
+			"seppia",
+			"omlx",
 			"openai",
 			"openai-compatible",
+			"anthropic-compatible",
 		].includes(providerId)
 	)
 		return discoverLocalInferenceModels(config);

@@ -618,6 +618,46 @@ describe("resolveProviderConfig", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(3);
 	});
 
+	it.each([
+		"anthropic-compatible",
+		"seppia",
+		"omlx",
+	])("discovers %s models through the configured mounted URL", async (providerId) => {
+		const fetchMock = vi.fn(async (url: unknown, init: RequestInit) => {
+			expect(String(url)).toBe("https://gateway.test/mount/v1/models");
+			expect(new Headers(init.headers).get("authorization")).toBe(
+				"Bearer fixture-key",
+			);
+			if (providerId === "anthropic-compatible")
+				expect(new Headers(init.headers).get("x-api-key")).toBe("fixture-key");
+			return Response.json({
+				data: [
+					{
+						id: "peer/model",
+						context_length: 100000,
+						supported_parameters: ["tools", "reasoning"],
+					},
+				],
+			});
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		const resolved = await resolveProviderConfig(
+			providerId,
+			{ cacheTtlMs: 0, failOnError: true },
+			{
+				providerId,
+				modelId: "peer/model",
+				baseUrl: "https://gateway.test/mount/v1",
+				apiKey: "fixture-key",
+			},
+		);
+		expect(resolved?.knownModels?.["peer/model"]).toMatchObject({
+			contextWindow: 100000,
+			capabilities: expect.arrayContaining(["tools", "reasoning"]),
+		});
+		expect(fetchMock).toHaveBeenCalledOnce();
+	});
+
 	it("uses built-in modelsSourceUrl for keyless local provider models", async () => {
 		const fetchMock = vi.fn(async () => {
 			return new Response(

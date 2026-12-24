@@ -83,7 +83,11 @@ export const OpenAICompatibleProvider = ({
 		currentMode,
 	)
 	const committedSelection = currentMode === "plan" ? config?.planSelection : config?.actSelection
-	const selectedModelId = committedSelection?.modelId ?? legacySelectedModelId
+	const localConfig = isOpenAiProvider && config?.providerId === providerId ? config : undefined
+	const selectedModelId = committedSelection?.modelId ?? localConfig?.localInferenceModelId ?? legacySelectedModelId
+	const needsProfileActivation = !!localConfig && !!selectedModelId && localConfig.localInferenceModelId !== selectedModelId
+	const [profileActivationError, setProfileActivationError] = useState<string>()
+	const [activatingProfileModel, setActivatingProfileModel] = useState(false)
 	const selectedModelInfo = committedSelection?.modelInfo
 		? fromProtobufModelInfo(committedSelection.modelInfo)
 		: legacySelectedModelInfo
@@ -639,7 +643,28 @@ export const OpenAICompatibleProvider = ({
 
 			{isOpenAiProvider && (
 				<>
-					<LocalInferenceSettingsForm config={config} selectedModelId={selectedModelId ?? ""} write={write} />
+					{needsProfileActivation && (
+						<>
+							<p>Load this model’s saved profiles before switching profiles.</p>
+							<VSCodeButton
+								disabled={activatingProfileModel}
+								onClick={async () => {
+									setProfileActivationError(undefined)
+									setActivatingProfileModel(true)
+									try {
+										await commitSelection(currentMode, { providerId, modelId: selectedModelId })
+									} catch (error) {
+										setProfileActivationError(error instanceof Error ? error.message : String(error))
+									} finally {
+										setActivatingProfileModel(false)
+									}
+								}}>
+								Load model profiles
+							</VSCodeButton>
+							{profileActivationError && <p role="alert">{profileActivationError}</p>}
+						</>
+					)}
+					<LocalInferenceSettingsForm config={localConfig} selectedModelId={selectedModelId ?? ""} write={write} />
 					<LocalModelCostSettings
 						disabled={!selectedModelId}
 						modelInfo={openAiModelInfo}

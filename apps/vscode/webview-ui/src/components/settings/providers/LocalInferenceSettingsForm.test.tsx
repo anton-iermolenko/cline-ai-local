@@ -19,6 +19,32 @@ const config = (model = "A", value: Record<string, unknown> = defaults) =>
 	})
 const parse = (patch: unknown) => JSON.parse((patch as { localInferenceJson: string }).localInferenceJson)
 describe("native model controls", () => {
+	it("saves explicit OpenRouter reasoning transport and disables unrelated budget-field mapping", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		const saved = {
+			...config("A", { ...defaults, reasoningFormat: "reasoning-max-tokens", thinkingBudgetTokens: 6200 }),
+			providerId: "openai-compatible",
+		}
+		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+		expect(screen.getByLabelText("Thinking request format")).toHaveValue("reasoning-max-tokens")
+		expect(screen.getByLabelText("Thinking budget field")).toBeDisabled()
+		expect(screen.getByText(/translate token budgets to effort levels/)).toBeInTheDocument()
+		fireEvent.change(screen.getByLabelText("Thinking request format"), { target: { value: "reasoning-effort" } })
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		expect(parse(write.mock.calls[0][0]).reasoningFormat).toBe("reasoning-effort")
+	})
+	it("offers the Messages budget and effort transports for Anthropic Compatible", async () => {
+		const write = vi.fn(async (_patch: unknown) => undefined)
+		const saved = { ...config(), providerId: "anthropic-compatible" }
+		render(<LocalInferenceSettingsForm config={saved} selectedModelId="A" write={write} />)
+		expect(screen.getByLabelText("Thinking request format")).toHaveValue("thinking")
+		expect(screen.getByRole("option", { name: "thinking.budget_tokens" })).toBeInTheDocument()
+		expect(screen.queryByRole("option", { name: "reasoning.max_tokens" })).not.toBeInTheDocument()
+		expect(screen.queryByLabelText("Thinking budget field")).not.toBeInTheDocument()
+		fireEvent.change(screen.getByLabelText("Thinking request format"), { target: { value: "reasoning-effort" } })
+		await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+		expect(parse(write.mock.calls[0][0]).reasoningFormat).toBe("reasoning-effort")
+	})
 	it("shows QEngine native counting and hides unsupported repeat penalty", () => {
 		const qengine = { ...config("A", { ...defaults, inputTokenCounting: true }), providerId: "qengine" }
 		render(<LocalInferenceSettingsForm config={qengine} selectedModelId="A" write={vi.fn()} />)
@@ -316,7 +342,6 @@ describe("provider-specific local controls", () => {
 		expect(screen.getByText(/estimated; 2,048 tokens per image/)).toBeInTheDocument()
 		if (providerId === "anthropic-compatible") {
 			expect(screen.getByLabelText("Counting margin (tokens)")).toHaveValue(2048)
-			expect(screen.queryByLabelText("Thinking request format")).not.toBeInTheDocument()
 			expect(screen.queryByLabelText("Repeat penalty")).not.toBeInTheDocument()
 		} else if (providerId === "ollama") expect(screen.queryByLabelText("Thinking token budget")).not.toBeInTheDocument()
 		else expect(screen.getByLabelText("Thinking request format")).toBeEnabled()

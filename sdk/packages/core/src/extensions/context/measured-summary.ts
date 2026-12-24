@@ -204,11 +204,13 @@ export async function summarizeMeasuredChunks(options: {
 		tokenCache.set(text, value);
 		return value;
 	};
-	const preference = Math.max(
-		1,
-		Math.min(16000, Math.floor(empty.maxInputTokens * 0.4)),
-	);
-	const target = Math.max(1, Math.min(3000, options.summaryTokens));
+	const contextWindow =
+		base.localInference?.contextWindow ??
+		model?.contextWindow ??
+		empty.maxInputTokens + cap;
+	const preference = Math.max(1, Math.floor(contextWindow * 0.1));
+	const targetFor = (sourceTokens: number) =>
+		Math.max(1, Math.min(cap, Math.floor(sourceTokens * 0.6)));
 	let calls = 0,
 		batches = 0;
 	const requestFor = (
@@ -230,15 +232,8 @@ export async function summarizeMeasuredChunks(options: {
 			);
 		// Size targets are instructions. The profile's output allowance leaves room to finish
 		// notes naturally and respond to a conversational retry without clipping.
-		const outputCap = Math.max(
-			1,
-			Math.min(
-				cap,
-				target,
-				reduce ? Math.floor((await tokens(source)) * 0.6) : target,
-			),
-		);
-		const request = requestFor(source, reduce, outputCap, single);
+		const softTarget = targetFor(await tokens(source));
+		const request = requestFor(source, reduce, softTarget, single);
 		const measured = await count(request);
 		if (measured.inputTokens > measured.maxInputTokens)
 			throw new Error(
@@ -299,11 +294,11 @@ export async function summarizeMeasuredChunks(options: {
 			options.logger?.log("Compaction summary generation completed", {
 				inputTokens: measurement.inputTokens,
 				outputTokens: await tokens(text),
-				softTargetTokens: outputCap,
+				softTargetTokens: softTarget,
 				outputCapTokens: cap,
 				outputTruncated: capped,
 				attempt: followUp ? 2 : 1,
-				overTarget: (await tokens(text)) > outputCap,
+				overTarget: (await tokens(text)) > softTarget,
 				purpose: reduce ? "reduce" : "append",
 				assistantPrefill: false,
 			});
@@ -311,11 +306,11 @@ export async function summarizeMeasuredChunks(options: {
 		};
 		const first = await call();
 		const firstTokens = await tokens(first.trim());
-		if (firstTokens <= outputCap) return first.trim();
+		if (firstTokens <= softTarget) return first.trim();
 		options.logger?.log("Compaction summary retry requested", {
 			purpose: reduce ? "reduce" : "append",
 			firstOutputTokens: firstTokens,
-			softTargetTokens: outputCap,
+			softTargetTokens: softTarget,
 		});
 		return (
 			await call({
@@ -327,14 +322,20 @@ export async function summarizeMeasuredChunks(options: {
 	const fit = async (units: string[], start: number, limit: number) => {
 		const fits = async (end: number) => {
 			const source = units.slice(start, end).join("\n\n");
-			if ((await tokens(source)) > limit) return false;
-			const measured = await count(requestFor(source, false, target));
+			const sourceTokens = await tokens(source);
+			if (sourceTokens > limit) return false;
+			const measured = await count(
+				requestFor(source, false, targetFor(sourceTokens)),
+			);
 			return measured.inputTokens <= measured.maxInputTokens;
 		};
 		let low = start + 1,
 			high = units.length;
 		// An oversized intact exchange is permitted only within the real hard allowance.
-		const one = await count(requestFor(units[start], false, target));
+		const first = units[start];
+		const one = await count(
+			requestFor(first, false, targetFor(await tokens(first))),
+		);
 		if (one.inputTokens > one.maxInputTokens)
 			throw new Error(
 				"An intact message/tool exchange exceeds the summarizer input allowance; original context was preserved",

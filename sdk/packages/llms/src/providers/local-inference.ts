@@ -13,6 +13,7 @@ import {
 	resolveLocalModelBudget,
 } from "@cline/shared";
 import { normalizeCountedMessagesRequest } from "./local-messages";
+import { encodeCompatibleNestedReasoning } from "./routing/reasoning-codecs";
 
 export interface NativeCountOptions {
 	continueAssistantMessage?: boolean;
@@ -101,11 +102,23 @@ export function normalizeLocalInferenceRequest(
 		// Keep stored controls recoverable without sending unsupported parameters.
 		delete out.thinking;
 		delete out.reasoning_effort;
+		delete out.reasoning;
 		delete out.thinking_token_budget;
 		delete out.thinking_budget;
 		delete out.reasoning_budget_tokens;
 		delete kwargs.enable_thinking;
 		delete kwargs.reasoning_effort;
+	} else if (generic && format === "reasoning-max-tokens") {
+		delete out.thinking;
+		delete out.reasoning_effort;
+		delete out.thinking_token_budget;
+		delete out.thinking_budget;
+		delete out.reasoning_budget_tokens;
+		delete kwargs.enable_thinking;
+		delete kwargs.reasoning_effort;
+		delete out.reasoning;
+		const reasoning = encodeCompatibleNestedReasoning(settings, out.max_tokens);
+		if (reasoning) out.reasoning = reasoning;
 	} else {
 		const effort =
 			settings.reasoningEffort ??

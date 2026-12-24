@@ -473,7 +473,11 @@ describe("measured summary checkpoints", () => {
 			expect(
 				requests.filter((r) => source(r)?.includes(`BEGIN-${i}`)),
 			).toHaveLength(1);
-		expect(requests.every((r) => r.includes("1200 words"))).toBe(true);
+		for (const request of requests) {
+			const sourceTokens = source(request)!.length;
+			const target = Math.min(16000, Math.floor(sourceTokens * 0.6));
+			expect(request).toContain(`up to ${Math.floor(target * 0.4)} words`);
+		}
 		expect(
 			mocks.configs.every(
 				(c) =>
@@ -621,6 +625,56 @@ describe("measured summary checkpoints", () => {
 		expect(
 			(result!.messages[0].content as { text: string }[])[0].text.length,
 		).toBeLessThanOrEqual(4000);
+	});
+	it.each([
+		[150000, 2],
+		[300000, 1],
+	])("sizes raw history windows at 10 percent of a %i-token context", async (contextWindow, windows) => {
+		const options = summaryInput([], 16000);
+		options.providerConfig = {
+			...providerConfig,
+			knownModels: {
+				local: { ...providerConfig.knownModels.local, contextWindow },
+			},
+		};
+		options.messages = Array.from({ length: 4 }, (_, i) => ({
+			role: "assistant",
+			content: `Evidence ${i}: `.padEnd(7000, "x"),
+		}));
+		await summarizeMeasuredChunks(options);
+
+		const requests = generationRequests();
+		expect(requests).toHaveLength(windows);
+		for (const request of requests)
+			expect(source(request)?.length).toBeLessThanOrEqual(contextWindow / 10);
+	});
+	it.each([
+		"window",
+		"merge",
+	] as const)("keeps a large %s under 60 percent without a shortening retry", async (phase) => {
+		const blocks = ["Alpha", "Bravo", "Charlie"].map((name) =>
+			`- ${name} evidence `.padEnd(4000, "x"),
+		);
+		const merged = "- Merged evidence ".padEnd(7000, "y");
+		mocks.generate.mockImplementation(async function* () {
+			yield { type: "text", text: merged };
+			yield { type: "done", success: true };
+		});
+
+		const options = summaryInput(phase === "merge" ? blocks : [], 9500);
+		if (phase === "window")
+			options.messages = [{ role: "assistant", content: blocks.join("\n\n") }];
+		const result = await summarizeMeasuredChunks(options);
+
+		expect(mocks.generate).toHaveBeenCalledOnce();
+		expect(savedHistoryNotes(result)).toEqual([
+			{
+				firstRound: 1,
+				lastRound: phase === "merge" ? 3 : 1,
+				mergeLevel: phase === "merge" ? 1 : 0,
+				text: merged,
+			},
+		]);
 	});
 	it.each([
 		[900, 1200, 1800, 1500, 800],

@@ -118,6 +118,90 @@ describe("local provider controls", () => {
 			}),
 		).toThrow(/supported provider/);
 	});
+	it("injects the explicit OpenRouter budget at the compatible transport boundary", async () => {
+		const delegate = vi.fn(async (request: RequestInfo | URL) => {
+			const sent = await (request as Request).json();
+			expect(sent).toMatchObject({
+				reasoning: { enabled: true, max_tokens: 6200 },
+				max_tokens: 16000,
+				temperature: 1,
+				top_p: 1,
+				messages: body.messages,
+			});
+			for (const key of [
+				"thinking",
+				"thinking_token_budget",
+				"reasoning_effort",
+				"chat_template_kwargs",
+			])
+				expect(sent).not.toHaveProperty(key);
+			return new Response("ok");
+		});
+		await createLocalInferenceFetch(delegate as typeof fetch, {
+			engine: "openai-compatible",
+			baseUrl: "https://gateway.test/v1",
+			settings: {
+				contextWindow: 300000,
+				maxOutputTokens: 16000,
+				temperature: 1,
+				topP: 1,
+				thinking: true,
+				thinkingBudgetTokens: 6200,
+				reasoningFormat: "reasoning-max-tokens",
+				thinkingBudgetField: "thinking_token_budget",
+			},
+		})("https://gateway.test/v1/chat/completions", {
+			method: "POST",
+			body: JSON.stringify({
+				...body,
+				max_tokens: 16000,
+				reasoning_effort: "medium",
+				thinking_token_budget: 6200,
+				chat_template_kwargs: { enable_thinking: true },
+			}),
+		});
+		expect(delegate).toHaveBeenCalledOnce();
+	});
+	it("disables OpenRouter thinking for compaction and rejects conflicting controls", () => {
+		const configured = {
+			...settings,
+			reasoningFormat: "reasoning-max-tokens" as const,
+			thinking: true,
+			thinkingBudgetTokens: 2048,
+		};
+		const compacted = normalizeLocalInferenceRequest(
+			body,
+			"openai-compatible",
+			applyLocalModelProfile(configured, "p2"),
+		);
+		expect(compacted.reasoning).toEqual({ enabled: false });
+		expect(compacted).not.toHaveProperty("reasoning_effort");
+		expect(() =>
+			normalizeLocalInferenceRequest(body, "openai-compatible", {
+				...configured,
+				reasoningEffort: "high",
+			}),
+		).toThrow(/either.*budget.*effort/);
+		expect(() =>
+			normalizeLocalInferenceRequest(body, "openai-compatible", {
+				...configured,
+				thinkingBudgetTokens: 8000,
+			}),
+		).toThrow(/leave room/);
+		expect(
+			normalizeLocalInferenceRequest(body, "openai-compatible", {
+				...configured,
+				thinkingBudgetTokens: undefined,
+				reasoningEffort: "high",
+			}).reasoning,
+		).toEqual({ effort: "high" });
+		expect(
+			normalizeLocalInferenceRequest(body, "openai-compatible", {
+				...configured,
+				supportsReasoning: false,
+			}),
+		).not.toHaveProperty("reasoning");
+	});
 	it("encodes LiteLLM thinking separately from effort", () => {
 		const result = normalizeLocalInferenceRequest(body, "litellm", {
 			...settings,
@@ -126,6 +210,51 @@ describe("local provider controls", () => {
 		});
 		expect(result.thinking).toEqual({ type: "enabled", budget_tokens: 2048 });
 		expect(result).not.toHaveProperty("chat_template_kwargs");
+	});
+	it("selects Anthropic Messages budget or effort without leaking either into the other transport", () => {
+		const configured = {
+			...settings,
+			thinking: true,
+			thinkingBudgetTokens: 2048,
+		};
+		const request = {
+			...body,
+			output_config: { effort: "medium", format: { type: "json_schema" } },
+		};
+		const budget = normalizeLocalInferenceRequest(
+			request,
+			"anthropic-compatible",
+			configured,
+		);
+		expect(budget.thinking).toEqual({ type: "enabled", budget_tokens: 2048 });
+		expect(budget.output_config).toEqual({ format: { type: "json_schema" } });
+		const effort = normalizeLocalInferenceRequest(
+			request,
+			"anthropic-compatible",
+			{
+				...configured,
+				reasoningFormat: "reasoning-effort",
+				reasoningEffort: "high",
+			},
+		);
+		expect(effort.thinking).toEqual({ type: "adaptive" });
+		expect(effort.output_config).toEqual({
+			effort: "high",
+			format: { type: "json_schema" },
+		});
+		expect(() =>
+			normalizeLocalInferenceRequest(request, "anthropic-compatible", {
+				...configured,
+				reasoningEffort: "high",
+			}),
+		).toThrow(/either.*budget.*effort/);
+		const compact = normalizeLocalInferenceRequest(
+			request,
+			"anthropic-compatible",
+			applyLocalModelProfile(configured, "p2"),
+		);
+		expect(compact.thinking).toEqual({ type: "disabled" });
+		expect(compact.output_config).not.toHaveProperty("effort");
 	});
 	it("counts ninfer Messages with media/tools unchanged and verifies live context", async () => {
 		const nativeBody = {
