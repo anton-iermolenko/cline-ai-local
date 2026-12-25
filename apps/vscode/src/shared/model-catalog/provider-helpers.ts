@@ -12,9 +12,8 @@ import type { ApiProvider } from "@shared/api"
  * the webview's model label), leaving the UI stuck on stale/default models.
  */
 const SDK_PROVIDER_ID_TO_LEGACY_API_PROVIDER: Partial<Record<string, ApiProvider>> = {
-	nousResearch: "nousResearch",
-	nousresearch: "nousResearch",
-	"openai-compatible": "openai",
+	openai: "openai-compatible",
+	ninfer: "ninfer-all",
 } satisfies Partial<Record<string, ApiProvider>>
 
 export function toLegacyApiProvider(providerId: string): ApiProvider {

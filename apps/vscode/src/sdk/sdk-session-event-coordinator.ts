@@ -1,5 +1,4 @@
 import type { AgentEvent, CoreSessionEvent } from "@cline/core"
-import { refreshClineRecommendedModels } from "@/core/controller/models/refreshClineRecommendedModels"
 import type { StateManager } from "@/core/storage/StateManager"
 import { CLINE_RECOMMENDED_MODELS_FALLBACK } from "@/shared/cline/recommended-models"
 import type { ClineApiReqInfo, TurnPhase } from "@/shared/ExtensionMessage"
@@ -191,58 +190,7 @@ export class SdkSessionEventCoordinator {
 	}
 
 	private async isCurrentClineModelFree(): Promise<boolean> {
-		if (this.options.isClineFreeModel) {
-			return this.options.isClineFreeModel()
-		}
-
-		const stateManager = this.options.stateManager
-		if (!stateManager) {
-			return false
-		}
-
-		try {
-			const apiConfig = stateManager.getApiConfiguration()
-			const mode = stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
-			const provider = mode === "plan" ? apiConfig.planModeApiProvider : apiConfig.actModeApiProvider
-			// Free models are also selectable on ClinePass — they ride usage billing at $0
-			if (!isClineManagedProvider(provider)) {
-				return false
-			}
-
-			const modelId = this.getCurrentClineModelId()
-			if (!modelId) {
-				return false
-			}
-
-			const normalizedModelId = normalizeModelId(modelId)
-			const models = await refreshClineRecommendedModels()
-			const freeIds = models.free.map((model) => normalizeModelId(model.id)).filter(Boolean)
-			const resolvedFreeIds =
-				freeIds.length > 0 ? freeIds : CLINE_RECOMMENDED_MODELS_FALLBACK.free.map((model) => normalizeModelId(model.id))
-			return resolvedFreeIds.includes(normalizedModelId)
-		} catch (error) {
-			Logger.error("[SdkController] Failed to check Cline free model list:", error)
-			const modelId = this.getCurrentClineModelId()
-			if (!modelId) {
-				return false
-			}
-			const fallbackFreeIds = CLINE_RECOMMENDED_MODELS_FALLBACK.free.map((model) => normalizeModelId(model.id))
-			return fallbackFreeIds.includes(normalizeModelId(modelId))
-		}
-	}
-
-	private getCurrentClineModelId(): string | undefined {
-		const stateManager = this.options.stateManager
-		if (!stateManager) {
-			return undefined
-		}
-		const apiConfig = stateManager.getApiConfiguration()
-		const mode = stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
-		const provider = mode === "plan" ? apiConfig.planModeApiProvider : apiConfig.actModeApiProvider
-		if (provider === "cline-pass") {
-			return mode === "plan" ? apiConfig.planModeClinePassModelId : apiConfig.actModeClinePassModelId
-		}
-		return mode === "plan" ? apiConfig.planModeClineModelId : apiConfig.actModeClineModelId
+		return false
 	}
 
 	private logQueueEvents(event: CoreSessionEvent): void {

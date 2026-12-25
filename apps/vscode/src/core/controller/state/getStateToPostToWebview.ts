@@ -99,15 +99,6 @@ export async function getStateToPostToWebview(controller: {
 	const banners: ExtensionState["banners"] = []
 	const welcomeBanners: ExtensionState["welcomeBanners"] = []
 
-	// Check OpenAI Codex authentication status
-	let openAiCodexIsAuthenticated = false
-	try {
-		const { openAiCodexOAuthManager } = await import("@/integrations/openai-codex/oauth")
-		openAiCodexIsAuthenticated = await openAiCodexOAuthManager.isAuthenticated()
-	} catch {
-		// Codex OAuth not available
-	}
-
 	return {
 		version,
 		extensionVariant: undefined,
@@ -182,6 +173,5 @@ export async function getStateToPostToWebview(controller: {
 		localOnlyProviders: isLocalOnlyProvidersEnabledGlobally(),
 		banners,
 		welcomeBanners,
-		openAiCodexIsAuthenticated,
 	} as ExtensionState
 }

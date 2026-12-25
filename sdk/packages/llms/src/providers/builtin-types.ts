@@ -12,21 +12,7 @@ import type {
 	ProviderProtocol,
 } from "../catalog/types";
 
-export type ProviderFamily =
-	| "cline"
-	| "openai"
-	| "openai-compatible"
-	| "anthropic"
-	| "google"
-	| "vertex"
-	| "bedrock"
-	| "mistral"
-	| "claude-code"
-	| "openai-codex"
-	| "opencode"
-	| "dify"
-	| "ollama"
-	| "sap-ai-core";
+export type ProviderFamily = "openai-compatible" | "anthropic" | "ollama";
 
 export type ProviderApiLine = "china" | "international";
 

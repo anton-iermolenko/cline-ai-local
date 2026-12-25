@@ -22,7 +22,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { createGateway } from "../gateway";
 
-const PROVIDER_ID = "nvidia";
+const PROVIDER_ID = "openai-compatible";
 const KIMI_K3_ID = "moonshotai/kimi-k3";
 const KIMI_K3_EFFORTS: readonly ModelReasoningOption[] = [
 	{ type: "effort", values: ["low", "high", "max"] },

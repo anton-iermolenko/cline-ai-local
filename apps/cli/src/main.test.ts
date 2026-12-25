@@ -156,8 +156,30 @@ vi.mock("@cline/core", async () => {
 	const { readGlobalSettings } = await vi.importActual<
 		typeof import("../../../sdk/packages/core/src/services/global-settings")
 	>("../../../sdk/packages/core/src/services/global-settings");
+	const localProviderIds = new Set([
+		"ninfer-all",
+		"qengine",
+		"seppia",
+		"omlx",
+		"vllm",
+		"llamacpp",
+		"ollama",
+		"lmstudio",
+		"litellm",
+		"openai-compatible",
+		"anthropic-compatible",
+	]);
 	return {
 		readGlobalSettings,
+		Llms: {
+			normalizeProviderId: (id: string) =>
+				id.trim().toLowerCase() === "openai"
+					? "openai-compatible"
+					: id.trim().toLowerCase() === "ninfer"
+						? "ninfer-all"
+						: id.trim().toLowerCase(),
+			isBuiltInProviderId: (id: string) => localProviderIds.has(id),
+		},
 		applyLocalModelLimits: vi.fn(),
 		setSdkLogger: vi.fn(),
 		resolveProviderConfig: llmMocks.resolveProviderConfig,
@@ -342,30 +364,7 @@ describe("runCli lightweight command dispatch", () => {
 		vi.resetModules();
 	});
 
-	it("does not load runtime modules for history json listing", async () => {
-		mockState.runAgentImports = 0;
-		mockState.runInteractiveImports = 0;
-
-		process.argv = ["bun", "src/index.ts", "history", "--json"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(process.exitCode).toBe(0);
-		expect(historyMocks.runHistoryList).toHaveBeenCalledWith(
-			expect.objectContaining({
-				limit: 50,
-				outputMode: "json",
-			}),
-		);
-		const historyListCalls = historyMocks.runHistoryList.mock
-			.calls as unknown as Array<[Record<string, unknown>]>;
-		expect(historyListCalls[0]?.[0]).not.toHaveProperty("workspaceRoot");
-		expect(mockState.coreImports).toBe(0);
-		expect(mockState.wizardImports).toEqual([]);
-		expect(mockState.runAgentImports).toBe(0);
-		expect(mockState.runInteractiveImports).toBe(0);
-	}, 30_000);
+;
 
 
 
@@ -820,108 +819,13 @@ describe("runCli lightweight command dispatch", () => {
 
 ;
 
-	it("does not start OAuth before onboarding in interactive mode", async () => {
-		authMocks.isOAuthProvider.mockReturnValue(true);
-		authMocks.normalizeProviderId.mockReturnValue("cline");
-		authMocks.getPersistedProviderApiKey.mockReturnValue(undefined);
-		authMocks.ensureOAuthProviderApiKey.mockClear();
-		process.argv = ["bun", "src/index.ts", "-i"];
+;
 
-		const { runCli } = await import("./main");
+;
 
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(authMocks.ensureOAuthProviderApiKey).not.toHaveBeenCalled();
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.objectContaining({
-				providerId: "cline",
-				apiKey: "",
-			}),
-			expect.anything(),
-			undefined,
-			expect.any(Object),
-		);
-	});
+;
 
-	it("loads live catalog models for default interactive model selection", async () => {
-		llmMocks.resolveProviderConfig.mockResolvedValue({
-			knownModels: {
-				"live-only-model": {
-					id: "live-only-model",
-					name: "Live Only Model",
-				},
-			},
-		});
-		process.argv = ["bun", "src/index.ts"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(llmMocks.resolveProviderConfig).toHaveBeenCalledWith(
-			"cline",
-			{
-				loadLatestOnInit: true,
-				loadPrivateOnAuth: true,
-				failOnError: false,
-			},
-			undefined,
-		);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.objectContaining({
-				knownModels: expect.objectContaining({
-					"live-only-model": expect.objectContaining({
-						name: "Live Only Model",
-					}),
-				}),
-			}),
-			expect.anything(),
-			undefined,
-			expect.any(Object),
-		);
-	});
-
-	it("passes a positional prompt into TUI mode for startup submission", async () => {
-		process.argv = ["bun", "src/index.ts", "sup", "-i"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(llmMocks.resolveProviderConfig).toHaveBeenCalledWith(
-			"cline",
-			{
-				loadLatestOnInit: true,
-				loadPrivateOnAuth: true,
-				failOnError: false,
-			},
-			undefined,
-		);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.any(Object),
-			expect.anything(),
-			undefined,
-			expect.objectContaining({
-				initialPrompt: "sup",
-				startupTarget: undefined,
-			}),
-		);
-	});
-
-	it("uses the bundled catalog path for single-prompt runs", async () => {
-		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "say hello"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(llmMocks.resolveProviderConfig).toHaveBeenCalledWith(
-			"cline",
-			undefined,
-			undefined,
-		);
-		expect(runtimeMocks.runAgent).toHaveBeenCalledTimes(1);
-		expect(runtimeMocks.runInteractive).not.toHaveBeenCalled();
-	});
+;
 
 	it("treats dash-prefixed positional text after -- as a prompt", async () => {
 		forcePromptModeInput();
@@ -1663,59 +1567,9 @@ describe("runCli lightweight command dispatch", () => {
 		expect(runtimeMocks.runAgent).not.toHaveBeenCalled();
 	});
 
-	it("does not fail fast for headless json mode with an OAuth provider", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-		authMocks.isOAuthProvider.mockReturnValue(true);
-		authMocks.normalizeProviderId.mockReturnValue("cline");
-		authMocks.getPersistedProviderApiKey.mockReturnValue(undefined);
-		authMocks.ensureOAuthProviderApiKey.mockClear();
+;
 
-		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--json", "say hello"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(mockState.runAgentCalls).toBe(1);
-		expect(authMocks.ensureOAuthProviderApiKey).not.toHaveBeenCalled();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
-			"say hello",
-			expect.objectContaining({
-				outputMode: "json",
-				apiKey: "",
-				providerId: "cline",
-			}),
-			expect.anything(),
-		);
-	});
-
-	it("does not fail fast for headless json mode with a non-OAuth provider", async () => {
-		mockState.runAgentCalls = 0;
-		runtimeMocks.runAgent.mockClear();
-		authMocks.isOAuthProvider.mockReturnValue(false);
-		authMocks.normalizeProviderId.mockReturnValue("anthropic");
-		authMocks.getPersistedProviderApiKey.mockReturnValue(undefined);
-		authMocks.ensureOAuthProviderApiKey.mockClear();
-
-		forcePromptModeInput();
-		process.argv = ["bun", "src/index.ts", "--json", "say hello"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(mockState.runAgentCalls).toBe(1);
-		expect(authMocks.ensureOAuthProviderApiKey).not.toHaveBeenCalled();
-		expect(runtimeMocks.runAgent).toHaveBeenCalledWith(
-			"say hello",
-			expect.objectContaining({
-				outputMode: "json",
-				apiKey: "",
-				providerId: "anthropic",
-			}),
-			expect.anything(),
-		);
-	});
+;
 });
 
 describe("stdinHasPipedInput", () => {

@@ -28,33 +28,26 @@ describe("listLocalProviders", () => {
 	});
 });
 
-it("filters interactive pickers by default and restores the full list when disabled", async () => {
-	const { listLocalProviders, listSelectableProviders } = await import(
-		"./provider-catalog"
-	);
+it("exposes exactly the local-first provider set for interactive pickers", async () => {
+	const { listSelectableProviders } = await import("./provider-catalog");
 	const providers = [
+		"ninfer-all",
 		"qengine",
-		"ninfer",
+		"seppia",
+		"omlx",
 		"vllm",
 		"llamacpp",
 		"ollama",
 		"lmstudio",
 		"litellm",
 		"openai-compatible",
-		"anthropic",
-		"openrouter",
+		"anthropic-compatible",
 	].map((id) => ({ id }));
 	mocks.listLocalProviders.mockResolvedValue({
 		providers,
 		settingsPath: "fixture",
 	});
-	mocks.localOnly = true;
 	expect(
 		(await listSelectableProviders({} as never)).providers.map((p) => p.id),
-	).toEqual(providers.slice(0, 8).map((p) => p.id));
-	expect((await listLocalProviders({} as never)).providers).toEqual(providers);
-	mocks.localOnly = false;
-	expect((await listSelectableProviders({} as never)).providers).toEqual(
-		providers,
-	);
+	).toEqual(providers.map((p) => p.id));
 });

@@ -1977,14 +1977,6 @@ async function createProviderModule(
 	context: GatewayProviderContext,
 ): Promise<ProviderFactoryResult> {
 	switch (kind) {
-		case "cline": {
-			const { createClineProviderModule } = await import("./vendors/cline");
-			return createClineProviderModule(config, context);
-		}
-		case "openai": {
-			const { createOpenAIProviderModule } = await import("./vendors/openai");
-			return createOpenAIProviderModule(config, context);
-		}
 		case "openai-compatible": {
 			const { createOpenAICompatibleProviderModule } = await import(
 				"./vendors/openai-compatible"
@@ -1997,54 +1989,12 @@ async function createProviderModule(
 			);
 			return createAnthropicProviderModule(config, context);
 		}
-		case "google": {
-			const { createGoogleProviderModule } = await import("./vendors/google");
-			return createGoogleProviderModule(config, context);
-		}
-		case "vertex": {
-			const { createVertexProviderModule } = await import("./vendors/vertex");
-			return createVertexProviderModule(config, context);
-		}
-		case "bedrock": {
-			const { createBedrockProviderModule } = await import("./vendors/bedrock");
-			return createBedrockProviderModule(config);
-		}
-		case "mistral": {
-			const { createMistralProviderModule } = await import("./vendors/mistral");
-			return createMistralProviderModule(config);
-		}
-		case "claude-code": {
-			const { createClaudeCodeProviderModule } = await import(
-				"./vendors/community"
-			);
-			return createClaudeCodeProviderModule(config);
-		}
-		case "openai-codex": {
-			const { createOpenAICodexProviderModule } = await import(
-				"./vendors/community"
-			);
-			return createOpenAICodexProviderModule(config);
-		}
-		case "opencode": {
-			const { createOpenCodeProviderModule } = await import(
-				"./vendors/community"
-			);
-			return createOpenCodeProviderModule(config);
-		}
-		case "dify": {
-			const { createDifyProviderModule } = await import("./vendors/community");
-			return createDifyProviderModule(config);
-		}
 		case "ollama": {
 			const { createOllamaProviderModule } = await import("./vendors/ollama");
 			return createOllamaProviderModule(config, context);
 		}
-		case "sapaicore": {
-			const { createSapAiCoreProviderModule } = await import(
-				"./vendors/community"
-			);
-			return createSapAiCoreProviderModule(config);
-		}
+		default:
+			throw new Error(`Unsupported provider module kind: ${kind}`);
 	}
 }
 
@@ -2485,29 +2435,14 @@ function resolveModelProviderKind(
 	)
 		return defaultKind;
 	switch (context.model.metadata?.apiProtocol) {
-		case "openai-responses":
-			return "openai";
 		case "anthropic":
 			return "anthropic";
-		case "gemini":
-			return "google";
 		default:
 			return defaultKind;
 	}
 }
 
-export const createOpenAIProvider = createAiSdkProvider("openai");
-export const createClineProvider = createAiSdkProvider("cline");
 export const createOpenAICompatibleProvider =
 	createAiSdkProvider("openai-compatible");
 export const createAnthropicProvider = createAiSdkProvider("anthropic");
-export const createGoogleProvider = createAiSdkProvider("google");
-export const createVertexProvider = createAiSdkProvider("vertex");
-export const createBedrockProvider = createAiSdkProvider("bedrock");
-export const createMistralProvider = createAiSdkProvider("mistral");
-export const createClaudeCodeProvider = createAiSdkProvider("claude-code");
-export const createOpenAICodexProvider = createAiSdkProvider("openai-codex");
-export const createOpenCodeProvider = createAiSdkProvider("opencode");
-export const createDifyProvider = createAiSdkProvider("dify");
 export const createOllamaProvider = createAiSdkProvider("ollama");
-export const createSapAiCoreProvider = createAiSdkProvider("sapaicore");

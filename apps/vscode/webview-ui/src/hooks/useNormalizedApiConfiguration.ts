@@ -36,35 +36,15 @@ function getActiveProviderAndModelId(apiConfiguration: ReturnType<typeof useExte
 	// spellings (e.g. `openai-compatible`); fold them back to the legacy
 	// `ApiProvider` spelling so the provider-keyed lookups below resolve.
 	const provider = toLegacyApiProvider(
-		(mode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider) || "anthropic",
+		(mode === "plan" ? apiConfiguration?.planModeApiProvider : apiConfiguration?.actModeApiProvider) || "openai-compatible",
 	) as ApiProvider
 	const modeFields = getModeSpecificFields(apiConfiguration, mode)
 
 	const providerSpecificModelIds: Partial<Record<string, string | undefined>> = {
-		cline: modeFields.clineModelId,
-		"cline-pass": modeFields.clinePassModelId,
-		deepseek: modeFields.apiModelId,
-		openai: modeFields.openAiModelId,
-		openrouter: modeFields.openRouterModelId,
-		requesty: modeFields.requestyModelId,
+		"openai-compatible": modeFields.openAiModelId,
 		litellm: modeFields.liteLlmModelId,
-		"vercel-ai-gateway": modeFields.vercelAiGatewayModelId,
 		ollama: modeFields.ollamaModelId,
 		lmstudio: modeFields.lmStudioModelId,
-		groq: modeFields.groqModelId,
-		baseten: modeFields.basetenModelId,
-		huggingface: modeFields.huggingFaceModelId,
-		hicap: modeFields.hicapModelId,
-		aihubmix: modeFields.aihubmixModelId,
-		nousResearch: modeFields.nousResearchModelId,
-		oca: modeFields.ocaModelId,
-		"huawei-cloud-maas": modeFields.huaweiCloudMaasModelId,
-		together: modeFields.togetherModelId,
-		fireworks: modeFields.fireworksModelId,
-		sapaicore: modeFields.apiModelId,
-		"vscode-lm": modeFields.vsCodeLmModelSelector
-			? `${modeFields.vsCodeLmModelSelector.vendor}/${modeFields.vsCodeLmModelSelector.family}`
-			: undefined,
 	}
 
 	return {

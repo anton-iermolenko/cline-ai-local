@@ -100,16 +100,8 @@ export {
 	createOAuthClientCallbacks,
 	type OAuthClientCallbacksOptions,
 } from "./auth/client";
-export {
-	getValidOpenAICodexCredentials,
-	loginOpenAICodex,
-	refreshOpenAICodexToken,
-} from "./auth/codex";
-export {
-	getValidOcaCredentials,
-	loginOcaOAuth,
-	refreshOcaToken,
-} from "./auth/oca";
+
+
 export {
 	formatProviderOAuthApiKey,
 	getPersistedProviderApiKey,
@@ -139,12 +131,6 @@ export type {
 	OAuthLoginCallbacks,
 	OAuthPrompt,
 	OAuthProviderInterface,
-	OcaClientMetadata,
-	OcaMode,
-	OcaOAuthConfig,
-	OcaOAuthEnvironmentConfig,
-	OcaOAuthProviderOptions,
-	OcaTokenResolution,
 } from "./auth/types";
 export { ClineCore } from "./ClineCore";
 export { toClineCoreStartInput } from "./cline-core/start-input";

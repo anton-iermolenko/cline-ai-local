@@ -400,7 +400,6 @@ const PROVIDER_API_KEY_MAP: Record<string, keyof ApiConfiguration> = {
 	gemini: "geminiApiKey",
 	deepseek: "deepSeekApiKey",
 	cline: "clineApiKey",
-	"cline-pass": "clineApiKey",
 	ollama: "ollamaApiKey",
 	lmstudio: "apiKey", // LM Studio doesn't need a key but uses the generic field
 	requesty: "requestyApiKey",
@@ -450,7 +449,6 @@ const PROVIDER_MODEL_ID_MAP: Record<string, { plan: keyof ApiConfiguration; act:
 	vertex: { plan: "planModeApiModelId", act: "actModeApiModelId" },
 	deepseek: { plan: "planModeApiModelId", act: "actModeApiModelId" },
 	cline: { plan: "planModeClineModelId", act: "actModeClineModelId" },
-	"cline-pass": { plan: "planModeClinePassModelId", act: "actModeClinePassModelId" },
 	litellm: { plan: "planModeLiteLlmModelId", act: "actModeLiteLlmModelId" },
 	requesty: { plan: "planModeRequestyModelId", act: "actModeRequestyModelId" },
 	together: { plan: "planModeTogetherModelId", act: "actModeTogetherModelId" },
@@ -522,7 +520,7 @@ export function resolveApiKey(providerId: string, config: ApiConfiguration): str
 
 		// Read from providers.json via the shared ProviderSettingsManager. This is
 		// intentionally keyed by the requested provider so SDK auth metadata can
-		// resolve shared storage (e.g. cline-pass -> cline) without VS Code
+		// resolve shared storage without VS Code
 		// hardcoding provider exceptions.
 		try {
 			const manager = getProviderSettingsManager()

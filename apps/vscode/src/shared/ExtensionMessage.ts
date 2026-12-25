@@ -152,7 +152,6 @@ export interface ExtensionState {
 	/** Cline model the displayed cloud task runs on, else the one a new cloud task would use. */
 	/** Cline model a new cloud task would run on; Settings edits this one. */
 	/** Whether the account has ClinePass for cloud tasks; unset until checked, or when the check failed. */
-	openAiCodexIsAuthenticated?: boolean
 }
 
 /**

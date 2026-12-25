@@ -17,7 +17,6 @@ import { Logger } from "@shared/services/Logger"
 import type { Mode } from "@shared/storage/types"
 import { reasoningEffortFromThinkingBudget } from "@shared/utils/reasoning-support"
 import { ExtensionRegistryInfo } from "@/registry"
-import { buildBedrockProviderConfig } from "./bedrock-config"
 import {
 	type HostClientContext,
 	resolveApiKey,
@@ -26,7 +25,6 @@ import {
 	resolveModelId,
 	resolveOllamaProviderConfig,
 	resolveProviderFetch,
-	resolveVertexProviderConfig,
 } from "./cline-session-factory"
 import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
 import { getProviderSettingsManager } from "./provider-migration"
@@ -120,7 +118,7 @@ export function buildSdkProviderConfig(
 	mode: Mode,
 	options?: BuildApiHandlerOptions,
 ): ProviderConfig {
-	const providerId = (mode === "plan" ? configuration.planModeApiProvider : configuration.actModeApiProvider) ?? "cline"
+	const providerId = (mode === "plan" ? configuration.planModeApiProvider : configuration.actModeApiProvider) ?? "openai-compatible"
 
 	const apiKey = resolveApiKey(providerId, configuration)
 	const modelId = resolveModelId(providerId, mode, configuration)
@@ -130,7 +128,6 @@ export function buildSdkProviderConfig(
 	const legacyThinkingBudgetTokens =
 		mode === "plan" ? configuration.planModeThinkingBudgetTokens : configuration.actModeThinkingBudgetTokens
 
-	const vertexProviderConfig = providerId === "vertex" ? resolveVertexProviderConfig(configuration) : undefined
 	const sdkProviderId = toSdkProviderId(providerId)
 	const headers = resolveRequestHeaders(sdkProviderId, options?.client)
 	const nativeManager = isLocalHostingProvider(sdkProviderId) ? getProviderSettingsManager() : undefined
@@ -175,14 +172,9 @@ export function buildSdkProviderConfig(
 		apiKey: apiKey ?? "",
 		baseUrl,
 		...(headers ? { headers } : {}),
-		...(vertexProviderConfig ?? {}),
 		// Proxy-aware fetch (see .clinerules/network.md); local model servers get
 		// the variant without undici's idle timeouts.
 		fetch: resolveProviderFetch(sdkProviderId, baseUrl),
-		// Bedrock needs its region + structured AWS auth options forwarded to the
-		// SDK gateway. Without these, a pasted Bedrock API key / region is dropped.
-		...(providerId === "bedrock" ? buildBedrockProviderConfig(configuration, mode) : {}),
-		// Ollama carries the user's request timeout and context window
 		// (`num_ctx`) on the provider config; without this, standalone callers
 		// ignore an explicit Request Timeout setting and load models with
 		// Ollama's 4096-token server default.

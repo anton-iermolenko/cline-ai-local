@@ -10,63 +10,19 @@ import type { KnownProviderId, ProviderId } from "./contracts"
  * portable across extension versions and hosts. SDK calls that require a
  * different spelling normalize at the SDK boundary.
  */
-const KNOWN_API_PROVIDERS = {
+const KNOWN_API_PROVIDERS: Record<string, true> = {
+	"ninfer-all": true,
+	qengine: true,
+	seppia: true,
+	omlx: true,
 	vllm: true,
 	llamacpp: true,
-	qengine: true,
-	ninfer: true,
-	anthropic: true,
-	"anthropic-compatible": true,
-	"claude-code": true,
-	openrouter: true,
-	bedrock: true,
-	vertex: true,
-	openai: true,
 	ollama: true,
 	lmstudio: true,
-	gemini: true,
-	"openai-native": true,
-	"openai-codex": true,
-	requesty: true,
-	together: true,
-	deepseek: true,
-	qwen: true,
-	"qwen-code": true,
-	doubao: true,
-	mistral: true,
-	"vscode-lm": true,
-	cline: true,
 	litellm: true,
-	moonshot: true,
-	nebius: true,
-	fireworks: true,
-	asksage: true,
-	xai: true,
-	sambanova: true,
-	cerebras: true,
-	sapaicore: true,
-	groq: true,
-	poolside: true,
-	huggingface: true,
-	"huawei-cloud-maas": true,
-	dify: true,
-	baseten: true,
-	"vercel-ai-gateway": true,
-	v0: true,
-	zai: true,
-	"zai-coding-plan": true,
-	oca: true,
-	aihubmix: true,
-	minimax: true,
-	hicap: true,
-	nousResearch: true,
-	wandb: true,
-	xiaomi: true,
-	"tencent-tokenhub": true,
-	chutes: true,
-	aiand: true,
-	"cline-pass": true,
-} satisfies Record<ApiProvider, true>
+	"openai-compatible": true,
+	"anthropic-compatible": true,
+}
 
 /**
  * Spelling aliases folded into the canonical extension provider id at parse
@@ -78,7 +34,8 @@ const KNOWN_API_PROVIDERS = {
  * extension is keyed by.
  */
 const PROVIDER_ID_ALIASES: Readonly<Record<string, string>> = {
-	"openai-compatible": "openai",
+	openai: "openai-compatible",
+	ninfer: "ninfer-all",
 }
 
 const normalizeProviderId = (raw: string): string => {

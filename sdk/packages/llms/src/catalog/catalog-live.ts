@@ -8,10 +8,7 @@ import {
 	MODELS_DEV_CURRENT_BUILTIN_PROVIDER_KEYS,
 	resolveGeneratedProviderIdForModelsDevKey,
 } from "../providers/provider-keys";
-import {
-	fetchClineRecommendedModelsPayload,
-	normalizeClineRecommendedProviderModels,
-} from "./catalog-cline-recommended";
+import { isLocalHostingProvider } from "@cline/shared";
 import {
 	resolveCatalogModelOperation,
 	resolveCatalogModelOperationModes,
@@ -91,13 +88,8 @@ const DEFAULT_MAX_INPUT_TOKENS = 128_000;
 const DEFAULT_MAX_TOKENS = 4096;
 
 const MODELS_DEV_AI_SDK_PROVIDER_FAMILIES = {
-	"@ai-sdk/openai": "openai",
 	"@ai-sdk/openai-compatible": "openai-compatible",
 	"@ai-sdk/anthropic": "anthropic",
-	"@ai-sdk/google": "google",
-	"@ai-sdk/google-vertex": "vertex",
-	"@ai-sdk/amazon-bedrock": "bedrock",
-	"@ai-sdk/mistral": "mistral",
 } as const satisfies Record<string, ModelsDevGeneratedProviderSpec["family"]>;
 
 function parseReleaseDate(value: string | undefined): number {
@@ -354,10 +346,8 @@ const MODEL_API_PROTOCOLS: Record<
 	string,
 	NonNullable<ModelInfo["metadata"]>["apiProtocol"]
 > = {
-	"@ai-sdk/openai": "openai-responses",
 	"@ai-sdk/openai-compatible": "openai-chat",
 	"@ai-sdk/anthropic": "anthropic",
-	"@ai-sdk/google": "gemini",
 };
 
 function isDeprecatedModel(model: ModelsDevModel): boolean {
@@ -372,6 +362,9 @@ export function normalizeModelsDevProviderModels(
 	for (const { source, targetProviderId } of getSelectedModelsDevProviders(
 		payload,
 	)) {
+		if (!isLocalHostingProvider(targetProviderId)) {
+			continue;
+		}
 		if (!source?.models) {
 			continue;
 		}
@@ -476,6 +469,9 @@ export function normalizeModelsDevProviderSpecs(
 	for (const { source, targetProviderId } of getSelectedModelsDevProviders(
 		payload,
 	)) {
+		if (!isLocalHostingProvider(targetProviderId)) {
+			continue;
+		}
 		const baseUrl = normalizeBaseUrl(source.api);
 		const models = providerModels[targetProviderId];
 		const defaultModelId =
@@ -540,25 +536,15 @@ export async function fetchModelsDevCatalog(
 export async function fetchLiveProviderModels(
 	modelsDevUrl: string,
 	fetcher: typeof fetch = fetch,
-	options: { includeClineCloudModels?: boolean } = {},
+	_options: { includeClineCloudModels?: boolean } = {},
 ): Promise<Record<string, Record<string, ModelInfo>>> {
-	const emptyProviderModels: Record<string, Record<string, ModelInfo>> = {};
-	const [providerModels, clineRecommendedPayload] = await Promise.all([
-		fetchModelsDevProviderModels(modelsDevUrl, fetcher).catch(
-			() => emptyProviderModels,
+	const providerModels = await fetchModelsDevProviderModels(
+		modelsDevUrl,
+		fetcher,
+	).catch(() => ({}));
+	return Object.fromEntries(
+		Object.entries(providerModels).filter(([providerId]) =>
+			isLocalHostingProvider(providerId),
 		),
-		fetchClineRecommendedModelsPayload(fetcher).catch(() => undefined),
-	]);
-	const clineRecommended = clineRecommendedPayload
-		? normalizeClineRecommendedProviderModels(
-				clineRecommendedPayload,
-				providerModels,
-				options,
-			)
-		: {};
-
-	return {
-		...providerModels,
-		...clineRecommended,
-	};
+	);
 }

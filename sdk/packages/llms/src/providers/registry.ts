@@ -9,6 +9,7 @@ import type {
 	GatewayResolvedModel,
 	GatewayResolvedProviderConfig,
 } from "@cline/shared";
+import { normalizeProviderId } from "./ids";
 
 interface ProviderRecord {
 	manifest: GatewayProviderManifest;
@@ -182,8 +183,9 @@ export class GatewayRegistry {
 	}
 
 	configureProvider(config: GatewayProviderConfig): void {
-		this.providerConfigs.set(config.providerId, {
-			providerId: config.providerId,
+		const providerId = normalizeProviderId(config.providerId);
+		this.providerConfigs.set(providerId, {
+			providerId,
 			apiKey: config.apiKey,
 			apiKeyResolver: config.apiKeyResolver,
 			apiKeyEnv: config.apiKeyEnv,
@@ -219,12 +221,13 @@ export class GatewayRegistry {
 	}
 
 	getManifest(providerId: string): GatewayProviderManifest | undefined {
-		const record = this.providers.get(providerId);
+		const id = normalizeProviderId(providerId);
+		const record = this.providers.get(id);
 		if (!record) {
 			return undefined;
 		}
 
-		const config = this.providerConfigs.get(providerId);
+		const config = this.providerConfigs.get(id);
 		if (config && !config.enabled) {
 			return undefined;
 		}
@@ -272,7 +275,8 @@ export class GatewayRegistry {
 		config: GatewayResolvedProviderConfig;
 		createProvider: GatewayProviderFactory;
 	}> {
-		const record = this.providers.get(providerId);
+		const id = normalizeProviderId(providerId);
+		const record = this.providers.get(id);
 		if (!record) {
 			throw new Error(`Unknown provider "${providerId}".`);
 		}
@@ -285,12 +289,12 @@ export class GatewayRegistry {
 			record.createProvider = loaded.createProvider;
 		}
 
-		const manifest = this.getManifest(providerId);
+		const manifest = this.getManifest(id);
 		if (!manifest) {
 			throw new Error(`Provider "${providerId}" is disabled.`);
 		}
 
-		const config = this.providerConfigs.get(providerId);
+		const config = this.providerConfigs.get(id);
 		const metadata = mergeProviderMetadata(
 			record.defaults?.metadata,
 			config?.metadata,
@@ -303,7 +307,7 @@ export class GatewayRegistry {
 		return {
 			manifest,
 			config: {
-				providerId,
+				providerId: id,
 				apiKey: config?.apiKey ?? record.defaults?.apiKey,
 				apiKeyResolver:
 					config?.apiKeyResolver ?? record.defaults?.apiKeyResolver,

@@ -285,7 +285,7 @@ describe("provider model catalog handlers", () => {
 			}),
 		})
 		expect(stateManager.setGlobalStateBatch).toHaveBeenCalledWith({
-			actModeApiProvider: "deepseek",
+			actModeApiProvider: "deepseek" as never,
 			actModeApiModelId: "deepseek-v4-flash",
 		})
 		expect(stateManager.flushPendingState).toHaveBeenCalledTimes(1)
@@ -394,7 +394,7 @@ describe("provider model catalog handlers", () => {
 			overrides: undefined,
 		})
 		expect(stateManager.setGlobalStateBatch).toHaveBeenCalledWith({
-			actModeApiProvider: "openai",
+			actModeApiProvider: "openai" as never,
 			actModeOpenAiModelId: "my-custom-model",
 		})
 	})
@@ -475,7 +475,7 @@ describe("provider model catalog handlers", () => {
 			getApiConfiguration: vi
 				.fn<() => ApiConfiguration | undefined>()
 				.mockReturnValueOnce(undefined)
-				.mockReturnValueOnce({ actModeApiProvider: "deepseek" }),
+				.mockReturnValueOnce({ actModeApiProvider: "deepseek" as never }),
 		}
 		const handleApiConfigurationChanged = vi.fn<(previous: ApiConfiguration, next: ApiConfiguration) => void>()
 		const controller = makeController(store, makeCatalog(), stateManager, handleApiConfigurationChanged)
@@ -487,7 +487,7 @@ describe("provider model catalog handlers", () => {
 			overrides: ModelOverrides.create({ name: "DeepSeek V4 Flash" }),
 		})
 
-		expect(handleApiConfigurationChanged).toHaveBeenCalledWith({}, { actModeApiProvider: "deepseek" })
+		expect(handleApiConfigurationChanged).toHaveBeenCalledWith({}, { actModeApiProvider: "deepseek" as never })
 		expect(stateManager.flushPendingState).toHaveBeenCalledTimes(1)
 	})
 

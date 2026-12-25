@@ -109,36 +109,6 @@ describe("buildSdkProviderConfig", () => {
 		expect(mocks.providerSettingsManager.getLocalModelSettings).toHaveBeenCalledWith(provider, "fixture")
 	})
 
-	it("uses shared Cline OAuth credentials for ClinePass direct handlers", () => {
-		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId: string) => {
-			if (providerId !== "cline") {
-				return undefined
-			}
-			return {
-				provider: "cline",
-				auth: {
-					accessToken: "workos:shared-cline-token",
-					refreshToken: "refresh-token",
-				},
-			}
-		})
-
-		const providerConfig = buildSdkProviderConfig(
-			{
-				actModeApiProvider: "cline-pass",
-				actModeClinePassModelId: "cline-pass/glm-5.2",
-			},
-			"act",
-		)
-
-		expect(providerConfig).toMatchObject({
-			providerId: "cline-pass",
-			modelId: "cline-pass/glm-5.2",
-			apiKey: "workos:shared-cline-token",
-		})
-		expect(mocks.providerSettingsManager.getProviderSettings).toHaveBeenCalledWith("cline")
-	})
-
 	it("uses provider-specific settings for SDK-backed direct handlers", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId: string) => {
 			if (providerId !== "v0") {
@@ -152,7 +122,7 @@ describe("buildSdkProviderConfig", () => {
 
 		const providerConfig = buildSdkProviderConfig(
 			{
-				actModeApiProvider: "v0",
+				actModeApiProvider: "v0" as never,
 				actModeApiModelId: "v0-1.5-md",
 			},
 			"act",
@@ -249,7 +219,7 @@ describe("buildSdkProviderConfig", () => {
 
 		const providerConfig = buildSdkProviderConfig(
 			{
-				actModeApiProvider: "cline",
+				actModeApiProvider: "cline" as never,
 				actModeApiModelId: "deepseek/deepseek-v4-flash",
 			},
 			"act",
@@ -278,29 +248,6 @@ describe("buildSdkProviderConfig", () => {
 		expect(providerConfig.headers && "X-Task-ID" in providerConfig.headers).toBe(false)
 	})
 
-	it("attaches the Cline surface headers for ClinePass", () => {
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "cline",
-			auth: { accessToken: "workos:shared-cline-token" },
-		})
-
-		const providerConfig = buildSdkProviderConfig(
-			{
-				actModeApiProvider: "cline-pass",
-				actModeClinePassModelId: "cline-pass/glm-5.2",
-			},
-			"act",
-		)
-
-		// Without a resolved host context the extension's own identity is used.
-		expect(providerConfig.headers).toMatchObject({
-			"X-CLIENT-TYPE": "VSCode Extension",
-			"X-CLIENT-VERSION": extensionVersion,
-			"X-CORE-VERSION": CORE_BUILD_VERSION,
-			"User-Agent": `Cline/${extensionVersion}`,
-		})
-	})
-
 	it("does not attach Cline surface headers to other providers, but keeps their stored headers", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
 			provider: "anthropic",
@@ -310,7 +257,7 @@ describe("buildSdkProviderConfig", () => {
 
 		const providerConfig = buildSdkProviderConfig(
 			{
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "anthropic" as never,
 				actModeApiModelId: "claude-sonnet-5",
 			},
 			"act",

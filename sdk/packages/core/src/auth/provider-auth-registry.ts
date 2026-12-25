@@ -1,8 +1,6 @@
 import { decodeJwtPayload } from "@cline/shared";
 import type { ProviderSettingsManager } from "../services/storage/provider-settings-manager";
 import type { ProviderSettings } from "../types/provider-settings";
-import { getValidOpenAICodexCredentials, loginOpenAICodex } from "./codex";
-import { getValidOcaCredentials, loginOcaOAuth } from "./oca";
 import type { OAuthCredentials, OAuthLoginCallbacks } from "./types";
 
 export type ProviderOAuthCredentials = OAuthCredentials;
@@ -94,121 +92,7 @@ function createCredentialsFromSettings(
 	};
 }
 
-function saveOAuthCredentials(input: {
-	manager: ProviderSettingsManager;
-	storageProviderId: string;
-	settings?: ProviderSettings;
-	credentials: ProviderOAuthCredentials;
-	formatAccessToken?: (accessToken: string) => string;
-	setLastUsed?: boolean;
-	save?: boolean;
-}): ProviderSettings {
-	const accessToken =
-		input.formatAccessToken?.(input.credentials.access) ??
-		input.credentials.access;
-	const auth: NonNullable<ProviderSettings["auth"]> = {
-		...(input.settings?.auth ?? {}),
-		accessToken,
-		refreshToken: input.credentials.refresh,
-		accountId: input.credentials.accountId,
-		expiresAt: input.credentials.expires,
-	};
-	const incomingMetadata = Object.fromEntries(
-		Object.entries(input.credentials.metadata ?? {}).filter(
-			([, value]) => value !== undefined,
-		),
-	);
-	const metadata = {
-		...(input.settings?.auth?.metadata ?? {}),
-		...incomingMetadata,
-	};
-	if (Object.keys(metadata).length > 0) {
-		auth.metadata = metadata;
-	}
-
-	const merged: ProviderSettings = {
-		...(input.settings ?? {
-			provider: input.storageProviderId as ProviderSettings["provider"],
-		}),
-		provider: input.storageProviderId as ProviderSettings["provider"],
-		auth,
-	};
-	if (input.save !== false) {
-		input.manager.saveProviderSettings(merged, {
-			...(input.setLastUsed === undefined
-				? {}
-				: { setLastUsed: input.setLastUsed }),
-			tokenSource: "oauth",
-		});
-	}
-	return merged;
-}
-
-function createOAuthHandler(input: {
-	providerId: string;
-	storageProviderId?: string;
-	formatAccessToken?: (accessToken: string) => string;
-	normalizeStoredAccessToken?: (accessToken: string) => string;
-	login: (input: ProviderAuthLoginInput) => Promise<ProviderOAuthCredentials>;
-	refresh: (
-		input: ProviderAuthRefreshInput,
-	) => Promise<ProviderOAuthCredentials | null>;
-}): ProviderAuthHandler {
-	const storageProviderId = input.storageProviderId ?? input.providerId;
-	return {
-		providerId: input.providerId,
-		storageProviderId,
-		getApiKey(settings) {
-			const accessToken = settings?.auth?.accessToken?.trim();
-			if (accessToken) {
-				return input.formatAccessToken?.(accessToken) ?? accessToken;
-			}
-
-			return (
-				settings?.apiKey?.trim() || settings?.auth?.apiKey?.trim() || undefined
-			);
-		},
-		login: input.login,
-		refresh: input.refresh,
-		saveCredentials(saveInput) {
-			return saveOAuthCredentials({
-				...saveInput,
-				storageProviderId,
-				formatAccessToken: input.formatAccessToken,
-			});
-		},
-		isConfigured(settings) {
-			return !!settings?.auth?.accessToken;
-		},
-		normalizeStoredAccessToken: input.normalizeStoredAccessToken,
-	};
-}
-
-const providerAuthHandlers = [
-	createOAuthHandler({
-		providerId: "oca",
-		login: ({ settings, callbacks }) =>
-			loginOcaOAuth({ mode: settings?.oca?.mode, callbacks }),
-		refresh: ({ settings, credentials, forceRefresh }) =>
-			getValidOcaCredentials(
-				credentials,
-				{ forceRefresh },
-				{ mode: settings.oca?.mode },
-			),
-	}),
-	createOAuthHandler({
-		providerId: "openai-codex",
-		login: ({ callbacks }) =>
-			loginOpenAICodex({
-				onAuth: callbacks.onAuth,
-				onPrompt: callbacks.onPrompt,
-				onProgress: callbacks.onProgress,
-				onManualCodeInput: callbacks.onManualCodeInput,
-			}),
-		refresh: ({ credentials, forceRefresh }) =>
-			getValidOpenAICodexCredentials(credentials, { forceRefresh }),
-	}),
-] as const satisfies readonly ProviderAuthHandler[];
+const providerAuthHandlers: readonly ProviderAuthHandler[] = [];
 
 const providerAuthHandlerById = new Map<string, ProviderAuthHandler>(
 	providerAuthHandlers.map((handler) => [handler.providerId, handler]),

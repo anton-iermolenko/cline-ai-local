@@ -20,8 +20,8 @@ describe("SdkProviderChangeCoordinator", () => {
 		const { coordinator, options } = makeCoordinator({ activeSession })
 
 		coordinator.handleApiConfigurationChanged(
-			{ actModeApiProvider: "anthropic", planModeApiProvider: "openrouter" },
-			{ actModeApiProvider: "anthropic", planModeApiProvider: "deepseek" },
+			{ actModeApiProvider: "anthropic" as never, planModeApiProvider: "openrouter" as never },
+			{ actModeApiProvider: "anthropic" as never, planModeApiProvider: "deepseek" as never },
 		)
 
 		expect(options.sessions.replaceActiveSession).not.toHaveBeenCalled()
@@ -36,7 +36,7 @@ describe("SdkProviderChangeCoordinator", () => {
 		// same provider, not a provider switch.
 		coordinator.handleApiConfigurationChanged(
 			{ actModeApiProvider: "openai-compatible" as never },
-			{ actModeApiProvider: "openai" },
+			{ actModeApiProvider: "openai" as never },
 		)
 
 		expect(options.sessions.replaceActiveSession).not.toHaveBeenCalled()
@@ -45,7 +45,7 @@ describe("SdkProviderChangeCoordinator", () => {
 	it("does nothing without an active session", () => {
 		const { coordinator, options } = makeCoordinator()
 
-		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" }, { actModeApiProvider: "deepseek" })
+		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" as never }, { actModeApiProvider: "deepseek" as never })
 
 		expect(options.sessions.replaceActiveSession).not.toHaveBeenCalled()
 	})
@@ -54,7 +54,7 @@ describe("SdkProviderChangeCoordinator", () => {
 		const activeSession = makeActiveSession()
 		const { coordinator, options } = makeCoordinator({ activeSession })
 
-		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" }, { actModeApiProvider: "deepseek" })
+		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" as never }, { actModeApiProvider: "deepseek" as never })
 
 		await vi.waitFor(() => expect(options.sessions.replaceActiveSession).toHaveBeenCalledOnce())
 		expect(options.sessionConfigBuilder.build).toHaveBeenCalledWith({ cwd: "/workspace", mode: "act" })
@@ -77,8 +77,8 @@ describe("SdkProviderChangeCoordinator", () => {
 		const { coordinator, options } = makeCoordinator({ activeSession, mode: "plan" })
 
 		coordinator.handleApiConfigurationChanged(
-			{ planModeApiProvider: "anthropic", actModeApiProvider: "deepseek" },
-			{ planModeApiProvider: "openrouter", actModeApiProvider: "deepseek" },
+			{ planModeApiProvider: "anthropic" as never, actModeApiProvider: "deepseek" as never },
+			{ planModeApiProvider: "openrouter" as never, actModeApiProvider: "deepseek" as never },
 		)
 
 		await vi.waitFor(() => expect(options.sessions.replaceActiveSession).toHaveBeenCalledOnce())
@@ -89,7 +89,7 @@ describe("SdkProviderChangeCoordinator", () => {
 		const activeSession = makeActiveSession({ isRunning: true })
 		const { coordinator, options } = makeCoordinator({ activeSession })
 
-		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" }, { actModeApiProvider: "deepseek" })
+		coordinator.handleApiConfigurationChanged({ actModeApiProvider: "anthropic" as never }, { actModeApiProvider: "deepseek" as never })
 
 		expect(options.sessions.replaceActiveSession).not.toHaveBeenCalled()
 		expect(options.rebuilds.request).toHaveBeenCalledWith("provider", expect.any(Function))

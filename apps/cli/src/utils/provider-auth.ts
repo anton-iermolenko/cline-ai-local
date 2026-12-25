@@ -15,11 +15,7 @@ export function normalizeProviderId(providerId: string): string {
 }
 
 export function normalizeAuthProviderId(providerId: string): string {
-	const normalized = providerId.trim().toLowerCase();
-	if (normalized === "codex" || normalized === "openai-codex") {
-		return "openai-codex";
-	}
-	return normalizeProviderId(normalized);
+	return normalizeProviderId(providerId.trim().toLowerCase());
 }
 
 export { isLocalAuthProvider, isOAuthProvider };

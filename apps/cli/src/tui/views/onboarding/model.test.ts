@@ -1,16 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
-import { getLocalCliInfo } from "../../../utils/local-cli";
-
-vi.mock("../../../utils/local-cli", () => ({
-	getLocalCliInfo: () => undefined,
-}));
-
+import { describe, expect, it } from "vitest";
 import {
 	canContinueLocalCliSetup,
 	getMainMenuOptions,
-	getOAuthProviderLabel,
 	resolveProviderSetupRoute,
-	shouldUseFeaturedClineModelPicker,
 	toModelEntriesFromKnownModels,
 	toModelEntry,
 	toProviderEntry,
@@ -66,33 +58,9 @@ describe("onboarding model helpers", () => {
 		});
 	});
 
-	it("marks the OpenAI Codex CLI provider as local auth", () => {
-		expect(
-			toProviderEntry({
-				id: "openai-codex-cli",
-				name: "OpenAI Codex CLI",
-				models: null,
-			}),
-		).toMatchObject({
-			id: "openai-codex-cli",
-			isOAuth: false,
-			isLocalAuth: true,
-		});
-	});
+;
 
-	it("marks the Claude Code provider as local auth", () => {
-		expect(
-			toProviderEntry({
-				id: "claude-code",
-				name: "Claude Code",
-				models: null,
-			}),
-		).toMatchObject({
-			id: "claude-code",
-			isOAuth: false,
-			isLocalAuth: true,
-		});
-	});
+;
 
 	it("maps model names and reasoning support strictly", () => {
 		expect(
@@ -170,16 +138,9 @@ describe("onboarding model helpers", () => {
 		]);
 	});
 
-	it("formats OAuth provider labels for onboarding status views", () => {
-		expect(getOAuthProviderLabel("cline")).toBe("Cline");
-		expect(getOAuthProviderLabel("openai-codex")).toBe("ChatGPT");
-		expect(getOAuthProviderLabel("oca")).toBe("oca");
-	});
+;
 
-	it("uses the featured Cline model picker only for the Cline provider", () => {
-		expect(shouldUseFeaturedClineModelPicker("cline")).toBe(true);
-		expect(shouldUseFeaturedClineModelPicker("anthropic")).toBe(false);
-	});
+;
 });
 
 describe("local-auth setup routing", () => {
@@ -187,10 +148,7 @@ describe("local-auth setup routing", () => {
 	// Routing must follow the capability; the descriptor is only for probing.
 	// Otherwise it falls through to the API-key form, which renders no fields
 	// for a local-auth provider.
-	it("routes a local-auth provider with no CLI descriptor to local setup", () => {
-		expect(getLocalCliInfo("claude-code")).toBeUndefined();
-		expect(resolveProviderSetupRoute("claude-code")).toBe("local_cli");
-	});
+;
 
 	it("routes OAuth and API-key providers unchanged", () => {
 		expect(resolveProviderSetupRoute("anthropic")).toBe("api_key");

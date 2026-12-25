@@ -19,11 +19,7 @@ import {
 } from "../../../utils/local-cli";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
 import { listSelectableProviders } from "../../../utils/provider-catalog";
-import {
-	buildFeaturedModelEntries,
-	type ClineModelPickerEntry,
-	useClineRecommendedModels,
-} from "../../components/model-selector/cline-model-picker";
+import type { ClineModelPickerEntry } from "../../components/model-selector/cline-model-picker";
 import {
 	type SearchableItem,
 	useSearchableList,
@@ -55,7 +51,6 @@ import {
 	type ProviderEntry,
 	type ReasoningEffort,
 	resolveProviderSetupRoute,
-	shouldUseFeaturedClineModelPicker,
 	type ThinkingLevel,
 	toModelEntriesFromKnownModels,
 	toModelEntry,
@@ -187,38 +182,8 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 
 	const modelList = useSearchableList(modelItems, createCustomModelItem);
 
-	// Cline featured model picker
-	const recommended = useClineRecommendedModels();
-	const clineEntries: ClineModelPickerEntry[] = useMemo(
-		() =>
-			recommended.data
-				? buildFeaturedModelEntries(recommended.data)
-				: [],
-		[recommended.data, activeProviderId],
-	);
+	const clineEntries: ClineModelPickerEntry[] = [];
 	const [clineModelSelected, setClineModelSelected] = useState(0);
-	const [clineModelReasoningIds, setClineModelReasoningIds] = useState<
-		Set<string>
-	>(new Set());
-
-	useEffect(() => {
-		// Reasoning support comes from the Cline catalog. Display names need no
-		// catalog here: fetchClineRecommendedModels resolves them.
-		void Promise.allSettled(
-			["cline"].map((providerId) =>
-				getLocalProviderModels(providerId),
-			),
-		).then((results) => {
-			const ids = new Set<string>();
-			for (const result of results) {
-				if (result.status !== "fulfilled") continue;
-				for (const m of result.value.models.filter(isChatProviderModel)) {
-					if (m.supportsReasoning) ids.add(m.id);
-				}
-			}
-			setClineModelReasoningIds(ids);
-		});
-	}, []);
 
 	// Thinking level
 	const [thinkingSelected, setThinkingSelected] = useState(
@@ -279,10 +244,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			const provider = providers.find((p) => p.id === providerId);
 			setActiveProviderName(provider?.name ?? providerId);
 			setModelsDefaultId(provider?.defaultModelId ?? "");
-			if (shouldUseFeaturedClineModelPicker(providerId)) {
-				setClineModelSelected(0);
-				setStep("cline_model");
-			} else if (providerId === "openai-compatible") {
+			if (providerId === "openai-compatible") {
 				const existing =
 					providerSettingsManager.getProviderSettings(providerId);
 				setCustomModelId(existing?.model ?? provider?.defaultModelId ?? "");
@@ -572,15 +534,10 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				{ setLastUsed: true },
 			);
 			setSelectedModelId(modelId);
-			if (clineModelReasoningIds.has(modelId)) {
-				setSelectedModelName(modelName);
-				setThinkingSelected(DEFAULT_THINKING_LEVEL_INDEX);
-				setStep("thinking_level");
-			} else {
-				setStep("done");
-			}
+			setSelectedModelName(modelName);
+			setStep("done");
 		},
-		[activeProviderId, clineModelReasoningIds, providerSettingsManager],
+		[activeProviderId, providerSettingsManager],
 	);
 
 	const saveThinkingLevel = useCallback(
@@ -720,7 +677,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		oauthProvider,
 		providerList,
 		providersLoading,
-		recommendedLoading: recommended.loading,
+		recommendedLoading: false,
 		saveByoConfig,
 		saveLocalCliConfig,
 		saveCustomModelId,

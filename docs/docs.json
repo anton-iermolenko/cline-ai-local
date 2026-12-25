@@ -65,8 +65,6 @@
 						"pages": [
 							"cline-overview",
 							"getting-started/installing-cline",
-							"getting-started/cline-provider",
-							"getting-started/clinepass",
 							"getting-started/free-models",
 							{
 								"group": "Other Models & Providers",
@@ -419,10 +417,6 @@
 			"destination": "/cline-overview"
 		},
 		{
-			"source": "/getting-started/model-selection-guide",
-			"destination": "/getting-started/cline-provider"
-		},
-		{
 			"source": "/provider-config/ollama",
 			"destination": "/running-models-locally/overview#runtime-options"
 		},
@@ -437,26 +431,6 @@
 		{
 			"source": "/running-models-locally/lm-studio",
 			"destination": "/running-models-locally/overview#runtime-options"
-		},
-		{
-			"source": "/getting-started/understanding-context-management",
-			"destination": "/getting-started/cline-provider"
-		},
-		{
-			"source": "/best-practices/understanding-context-management",
-			"destination": "/getting-started/cline-provider"
-		},
-		{
-			"source": "/prompting/understanding-context-management",
-			"destination": "/getting-started/cline-provider"
-		},
-		{
-			"source": "/model-config/context-windows",
-			"destination": "/getting-started/cline-provider"
-		},
-		{
-			"source": "/core-features/model-selection-guide",
-			"destination": "/getting-started/cline-provider"
 		},
 		{
 			"source": "/prompting/prompt-engineering-guide",
@@ -657,10 +631,6 @@
 		{
 			"source": "/getting-started/selecting-your-model",
 			"destination": "/getting-started/authorizing-with-cline"
-		},
-		{
-			"source": "/model-config/model-comparison",
-			"destination": "/getting-started/cline-provider"
 		},
 		{
 			"source": "/troubleshooting/terminal-integration-guide",

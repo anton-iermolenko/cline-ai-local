@@ -41,7 +41,6 @@ import {
 	writeln,
 } from "./utils/output";
 import {
-	ensureOAuthProviderApiKey,
 	getPersistedProviderApiKey,
 	isOAuthProvider,
 	normalizeProviderId,
@@ -54,6 +53,20 @@ import {
 } from "./utils/startup-settings";
 import { rewriteTeamPrompt, TEAM_COMMAND_USAGE } from "./utils/team-command";
 import type { Config } from "./utils/types";
+
+const LOCAL_PROVIDER_IDS = new Set([
+	"ninfer-all",
+	"qengine",
+	"seppia",
+	"omlx",
+	"vllm",
+	"llamacpp",
+	"ollama",
+	"lmstudio",
+	"litellm",
+	"openai-compatible",
+	"anthropic-compatible",
+]);
 
 export function stdinHasPipedInput(): boolean {
 	if (process.stdin.isTTY) return false;
@@ -932,11 +945,19 @@ export async function runCli(): Promise<void> {
 	try {
 		const lastUsedProviderSettings =
 			providerSettingsManager.getLastUsedProviderSettings();
-		const provider = normalizeProviderId(
-			args.provider?.trim() || lastUsedProviderSettings?.provider || "cline",
-		);
+		const legacyProvider = args.provider?.trim() || lastUsedProviderSettings?.provider;
+		let provider = normalizeProviderId(legacyProvider || "openai-compatible");
+		if (!LOCAL_PROVIDER_IDS.has(provider)) {
+			writeln(
+				`saved provider "${provider}" is no longer available; using openai-compatible instead.`,
+			);
+			provider = "openai-compatible";
+		}
 		let selectedProviderSettings =
-			providerSettingsManager.getProviderSettings(provider);
+			providerSettingsManager.getProviderSettings(provider) ??
+			(legacyProvider && legacyProvider !== provider
+				? providerSettingsManager.getProviderSettings(legacyProvider)
+				: undefined);
 
 		const persistedApiKey = getPersistedProviderApiKey(
 			provider,
@@ -959,28 +980,18 @@ export async function runCli(): Promise<void> {
 		const isInteractive =
 			(args.interactive || (!args.prompt && !args.goal)) && !isHeadless;
 
-		if (!apiKey && isOAuthProvider(provider) && !isHeadless && !isInteractive) {
-			const oauthResult = await ensureOAuthProviderApiKey({
-				providerId: provider,
-				currentApiKey: apiKey,
-				existingSettings: selectedProviderSettings,
-				providerSettingsManager,
-				io: { writeln, writeErr },
-			});
-			selectedProviderSettings =
-				oauthResult?.selectedProviderSettings ?? selectedProviderSettings;
-			apiKey = oauthResult?.apiKey ?? apiKey;
-		}
-
 		let knownModels: Config["knownModels"];
 		let providerDefaultModelId: string | undefined;
 		try {
-			const persistedProviderConfig = providerSettingsManager.getProviderConfig(
-				provider,
-				{
+			const persistedProviderConfig =
+				providerSettingsManager.getProviderConfig(provider, {
 					includeKnownModels: false,
-				},
-			);
+				}) ??
+				(legacyProvider && legacyProvider !== provider
+					? providerSettingsManager.getProviderConfig(legacyProvider, {
+							includeKnownModels: false,
+						})
+					: undefined);
 			const catalogOptions = isInteractive
 				? {
 						loadLatestOnInit: true,
@@ -994,12 +1005,7 @@ export async function runCli(): Promise<void> {
 				persistedProviderConfig,
 			);
 			knownModels = resolvedProviderConfig?.knownModels;
-			// Only the Cline provider declares a curated default (the first
-			// recommended model). Other manifests may expose a placeholder like
-			// "default", so they keep falling back to the first catalog entry.
-			if (provider === "cline") {
-				providerDefaultModelId = resolvedProviderConfig?.modelId || undefined;
-			}
+			providerDefaultModelId = resolvedProviderConfig?.modelId || undefined;
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			writeln(
@@ -1186,12 +1192,8 @@ export async function runCli(): Promise<void> {
 				return;
 			}
 			const runInteractive = await loadInteractiveRuntimeModule();
-			const initialClineProviderSettings =
-				provider === "cline" ? selectedProviderSettings : undefined;
 			await runInteractive(config, userInstructionService, resumeSessionId, {
 				initialPrompt: args.prompt,
-				clineApiBaseUrl: initialClineProviderSettings?.baseUrl,
-				clineProviderSettings: initialClineProviderSettings,
 				startupTarget,
 			});
 			return;

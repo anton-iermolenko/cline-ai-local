@@ -7,32 +7,11 @@ type GenericProviderPresentationOverride = Pick<GenericProviderSettingsConfig, "
 	Partial<Pick<GenericProviderSettingsConfig, "allowsCustomIds">>
 
 const CUSTOM_PROVIDER_SETTINGS_IDS = new Set([
-	"aihubmix",
-	"anthropic",
-	"asksage",
-	"bedrock",
-	"claude-code",
-	"cline",
-	"cline-pass",
-	"dify",
-	"hicap",
+	"anthropic-compatible",
 	"litellm",
 	"lmstudio",
-	"moonshot",
-	"oca",
 	"ollama",
-	"openai",
-	"openai-codex",
-	"openai-native",
-	"openrouter",
-	"qwen",
-	"qwen-code",
-	"requesty",
-	"sapaicore",
-	"vertex",
-	"vscode-lm",
-	"xai",
-	"zai",
+	"openai-compatible",
 ])
 
 const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPresentationOverride> = {
@@ -40,88 +19,19 @@ const GENERIC_PROVIDER_PRESENTATION_OVERRIDES: Record<string, GenericProviderPre
 		allowsCustomIds: true,
 		baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" },
 	},
-	ninfer: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
+	"ninfer-all": { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
+	seppia: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
+	omlx: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8000/v1" } },
 	vllm: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8000/v1" } },
 	llamacpp: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
 	qengine: { allowsCustomIds: true, baseUrlField: { label: "Server URL", placeholder: "http://localhost:8080/v1" } },
-	baseten: {
-		signupUrl: "https://app.baseten.co/settings/api_keys",
-	},
-	deepseek: {
-		signupUrl: "https://platform.deepseek.com/api_keys",
-	},
-	doubao: {
-		signupUrl: "https://console.volcengine.com/home",
-	},
-	fireworks: {
-		signupUrl: "https://app.fireworks.ai/settings/users/api-keys",
-	},
-	groq: {
-		signupUrl: "https://console.groq.com/keys",
-	},
-	poolside: {},
-	cerebras: {
-		signupUrl: "https://cloud.cerebras.ai/",
-	},
-	gemini: {
-		signupUrl: "https://aistudio.google.com/apikey",
-		baseUrlField: {
-			label: "Use custom base URL",
-			placeholder: "Default: https://generativelanguage.googleapis.com",
-		},
-	},
-	huggingface: {
-		signupUrl: "https://huggingface.co/settings/tokens",
-	},
-	"huawei-cloud-maas": {
-		signupUrl: "https://support.huaweicloud.com/intl/zh-cn/usermanual-maas/maas_01_0001.html",
-	},
-	minimax: {
-		signupUrl: "https://www.minimax.io/platform/user-center/basic-information/interface-key",
-		baseUrlField: {
-			label: "Base URL",
-			placeholder: "https://api.minimax.io/anthropic",
-		},
-	},
-	mistral: {
-		signupUrl: "https://console.mistral.ai/api-keys",
-	},
-	nebius: {
-		signupUrl: "https://auth.tokenfactory.nebius.com/ui/login",
-	},
-	nousResearch: {},
-	sambanova: {
-		signupUrl: "https://docs.sambanova.ai/cloud/docs/get-started/overview",
-	},
-	together: {
-		allowsCustomIds: true,
-		signupUrl: "https://api.together.ai/settings/api-keys",
-		baseUrlField: {
-			label: "Base URL",
-			placeholder: "https://api.together.xyz/v1",
-		},
-	},
-	"vercel-ai-gateway": {
-		signupUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai",
-	},
-	v0: {},
-	wandb: {
-		signupUrl: "https://wandb.ai/settings",
-	},
-	xiaomi: {},
-	"tencent-tokenhub": {
-		signupUrl: "https://cloud.tencent.com/document/product/1823/130050",
-	},
-	chutes: {
-		signupUrl: "https://chutes.ai/app/api",
-	},
-	aiand: {
-		signupUrl: "https://console.aiand.com/",
-	},
-	"zai-coding-plan": {},
+	"openai-compatible": { allowsCustomIds: true, baseUrlField: { label: "Base URL", placeholder: "http://localhost:8000/v1" } },
+	ollama: { allowsCustomIds: true },
+	lmstudio: { allowsCustomIds: true },
+	litellm: { allowsCustomIds: true },
 }
 
-const GENERIC_PROVIDER_PROTOCOLS = new Set(["anthropic", "gemini", "openai-chat", "openai-responses"])
+const GENERIC_PROVIDER_PROTOCOLS = new Set(["anthropic", "openai-chat"])
 
 export function hasCustomProviderSettings(providerId: string): boolean {
 	return CUSTOM_PROVIDER_SETTINGS_IDS.has(providerId)
@@ -165,24 +75,7 @@ export function getGenericProviderSettings(
 	}
 }
 
-const FALLBACK_GENERIC_PROVIDER_NAMES = {
-	deepseek: "DeepSeek",
-	doubao: "Doubao",
-	gemini: "Gemini",
-	"huawei-cloud-maas": "Huawei Cloud MaaS",
-	minimax: "MiniMax",
-	mistral: "Mistral",
-	nousResearch: "NousResearch",
-	poolside: "Poolside",
-	together: "Together",
-	v0: "Vercel v0",
-	wandb: "CoreWeave",
-	xiaomi: "Xiaomi",
-	"tencent-tokenhub": "Tencent TokenHub",
-	chutes: "Chutes",
-	aiand: "ai&",
-	"zai-coding-plan": "Z.AI Coding Plan",
-} as const
+const FALLBACK_GENERIC_PROVIDER_NAMES = {} as const
 
 export function getFallbackGenericProviderSettings(providerId: string): GenericProviderSettingsConfig | undefined {
 	const providerName = FALLBACK_GENERIC_PROVIDER_NAMES[providerId as keyof typeof FALLBACK_GENERIC_PROVIDER_NAMES]

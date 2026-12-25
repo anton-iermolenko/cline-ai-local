@@ -1,10 +1,6 @@
-import { createInterface } from "node:readline";
 import {
 	BUILT_IN_PROVIDER,
-	createOAuthClientCallbacks,
 	ensureCustomProvidersLoaded,
-	getProviderAuthHandler,
-	loginAndSaveProviderOAuthCredentials,
 	type ProviderSettings,
 	type ProviderSettingsManager,
 	saveProviderOAuthCredentials,
@@ -12,7 +8,6 @@ import {
 import { Command } from "commander";
 import React from "react";
 import { disableOpenTuiGraphicsProbe } from "../tui/opentui-env";
-import open from "../utils/open";
 import {
 	getPersistedProviderApiKey,
 	isOAuthProvider,
@@ -148,8 +143,7 @@ async function ensureQuickSetupInputValid(
 	}
 	if (
 		input.baseurl?.trim() &&
-		normalizedProvider !== BUILT_IN_PROVIDER.OPENAI_COMPATIBLE &&
-		normalizedProvider !== BUILT_IN_PROVIDER.OPENAI_NATIVE
+		normalizedProvider !== BUILT_IN_PROVIDER.OPENAI_COMPATIBLE
 	) {
 		return "base URL is only supported for OpenAI and OpenAI-compatible providers";
 	}
@@ -193,50 +187,6 @@ function saveQuickAuthProviderSettings(input: {
 	input.providerSettingsManager.saveProviderSettings(nextSettings);
 }
 
-async function askForInputInTerminal(question: string): Promise<string> {
-	if (!process.stdin.isTTY || !process.stdout.isTTY) {
-		throw new Error("OAuth login requires an interactive terminal session");
-	}
-
-	return new Promise<string>((resolve) => {
-		const rl = createInterface({
-			input: process.stdin,
-			output: process.stdout,
-		});
-		rl.question(`${question} `, (value) => {
-			rl.close();
-			resolve(value);
-		});
-	});
-}
-
-function createOAuthCallbacks(io: AuthIo): {
-	onAuth: (info: { url: string; instructions?: string }) => void;
-	onPrompt: (prompt: {
-		message: string;
-		defaultValue?: string;
-	}) => Promise<string>;
-} {
-	return createOAuthClientCallbacks({
-		onPrompt: ({ message, defaultValue }) =>
-			askForInputInTerminal(message).then((value) => {
-				const trimmed = value.trim();
-				return trimmed || defaultValue || "";
-			}),
-		onOutput: (message) => {
-			io.writeln(`${c.dim}[auth] ${message}${c.reset}`);
-		},
-		openUrl: (url) => open(url, { wait: false }).then(() => undefined),
-		onOpenUrlError: ({ error }) => {
-			io.writeln(
-				`${c.dim}[auth] Could not open browser automatically; open the URL above manually.${c.reset}`,
-			);
-			io.writeln(
-				`${c.dim}[auth] Browser open failed: ${error instanceof Error ? error.message : String(error)}${c.reset}`,
-			);
-		},
-	});
-}
 
 export function saveOAuthProviderSettings(
 	providerSettingsManager: ProviderSettingsManager,
@@ -262,21 +212,9 @@ export async function ensureOAuthProviderApiKey(input: {
 	apiKey?: string;
 	selectedProviderSettings?: ProviderSettings;
 }> {
-	if (input.currentApiKey || !isOAuthProvider(input.providerId)) {
-		return {
-			apiKey: input.currentApiKey,
-			selectedProviderSettings: input.existingSettings,
-		};
-	}
-	const selectedProviderSettings = await loginAndSaveProviderOAuthCredentials(
-		input.providerSettingsManager,
-		input.providerId,
-		{ callbacks: createOAuthCallbacks(input.io) },
-	);
-	const handler = getProviderAuthHandler(input.providerId);
 	return {
-		apiKey: handler?.getApiKey(selectedProviderSettings),
-		selectedProviderSettings,
+		apiKey: input.currentApiKey,
+		selectedProviderSettings: input.existingSettings,
 	};
 }
 
@@ -406,13 +344,6 @@ export async function runAuthCommand(input: AuthCommandInput): Promise<number> {
 
 	if (input.explicitProvider?.trim()) {
 		const providerId = normalizeAuthProviderId(input.explicitProvider);
-		if (isOAuthProvider(providerId)) {
-			return runAuthProviderCommand(
-				input.providerSettingsManager,
-				providerId,
-				input.io,
-			);
-		}
 		input.io.writeErr(
 			`provider "${providerId}" requires API key setup (use subcommand: auth --provider ${providerId} --apikey <key> --modelid <id>)`,
 		);
@@ -423,28 +354,12 @@ export async function runAuthCommand(input: AuthCommandInput): Promise<number> {
 }
 
 export async function runAuthProviderCommand(
-	providerSettingsManager: ProviderSettingsManager,
+	_providerSettingsManager: ProviderSettingsManager,
 	providerId: string,
 	io: AuthIo,
 ): Promise<number> {
-	if (!isOAuthProvider(providerId)) {
-		io.writeErr(
-			`provider "${providerId}" does not support OAuth login (supported: cline, openai-codex, oca)`,
-		);
-		return 1;
-	}
-	try {
-		await loginAndSaveProviderOAuthCredentials(
-			providerSettingsManager,
-			providerId,
-			{ callbacks: createOAuthCallbacks(io) },
-		);
-		io.writeln(
-			`${c.green}You are now logged in to ${c.cyan}${providerId}${c.reset}`,
-		);
-		return 0;
-	} catch (error) {
-		io.writeErr(error instanceof Error ? error.message : String(error));
-		return 1;
-	}
+	io.writeErr(
+		`provider "${providerId}" requires API key setup (use subcommand: auth --provider ${providerId} --apikey <key> --modelid <id>)`,
+	);
+	return 1;
 }

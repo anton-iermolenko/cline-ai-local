@@ -145,22 +145,40 @@ export function applyLocalModelProfile(
 		),
 	};
 }
+/** Frozen canonical local-first provider IDs (D2). */
+export const LOCAL_FIRST_PROVIDER_IDS = [
+	"ninfer-all",
+	"qengine",
+	"seppia",
+	"omlx",
+	"vllm",
+	"llamacpp",
+	"ollama",
+	"lmstudio",
+	"litellm",
+	"openai-compatible",
+	"anthropic-compatible",
+] as const;
+export type LocalFirstProviderId = (typeof LOCAL_FIRST_PROVIDER_IDS)[number];
+
+/** Legacy provider ID aliases normalized to the canonical D2 IDs. */
+export const LOCAL_PROVIDER_ALIASES: Readonly<
+	Record<string, LocalFirstProviderId>
+> = {
+	ninfer: "ninfer-all",
+	openai: "openai-compatible",
+};
+
+export function normalizeLocalProviderId(provider: string): string {
+	const normalized = provider.trim().toLowerCase();
+	return LOCAL_PROVIDER_ALIASES[normalized] ?? normalized;
+}
+
 /** Provider-picker policy only; configured providers remain available at runtime. */
 export function isLocalHostingProvider(provider: string): boolean {
-	return [
-		"qengine",
-		"ninfer",
-		"seppia",
-		"omlx",
-		"vllm",
-		"llamacpp",
-		"ollama",
-		"lmstudio",
-		"litellm",
-		"openai-compatible",
-		"anthropic-compatible",
-		"openai",
-	].includes(provider);
+	return (LOCAL_FIRST_PROVIDER_IDS as readonly string[]).includes(
+		normalizeLocalProviderId(provider),
+	);
 }
 export type LocalInferenceEngine =
 	| "vllm"
@@ -177,10 +195,11 @@ export type LocalInferenceEngine =
 export function localInferenceEngine(
 	provider: string,
 ): LocalInferenceEngine | undefined {
-	if (provider === "llamacpp") return "llama.cpp";
-	if (provider === "openai") return "openai-compatible";
-	return isLocalHostingProvider(provider)
-		? (provider as LocalInferenceEngine)
+	const canonical = normalizeLocalProviderId(provider);
+	if (canonical === "llamacpp") return "llama.cpp";
+	if (canonical === "ninfer-all") return "ninfer";
+	return isLocalHostingProvider(canonical)
+		? (canonical as LocalInferenceEngine)
 		: undefined;
 }
 
@@ -189,17 +208,12 @@ export function hasLocalInferenceTokenCounter(
 	provider: string,
 	settings?: LocalInferenceSettings,
 ): boolean {
-	if (provider === "litellm") return settings?.useServerTokenCounter === true;
+	const canonical = normalizeLocalProviderId(provider);
+	if (canonical === "litellm") return settings?.useServerTokenCounter === true;
 	return (
-		[
-			"vllm",
-			"llamacpp",
-			"llama.cpp",
-			"qengine",
-			"ninfer",
-			"seppia",
-			"omlx",
-		].includes(provider) && settings?.inputTokenCounting !== false
+		["vllm", "llamacpp", "qengine", "ninfer-all", "seppia", "omlx"].includes(
+			canonical,
+		) && settings?.inputTokenCounting !== false
 	);
 }
 

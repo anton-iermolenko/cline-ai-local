@@ -22,8 +22,8 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "anthropic", actModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ actModeApiProvider: "deepseek", actModeApiModelId: undefined },
+			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "claude-sonnet-4-5-20250929" },
+			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
 		)
 
 		expect(normalized.actModeApiProvider).toBe("deepseek")
@@ -37,8 +37,8 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "deepseek", actModeApiModelId: "deepseek-v4-flash" },
-			{ actModeApiProvider: "gemini", actModeApiModelId: undefined },
+			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: "deepseek-v4-flash" },
+			{ actModeApiProvider: "gemini" as never, actModeApiModelId: undefined },
 		)
 
 		expect(normalized.actModeApiProvider).toBe("gemini")
@@ -56,8 +56,8 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "anthropic", actModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ actModeApiProvider: "deepseek", actModeApiModelId: undefined },
+			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "claude-sonnet-4-5-20250929" },
+			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
 		)
 
 		expect(normalized.actModeApiModelId).toBe("deepseek-v4-pro")
@@ -69,8 +69,8 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "anthropic", actModeApiModelId: "deepseek-v4-flash" },
-			{ actModeApiProvider: "deepseek", actModeApiModelId: undefined },
+			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "deepseek-v4-flash" },
+			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
 		)
 
 		expect(normalized.actModeApiModelId).toBe("deepseek-v4-flash")
@@ -85,11 +85,11 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "deepseek", actModeApiModelId: "deepseek-v4-flash" },
+			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: "deepseek-v4-flash" },
 			{ actModeApiProvider: "my-custom-provider" as never },
 		)
 
-		expect(normalized).toEqual({ actModeApiProvider: "my-custom-provider" })
+		expect(normalized).toEqual({ actModeApiProvider: "my-custom-provider" as never })
 		expect(store.readSelection).not.toHaveBeenCalled()
 	})
 
@@ -100,8 +100,8 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ planModeApiProvider: "anthropic", planModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ planModeApiProvider: "deepseek", planModeApiModelId: undefined },
+			{ planModeApiProvider: "anthropic" as never, planModeApiModelId: "claude-sonnet-4-5-20250929" },
+			{ planModeApiProvider: "deepseek" as never, planModeApiModelId: undefined },
 		)
 
 		expect(normalized.planModeApiProvider).toBe("deepseek")

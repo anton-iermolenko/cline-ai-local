@@ -180,24 +180,6 @@ async function mergeKnownModels(
 			...userKnownModels,
 		});
 	}
-	if (providerId === "openai-codex") {
-		return Llms.sortModelsByReleaseDate({
-			...defaultKnownModels,
-			...Llms.filterOpenAICodexModels(liveModels),
-			...publicModels,
-			...userKnownModels,
-		});
-	}
-	if (providerId === "cline-pass" && Object.keys(liveModels).length > 0) {
-		// Keep the catalog's intentional order (pass models first, free models
-		// after) instead of re-sorting by release date: the first live model is
-		// the fallback default when the bundled default id rotates out of the
-		// live list, and it must stay a subscription model, not a free one.
-		return {
-			...liveModels,
-			...userKnownModels,
-		};
-	}
 	const knownModelsWithoutUserOverrides = Llms.sortModelsByReleaseDate({
 		...generated,
 		...defaultKnownModels,
@@ -205,27 +187,6 @@ async function mergeKnownModels(
 		...privateModels,
 		...publicModels,
 	});
-
-	if (providerId === "cline") {
-		// Cline recommendations can use Vercel-style ids while the broader
-		// catalog includes OpenRouter aliases for the same models. Image-output
-		// models are temporarily unavailable through Cline's inference backend,
-		// so filter them only at the Cline catalog boundary. buildClineModels
-		// applies the same restriction to the bundled catalog. User overrides are
-		// also subject to this filter — the backend rejects image output
-		// regardless of where the model was configured. Remove both filter call
-		// sites together when the backend gains image-output support.
-		return Llms.sortModelsByReleaseDate(
-			Llms.filterImageOutputModels({
-				...Llms.preferCanonicalModelIds(
-					knownModelsWithoutUserOverrides,
-					Llms.VERCEL_OPENROUTER_MODEL_ID_ALIAS_RULES,
-				),
-				...userKnownModels,
-			}),
-		);
-	}
-
 	return Llms.sortModelsByReleaseDate({
 		...knownModelsWithoutUserOverrides,
 		...userKnownModels,
@@ -340,203 +301,6 @@ function buildModelFromPrivateSource(
 		releaseDate: input.releaseDate,
 		status: "active",
 	};
-}
-
-interface BasetenModelResponse {
-	id?: string;
-	object?: string;
-	supported_features?: string[];
-	context_length?: number;
-	max_completion_tokens?: number;
-}
-
-async function fetchBasetenPrivateModels(
-	_config: ProviderConfig,
-	token: string,
-): Promise<Record<string, ModelInfo>> {
-	const response = await fetchWithTimeout(
-		"https://inference.baseten.co/v1/models",
-		{
-			method: "GET",
-			headers: {
-				Authorization: `Bearer ${token}`,
-				"Content-Type": "application/json",
-			},
-		},
-	);
-	if (!response.ok) {
-		throw new Error(`Baseten model refresh failed: HTTP ${response.status}`);
-	}
-
-	const payload = (await response.json()) as { data?: BasetenModelResponse[] };
-	const entries = payload?.data ?? [];
-	const models: Record<string, ModelInfo> = {};
-	for (const model of entries) {
-		const id = model.id?.trim();
-		if (!id) {
-			continue;
-		}
-		if (
-			id.includes("whisper") ||
-			id.includes("tts") ||
-			id.includes("embedding")
-		) {
-			continue;
-		}
-		const features = model.supported_features ?? [];
-		models[id] = buildModelFromPrivateSource(id, {
-			name: id,
-			contextWindow: model.context_length,
-			maxInputTokens: model.context_length,
-			maxTokens: model.max_completion_tokens,
-			supportsReasoning:
-				features.includes("reasoning") || features.includes("reasoning_effort"),
-			supportsImages: false,
-		});
-	}
-	return models;
-}
-
-interface HicapModelResponse {
-	id?: string;
-}
-
-interface PoolsideModelResponse {
-	id?: string;
-	name?: string;
-	description?: string;
-	context_length?: number;
-	max_completion_tokens?: number;
-	supported_features?: string[];
-	supported_sampling_parameters?: string[];
-	input_modalities?: string[];
-	pricing?: {
-		prompt?: number | string;
-		completion?: number | string;
-	};
-}
-
-function parseOptionalNumber(
-	value: number | string | undefined,
-): number | undefined {
-	if (typeof value === "number") {
-		return Number.isFinite(value) ? value : undefined;
-	}
-	if (typeof value === "string") {
-		const parsed = Number(value);
-		return Number.isFinite(parsed) ? parsed : undefined;
-	}
-	return undefined;
-}
-
-async function fetchHicapPrivateModels(
-	_config: ProviderConfig,
-	token: string,
-): Promise<Record<string, ModelInfo>> {
-	const response = await fetchWithTimeout(
-		"https://api.hicap.ai/v2/openai/models",
-		{
-			method: "GET",
-			headers: {
-				"api-key": token,
-			},
-		},
-	);
-	if (!response.ok) {
-		throw new Error(`Hicap model refresh failed: HTTP ${response.status}`);
-	}
-
-	const payload = (await response.json()) as { data?: HicapModelResponse[] };
-	const entries = payload?.data ?? [];
-	const models: Record<string, ModelInfo> = {};
-	for (const model of entries) {
-		const id = model.id?.trim();
-		if (!id) {
-			continue;
-		}
-		models[id] = buildModelFromPrivateSource(id, {
-			name: id,
-			maxInputTokens: 128_000,
-			supportsImages: true,
-			supportsPromptCache: true,
-		});
-	}
-	return models;
-}
-
-async function fetchPoolsidePrivateModels(
-	config: ProviderConfig,
-	token: string,
-): Promise<Record<string, ModelInfo>> {
-	const baseUrl =
-		normalizeBaseUrl(config.baseUrl) || "https://inference.poolside.ai/v1";
-	const endpoint = `${baseUrl.replace(/\/+$/, "")}/models`;
-	const response = await fetchWithTimeout(endpoint, {
-		method: "GET",
-		headers: {
-			Authorization: `Bearer ${token}`,
-			accept: "application/json",
-		},
-	});
-	if (!response.ok) {
-		throw new Error(`Poolside model refresh failed: HTTP ${response.status}`);
-	}
-
-	const payload = (await response.json()) as { data?: PoolsideModelResponse[] };
-	const entries = payload?.data ?? [];
-	const models: Record<string, ModelInfo> = {};
-	for (const model of entries) {
-		const id = model.id?.trim();
-		if (!id) {
-			continue;
-		}
-
-		const supportedFeatures = model.supported_features ?? [];
-		const supportedSamplingParameters =
-			model.supported_sampling_parameters ?? [];
-		const inputModalities = model.input_modalities ?? [];
-		const capabilities: NonNullable<ModelInfo["capabilities"]> = ["streaming"];
-		includeCapability(
-			capabilities,
-			"tools",
-			supportedFeatures.includes("tools"),
-		);
-		includeCapability(
-			capabilities,
-			"reasoning",
-			supportedFeatures.includes("reasoning"),
-		);
-		includeCapability(
-			capabilities,
-			"temperature",
-			supportedSamplingParameters.includes("temperature"),
-		);
-		includeCapability(
-			capabilities,
-			"images",
-			inputModalities.includes("image"),
-		);
-
-		const pricing = {
-			input: parseOptionalNumber(model.pricing?.prompt),
-			output: parseOptionalNumber(model.pricing?.completion),
-		};
-		models[id] = {
-			id,
-			name: model.name ?? id,
-			description: model.description,
-			contextWindow: model.context_length,
-			maxInputTokens: model.context_length,
-			maxTokens: model.max_completion_tokens,
-			capabilities,
-			pricing:
-				pricing.input !== undefined || pricing.output !== undefined
-					? pricing
-					: undefined,
-			status: "active",
-		};
-	}
-	return models;
 }
 
 interface LiteLlmModelInfoResponse {
@@ -659,10 +423,7 @@ const PRIVATE_PROVIDER_MODEL_FETCHERS: Record<
 	string,
 	PrivateProviderModelFetcher
 > = {
-	baseten: fetchBasetenPrivateModels,
-	hicap: fetchHicapPrivateModels,
 	litellm: fetchLiteLlmPrivateModels,
-	poolside: fetchPoolsidePrivateModels,
 };
 
 /**
@@ -702,10 +463,9 @@ async function getPublicProviderModels(
 			"vllm",
 			"llamacpp",
 			"qengine",
-			"ninfer",
+			"ninfer-all",
 			"seppia",
 			"omlx",
-			"openai",
 			"openai-compatible",
 			"anthropic-compatible",
 		].includes(providerId)
@@ -837,10 +597,7 @@ async function getPrivateProviderModels(
 
 async function fetchLiveModelsCatalog(
 	url: string,
-	includeClineCloudModels: boolean,
 ): Promise<Record<string, Record<string, ModelInfo>>> {
-	// Bound both catalog sources, including response-body reads, while keeping
-	// any cancellation supplied by the source fetcher.
 	const fetchWithTimeout = Object.assign(
 		(...args: Parameters<typeof fetch>) => {
 			const [input, init] = args;
@@ -854,9 +611,7 @@ async function fetchLiveModelsCatalog(
 		},
 		globalThis.fetch,
 	);
-	return Llms.fetchLiveProviderModels(url, fetchWithTimeout, {
-		includeClineCloudModels,
-	});
+	return Llms.fetchLiveProviderModels(url, fetchWithTimeout);
 }
 
 export async function getLiveModelsCatalog(
@@ -881,7 +636,7 @@ export async function getLiveModelsCatalog(
 		return inFlight;
 	}
 
-	const request = fetchLiveModelsCatalog(url, includeClineCloudModels)
+	const request = fetchLiveModelsCatalog(url)
 		.then((data) => {
 			MODELS_CATALOG_CACHE.set(cacheKey, {
 				data,

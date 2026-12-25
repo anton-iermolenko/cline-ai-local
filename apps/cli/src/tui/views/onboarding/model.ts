@@ -54,15 +54,9 @@ export interface MenuOption {
 
 export const MAIN_MENU: MenuOption[] = [
 	{
-		label: "Sign in with ChatGPT",
-		value: "openai-codex",
-		detail: "Use your ChatGPT Plus subscription",
-		icon: "\u2726",
-	},
-	{
 		label: "Bring your own provider",
 		value: "byo",
-		detail: "API key or local server (e.g. Ollama)",
+		detail: "Connect a local server or compatible endpoint",
 		icon: "\u26b7",
 	},
 ];
@@ -96,12 +90,10 @@ export function canContinueLocalCliSetup(
 	return true;
 }
 
-export function getMainMenuOptions(options?: {
+export function getMainMenuOptions(_options?: {
 	localOnlyProviders?: boolean;
 }): MenuOption[] {
-	return options?.localOnlyProviders
-		? MAIN_MENU.filter((option) => option.value === "byo")
-		: MAIN_MENU;
+	return MAIN_MENU;
 }
 
 export interface OnboardingResult {
@@ -198,15 +190,9 @@ export function toModelEntriesFromKnownModels(
 }
 
 export function getOAuthProviderLabel(providerId: string): string {
-	if (providerId === "cline") {
-		return "Cline";
-	}
-	if (providerId === "openai-codex") {
-		return "ChatGPT";
-	}
 	return providerId;
 }
 
-export function shouldUseFeaturedClineModelPicker(providerId: string): boolean {
-	return providerId === "cline";
+export function shouldUseFeaturedClineModelPicker(_providerId: string): boolean {
+	return false;
 }

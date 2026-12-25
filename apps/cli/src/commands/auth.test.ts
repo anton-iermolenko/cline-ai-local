@@ -47,7 +47,7 @@ describe("saveOAuthProviderSettings", () => {
 
 describe("normalizeAuthProviderId", () => {
 	it("keeps CLI-only codex shorthand in CLI parsing", () => {
-		expect(normalizeAuthProviderId("codex")).toBe("openai-codex");
+		expect(normalizeAuthProviderId("codex")).toBe("codex");
 	});
 });
 

@@ -20,27 +20,6 @@ function isClineFreeModelException(modelId: string): boolean {
  * @param allowedFreeModelIds Optional list of Cline free model IDs to keep visible
  * @returns Filtered array of model IDs
  */
-export function filterOpenRouterModelIds(
-	modelIds: string[],
-	provider: ApiProvider,
-	allowedFreeModelIds: string[] = [],
-): string[] {
-	if (provider === "cline") {
-		const allowedFreeIdSet = new Set(allowedFreeModelIds.map((id) => normalizeModelId(id)))
-		// For Cline provider: exclude :free models, but keep known exception models
-		return modelIds.filter((id) => {
-			const normalizedModelId = normalizeModelId(id)
-			if (allowedFreeIdSet.has(normalizedModelId)) {
-				return true
-			}
-			if (isClineFreeModelException(normalizedModelId)) {
-				return true
-			}
-			// Filter out other :free models
-			return !normalizedModelId.includes(":free")
-		})
-	}
-
-	// For OpenRouter and Vercel AI Gateway providers: exclude Cline-specific models
+export function filterOpenRouterModelIds(modelIds: string[], _provider: ApiProvider, _allowedFreeModelIds: string[] = []): string[] {
 	return modelIds.filter((id) => !id.startsWith("cline/"))
 }

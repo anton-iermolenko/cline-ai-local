@@ -90,16 +90,6 @@ describe("formatStatusBarUsageText", () => {
 			}),
 		).toBe("(12,345 last input) $0.00");
 	});
-
-	it("hides cost entirely for subscription providers", () => {
-		expect(
-			formatStatusBarUsageText({
-				totalTokens: 12_345,
-				totalCost: 0.123,
-				providerId: "cline-pass",
-			}),
-		).toBe("(12,345 last input)");
-	});
 });
 
 describe("resolveModelDisplayName", () => {

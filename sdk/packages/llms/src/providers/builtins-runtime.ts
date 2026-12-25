@@ -22,63 +22,16 @@ async function loadFamilyFactory(
 	}
 
 	const promise = (async () => {
+		const module = await import("./ai-sdk");
 		switch (family) {
-			case "cline": {
-				const module = await import("./ai-sdk");
-				return module.createClineProvider;
-			}
-			case "openai": {
-				const module = await import("./ai-sdk");
-				return module.createOpenAIProvider;
-			}
-			case "openai-compatible": {
-				const module = await import("./ai-sdk");
+			case "openai-compatible":
 				return module.createOpenAICompatibleProvider;
-			}
-			case "anthropic": {
-				const module = await import("./ai-sdk");
+			case "anthropic":
 				return module.createAnthropicProvider;
-			}
-			case "google": {
-				const module = await import("./ai-sdk");
-				return module.createGoogleProvider;
-			}
-			case "vertex": {
-				const module = await import("./ai-sdk");
-				return module.createVertexProvider;
-			}
-			case "bedrock": {
-				const module = await import("./ai-sdk");
-				return module.createBedrockProvider;
-			}
-			case "mistral": {
-				const module = await import("./ai-sdk");
-				return module.createMistralProvider;
-			}
-			case "claude-code": {
-				const module = await import("./ai-sdk");
-				return module.createClaudeCodeProvider;
-			}
-			case "openai-codex": {
-				const module = await import("./ai-sdk");
-				return module.createOpenAICodexProvider;
-			}
-			case "opencode": {
-				const module = await import("./ai-sdk");
-				return module.createOpenCodeProvider;
-			}
-			case "dify": {
-				const module = await import("./ai-sdk");
-				return module.createDifyProvider;
-			}
-			case "ollama": {
-				const module = await import("./ai-sdk");
+			case "ollama":
 				return module.createOllamaProvider;
-			}
-			case "sap-ai-core": {
-				const module = await import("./ai-sdk");
-				return module.createSapAiCoreProvider;
-			}
+			default:
+				throw new Error(`Unsupported provider family: ${String(family)}`);
 		}
 	})();
 
@@ -89,13 +42,6 @@ async function loadFamilyFactory(
 function resolveRuntimeFamily(
 	spec: (typeof BUILTIN_SPECS)[number],
 ): ProviderFamily {
-	if (
-		spec.family === "openai" ||
-		spec.protocol === "openai-responses" ||
-		spec.client === "openai"
-	) {
-		return "openai";
-	}
 	return spec.family;
 }
 

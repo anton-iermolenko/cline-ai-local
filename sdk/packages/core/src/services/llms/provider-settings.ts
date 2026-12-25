@@ -6,10 +6,6 @@ import {
 	resolveLocalInferenceSettings,
 } from "@cline/shared";
 import { z } from "zod";
-import {
-	DEFAULT_EXTERNAL_OCA_BASE_URL,
-	DEFAULT_INTERNAL_OCA_BASE_URL,
-} from "../../auth/oca";
 import { getPersistedProviderApiKey } from "../../auth/provider-auth-registry";
 import {
 	OPENAI_COMPATIBLE_PROVIDERS,
@@ -199,14 +195,6 @@ export function safeParseSettings(
 	return ProviderSettingsSchema.safeParse(input);
 }
 
-function shouldRouteThroughOpenAIResponses(
-	settings: ProviderSettings,
-): boolean {
-	return (
-		settings.protocol === "openai-responses" || settings.client === "openai"
-	);
-}
-
 export function toProviderConfig(
 	settings: ProviderSettings,
 	options: ToProviderConfigOptions = {},
@@ -224,25 +212,15 @@ export function toProviderConfig(
 	const generatedDefaultModelId = Object.keys(generatedKnownModels)[0];
 
 	const apiKey = getPersistedProviderApiKey(normalizedProviderId, settings);
-	// Precedence: explicit base URL > regional API line endpoint (e.g.
-	// Qwen/Moonshot/Z.AI "china" vs "international") > provider default.
+	// Precedence: explicit base URL > provider default.
 	const resolvedBaseUrl =
 		settings.baseUrl ??
 		Llms.resolveProviderApiLineBaseUrl(
 			normalizedProviderId,
 			settings.apiLine,
 		) ??
-		(normalizedProviderId === "oca"
-			? settings.oca?.mode === "internal"
-				? DEFAULT_INTERNAL_OCA_BASE_URL
-				: DEFAULT_EXTERNAL_OCA_BASE_URL
-			: providerDefaults?.baseUrl);
-	const routingProviderId =
-		settings.routingProviderId ??
-		(shouldRouteThroughOpenAIResponses(settings) &&
-		normalizedProviderId !== BUILT_IN_PROVIDER.OPENAI_NATIVE
-			? BUILT_IN_PROVIDER.OPENAI_NATIVE
-			: undefined);
+		providerDefaults?.baseUrl;
+	const routingProviderId = settings.routingProviderId;
 
 	const knownModels = includeKnownModels
 		? (providerDefaults?.knownModels ??

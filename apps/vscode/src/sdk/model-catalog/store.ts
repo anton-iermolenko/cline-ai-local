@@ -136,11 +136,7 @@ function providerKey(providerId: ProviderId): string {
 }
 
 function providerForStorage(providerId: ProviderId): ApiProvider | undefined {
-	const key = providerKey(providerId)
-	if (key === "nousresearch") {
-		return "nousResearch"
-	}
-	return key as ApiProvider
+	return providerKey(providerId) as ApiProvider
 }
 
 function providerSettingsProviderId(providerId: ProviderId): string {

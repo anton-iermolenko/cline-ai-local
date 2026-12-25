@@ -3,36 +3,14 @@
 import { getProviderCollectionSync } from "@cline/llms"
 import { SettingsKey } from "@shared/storage/state-keys"
 import { toSdkProviderId } from "@/sdk/model-catalog/sdk-provider-id"
-import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
-import {
-	type ApiProvider,
-	clinePassDefaultModelId,
-	liteLlmDefaultModelId,
-	openRouterDefaultModelId,
-	requestyDefaultModelId,
-} from "../api"
+import { toLegacyApiProvider } from "@shared/model-catalog/provider-helpers"
+import { type ApiProvider, liteLlmDefaultModelId } from "../api"
 
 const ProviderKeyMap: Partial<Record<ApiProvider, string>> = {
-	openrouter: "OpenRouterModelId",
-	cline: "ClineModelId",
-	"cline-pass": "ClinePassModelId",
-	openai: "OpenAiModelId",
+	"openai-compatible": "OpenAiModelId",
 	ollama: "OllamaModelId",
 	lmstudio: "LmStudioModelId",
 	litellm: "LiteLlmModelId",
-	requesty: "RequestyModelId",
-	together: "TogetherModelId",
-	fireworks: "FireworksModelId",
-	sapaicore: "SapAiCoreModelId",
-	groq: "GroqModelId",
-	baseten: "BasetenModelId",
-	huggingface: "HuggingFaceModelId",
-	"huawei-cloud-maas": "HuaweiCloudMaasModelId",
-	oca: "OcaModelId",
-	aihubmix: "AihubmixModelId",
-	hicap: "HicapModelId",
-	nousResearch: "NousResearchModelId",
-	"vercel-ai-gateway": "VercelAiGatewayModelId",
 } as const
 
 /**
@@ -47,18 +25,10 @@ const ProviderKeyMap: Partial<Record<ApiProvider, string>> = {
  * its `providerId` (handled by `getProviderDefaultModelId` below).
  */
 const NON_SDK_PROVIDER_DEFAULTS: Partial<Record<ApiProvider, string>> = {
-	openrouter: openRouterDefaultModelId,
-	"cline-pass": clinePassDefaultModelId,
-	together: openRouterDefaultModelId,
-	aihubmix: openRouterDefaultModelId,
-	"vercel-ai-gateway": openRouterDefaultModelId,
 	litellm: liteLlmDefaultModelId,
-	oca: liteLlmDefaultModelId,
-	requesty: requestyDefaultModelId,
 	// Local-only providers have no remote default to nominate.
 	ollama: "",
 	lmstudio: "",
-	hicap: "",
 }
 
 /**

@@ -154,6 +154,7 @@ export {
 	COMPACTION_MODEL_PROFILE_ID,
 	hasLocalInferenceTokenCounter,
 	isLocalHostingProvider,
+	LOCAL_FIRST_PROVIDER_IDS,
 	LOCAL_MODEL_PROFILE_LABELS,
 	LOCAL_MODEL_PROFILE_SHORT_LABELS,
 	type LocalInferenceEngine,
@@ -165,6 +166,9 @@ export {
 	localInferenceEngine,
 	localInferenceUrl,
 	localInferenceUserOverrides,
+	LOCAL_PROVIDER_ALIASES,
+	type LocalFirstProviderId,
+	normalizeLocalProviderId,
 	resolveLocalInferenceSettings,
 } from "./llms/local-inference";
 export {
