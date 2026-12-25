@@ -160,7 +160,6 @@ export const ChatRowContent = memo(
 			enableCheckpointsSetting: checkpointsSetting,
 			turnState,
 		} = useExtensionState()
-	const currentCloudTask = undefined
 		// Cloud tasks edit files inside the sandbox: there is no local editor to
 		// preview in, so diffs render inline, and no local workspace to checkpoint.
 		const backgroundEditEnabled = backgroundEditSetting

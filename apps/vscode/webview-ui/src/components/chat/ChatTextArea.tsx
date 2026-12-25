@@ -233,16 +233,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			mcpServers,
 			clineMessages = [],
 		} = useExtensionState()
-		const cloudSessionsEnabled = false
-		const cloudTaskTarget = undefined as { target?: string; repoUrl?: string; branch?: string } | undefined
-		const currentCloudTask = undefined
-		const cloudModelId: string | undefined = undefined
-		// Cloud sessions are Act-only (like the desktop app and the cloud dashboard).
-		// While a cloud task is shown, or a new task is about to run in the cloud,
-		// the mode is pinned to Act and the toggle is hidden; the stored mode is untouched.
-		const cloudActOnly =
-			!!currentCloudTask || (clineMessages.length === 0 && !!cloudSessionsEnabled && cloudTaskTarget?.target === "cloud")
-		const mode = cloudActOnly ? "act" : selectedMode
+		const mode = selectedMode
 		const [isTextAreaFocused, setIsTextAreaFocused] = useState(false)
 		const [isDraggingOver, setIsDraggingOver] = useState(false)
 		const [gitCommits, setGitCommits] = useState<GitCommit[]>([])
@@ -781,7 +772,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 				setInputValue(newValue)
 				setCursorPosition(newCursorPosition)
 				// The context menu searches the local workspace, which a cloud sandbox cannot see.
-				let showMenu = !cloudActOnly && shouldShowContextMenu(newValue, newCursorPosition)
+				let showMenu = shouldShowContextMenu(newValue, newCursorPosition)
 				const showSlashCommandsMenu = shouldShowSlashCommandsMenu(newValue, newCursorPosition)
 
 				// we do not allow both menus to be shown at the same time
@@ -873,7 +864,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					setFileSearchResults([])
 				}
 			},
-			[setInputValue, setFileSearchResults, selectedType, cloudActOnly],
+			[setInputValue, setFileSearchResults, selectedType]
 		)
 
 		useEffect(() => {
@@ -1079,9 +1070,6 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 		)
 
 		const onModeToggle = useCallback(() => {
-			if (cloudActOnly) {
-				return
-			}
 			void (async () => {
 				const convertedProtoMode = mode === "plan" ? PlanActMode.ACT : PlanActMode.PLAN
 				const submittedText = inputValue
@@ -1134,7 +1122,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					textAreaRef.current?.focus()
 				}, 100)
 			})()
-		}, [cloudActOnly, mode, inputValue, selectedImages, selectedFiles, setInputValue, setSelectedImages, setSelectedFiles])
+		}, [mode, inputValue, selectedImages, selectedFiles, setInputValue, setSelectedImages, setSelectedFiles])
 
 		useShortcut(usePlatform().togglePlanActKeys, onModeToggle, { disableTextInputs: false }) // important that we don't disable the text input here
 
@@ -1196,26 +1184,10 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			} = getModeSpecificFields(apiConfiguration, mode)
 			const unknownModel = "unknown"
 
-			// A cloud task runs on a Cline model in the sandbox, whatever the
-			// local provider is; the extension reports which one.
-			if (cloudActOnly) {
-				const cloudModel = cloudModelId || unknownModel
-				return cloudModel.startsWith("cline-pass/")
-					? `cline-pass:${cloudModel.replace(/^cline-pass\//, "")}`
-					: `cline:${cloudModel}`
-			}
 			if (!apiConfiguration) {
 				return unknownModel
 			}
 			switch (selectedProvider) {
-				case "cline":
-					return `${selectedProvider}:${selectedModelId}`
-				case "cline-pass":
-					// Free models selected on ClinePass go through Cline usage billing,
-					// so label them the same way as the cline provider
-					return selectedModelId.startsWith("cline-pass/")
-						? `${selectedProvider}:${selectedModelId.replace(/^cline-pass\//, "")}`
-						: `cline:${selectedModelId}`
 				case "vllm":
 				case "llamacpp":
 				case "qengine": {
@@ -1247,7 +1219,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 				default:
 					return `${selectedProvider}:${selectedModelId}`
 			}
-		}, [apiConfiguration, mode, selectedProvider, selectedModelId, cloudActOnly, cloudModelId, localModelProfile])
+		}, [apiConfiguration, mode, selectedProvider, selectedModelId, localModelProfile])
 
 		// Function to show error message for unsupported files for drag and drop
 		const showUnsupportedFileErrorMessage = () => {
@@ -1632,9 +1604,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					/>
 					{!inputValue && selectedImages.length === 0 && selectedFiles.length === 0 && (
 						<div className="text-xs absolute bottom-5 left-6.5 right-16 text-(--vscode-input-placeholderForeground)/50 whitespace-nowrap overflow-hidden text-ellipsis pointer-events-none z-1">
-							{cloudActOnly
-								? "Type / for slash commands & workflows, hold shift to drag in images"
-								: "Type @ for context, / for slash commands & workflows, hold shift to drag in files/images"}
+							{"Type @ for context, / for slash commands & workflows, hold shift to drag in files/images"}
 						</div>
 					)}
 					{(selectedImages.length > 0 || selectedFiles.length > 0) && (
@@ -1698,7 +1668,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					<div className="relative flex-1 min-w-0 h-5">
 						{/* ButtonGroup - always in DOM but visibility controlled */}
 						<ButtonGroup className="absolute top-0 left-0 right-0 ease-in-out w-full h-5 z-10 flex items-center">
-							{!cloudActOnly && (
+							{(
 								<Tooltip>
 									<TooltipContent>Add Context</TooltipContent>
 									<TooltipTrigger>
@@ -1738,7 +1708,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							</Tooltip>
 
 							{/* MCP servers and rules/workflows/hooks/skills configure this machine, not the cloud sandbox. */}
-							{!cloudActOnly && (
+							{(
 								<>
 									<ServersToggleModal />
 									<ClineRulesToggleModal />
@@ -1759,7 +1729,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							</ModelContainer>
 						</ButtonGroup>
 					</div>
-					{!cloudActOnly && (
+					{(
 						<Tooltip>
 							<TooltipContent
 								className="text-xs px-2 flex flex-col gap-1"

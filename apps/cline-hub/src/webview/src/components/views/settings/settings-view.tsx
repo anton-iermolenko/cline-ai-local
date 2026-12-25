@@ -18,7 +18,6 @@ import {
 } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { PageFrame, PageHeader } from "../page-layout";
-import { AccountView } from "./account-view";
 import { AddProviderContent, type AddProviderPayload } from "./add-provider";
 import { ChannelsContent } from "./channels-view";
 import { McpServersContent } from "./mcp-view";
@@ -39,7 +38,6 @@ const navCategories = [
 	"MCP",
 	"Channels",
 	"Schedules",
-	"Account",
 ] as const;
 
 export type SettingsSection = (typeof navCategories)[number];
@@ -413,8 +411,6 @@ export function SettingsView({
 			<ChannelsContent />
 		) : activeNav === "Schedules" ? (
 			<RoutineSchedulesContent />
-		) : activeNav === "Account" ? (
-			<AccountView />
 		) : activeNav === "General" ? (
 			<GeneralSettingsContent />
 		) : (

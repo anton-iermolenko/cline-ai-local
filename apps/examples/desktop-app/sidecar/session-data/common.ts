@@ -1,14 +1,46 @@
 import { isUserRunMessage, resolveMessageDisplayRole } from "@cline/core";
-import {
-	normalizeSessionTitle,
-	stringifyMessageContent,
-} from "@cline/core/cloud";
+function normalizeSessionTitle(title?: string | null): string | undefined {
+	const trimmed = title?.trim();
+	return trimmed ? trimmed.slice(0, 120) : undefined;
+}
 
-export {
-	normalizeSessionTitle,
-	resolveSessionListTitle,
-	stringifyMessageContent,
-} from "@cline/core/cloud";
+function stringifyMessageContent(value: unknown): string {
+	if (typeof value === "string") return value;
+	if (Array.isArray(value)) {
+		const parts: string[] = [];
+		for (const block of value) {
+			if (typeof block === "string") { if (block.trim()) parts.push(block); continue; }
+			if (!block || typeof block !== "object") continue;
+			const record = block as JsonRecord;
+			const blockType = typeof record.type === "string" ? record.type : "";
+			const piece = blockType === "text" ? String(record.text ?? "")
+				: blockType === "thinking" ? String(record.thinking ?? "")
+				: blockType === "tool_use" ? `[tool] ${String(record.name ?? "tool_call")}`
+				: blockType === "tool_result" ? `[tool_result]\n${stringifyMessageContent(record.content)}`
+				: blockType === "image" ? "[image]"
+				: blockType === "redacted_thinking" ? "[redacted_thinking]"
+				: typeof record.text === "string" ? record.text : "";
+			if (piece.trim()) parts.push(piece);
+		}
+		return parts.join("\n");
+	}
+	if (value && typeof value === "object") {
+		const record = value as JsonRecord;
+		if (typeof record.text === "string") return record.text;
+	}
+	return "";
+}
+
+function resolveSessionListTitle(options: { sessionId: string; metadata?: unknown; prompt?: string | null; messages?: unknown[] }): string {
+	const metadataTitle = options.metadata && typeof options.metadata === "object"
+		? normalizeSessionTitle((options.metadata as JsonRecord).title as string | undefined) : undefined;
+	if (metadataTitle) return metadataTitle.slice(0, 70);
+	const promptTitle = normalizeSessionTitle(options.prompt ?? undefined)?.split("\n")[0]?.trim().slice(0, 70);
+	if (promptTitle) return promptTitle;
+	return `Session ${options.sessionId.slice(-6)}`;
+}
+
+export { normalizeSessionTitle, resolveSessionListTitle, stringifyMessageContent };
 
 import { readSessionManifest } from "../paths";
 import type { JsonRecord } from "../types";

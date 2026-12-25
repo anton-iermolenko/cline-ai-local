@@ -1,14 +1,7 @@
-import type {
-	CloudBranchListOptions,
-	CloudBranchListResult,
-} from "@cline/core/cloud";
-
-export type {
-	CloudBranchListOptions,
-	CloudBranchListResult,
-	CloudRepositoryListResult,
-	CloudRepositoryOption,
-} from "@cline/core/cloud";
+export type CloudBranchListOptions = { cursor?: string; query?: string };
+export type CloudBranchListResult = { available: boolean; branches: string[]; nextToken?: string };
+export type CloudRepositoryOption = { id: number; name: string; url: string; defaultBranch?: string };
+export type CloudRepositoryListResult = { available: boolean; repositories: CloudRepositoryOption[]; nextToken?: string };
 
 type CloudRepositorySelection = { repoUrl: string; branch: string };
 const SELECTION_KEY = "cline.code.cloud-repository.v1:";

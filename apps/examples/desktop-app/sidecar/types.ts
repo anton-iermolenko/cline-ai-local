@@ -156,10 +156,6 @@ export type SidecarContext = {
 	logger?: BasicLogger;
 	/** Analytics identity and explicit account state forwarded with each session. */
 	userContext?: UserContext;
-	cloudSessionManager: {
-		dispose(): Promise<void>;
-		isCloudSession(sessionId: string): boolean;
-	} | null;
 	/**
 	 * Latest managed Hub build mismatch, broadcast as `hub_build_mismatch` and
 	 * replayed to webviews that connect after the event fired.

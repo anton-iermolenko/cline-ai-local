@@ -674,7 +674,6 @@ export function createSidecarContext(
 		localWorkspaceRoot: workspaceRoot,
 		logger: observability.logger,
 		userContext: observability.userContext,
-		cloudSessionManager: null,
 		hubBuildMismatch: null,
 	};
 }
@@ -688,9 +687,6 @@ export async function disposeSidecarContext(
 
 	for (const scoped of getEnvironmentContexts(ctx)) {
 		for (const pending of scoped.pendingApprovals.values()) {
-			if (ctx.cloudSessionManager?.isCloudSession(pending.item.sessionId)) {
-				continue;
-			}
 			try {
 				approvalCleanup.push(
 					Promise.resolve(pending.resolve({ approved: false, reason })),
@@ -713,12 +709,6 @@ export async function disposeSidecarContext(
 	ctx.wsClients.clear();
 	// Approval callbacks may need the Hub/cloud clients that are disposed below.
 	const approvalResults = await Promise.allSettled(approvalCleanup);
-
-	const cloudSessionManager = ctx.cloudSessionManager;
-	ctx.cloudSessionManager = null;
-	if (cloudSessionManager) {
-		cleanup.push(cloudSessionManager.dispose());
-	}
 
 	for (const binding of ctx.runtimeBindings.values()) {
 		binding.unsubscribeSessionEvents();

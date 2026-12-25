@@ -157,7 +157,7 @@
 		"contentType": "application/json"
 	},
 	{
-		"scope": "https://api.cline.bot",
+		"scope": "https://api.example.com",
 		"method": "GET",
 		"path": "/api/v1/organizations/org-REDACTED/remote-config",
 		"body": "",
@@ -173,7 +173,7 @@
 		"contentType": "application/json"
 	},
 	{
-		"scope": "https://api.cline.bot",
+		"scope": "https://api.example.com",
 		"method": "GET",
 		"path": "/api/v1/organizations/org-REDACTED/remote-config",
 		"body": "",
@@ -197,7 +197,7 @@
 		"responseIsBinary": false
 	},
 	{
-		"scope": "https://api.cline.bot",
+		"scope": "https://api.example.com",
 		"method": "POST",
 		"path": "/api/v1/chat/completions",
 		"status": 200,

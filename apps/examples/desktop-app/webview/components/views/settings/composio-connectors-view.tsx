@@ -47,7 +47,6 @@ import { cn } from "@/lib/utils";
 
 /** Shared connector browser for Customize and Marketplace. */
 
-const CREATE_ACCOUNT_URL = "https://app.cline.bot";
 
 /** How many catalog entries to show before asking the user to search. */
 const CATALOG_PREVIEW_COUNT = 24;
@@ -839,7 +838,7 @@ function ConnectorsUnavailable({
 							{signingIn ? "Waiting for browser…" : "Sign in"}
 						</Button>
 						<Button
-							onClick={() => void openExternalUrl(CREATE_ACCOUNT_URL)}
+							onClick={() => void openExternalUrl(undefined)}
 							size="sm"
 							type="button"
 							variant="outline"

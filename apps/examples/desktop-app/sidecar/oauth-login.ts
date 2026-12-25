@@ -1,13 +1,10 @@
 import type { ProviderSettingsManager } from "@cline/core";
 import {
-	completeClineDeviceAuth,
 	getProviderAuthStorageId,
 	loginLocalProvider,
 	markLocalProviderEnabled,
 	saveLocalProviderOAuthCredentials,
-	startClineDeviceAuth,
 } from "@cline/core";
-import { getClineEnvironmentConfig } from "@cline/shared";
 
 export class OAuthLoginCancelledError extends Error {
 	constructor(providerId: string) {
@@ -34,35 +31,14 @@ export type OAuthLoginDependencies = {
 	markEnabled: typeof markLocalProviderEnabled;
 };
 
-/**
- * Cline account providers sign in with the WorkOS device-code grant, whose
- * browser page asks the user to confirm a short code. `loginLocalProvider`
- * runs that flow but discards the code, so use the split helpers instead and
- * surface the code through `onUserCode` for the UI to display.
- */
 async function loginProviderForDesktop(
 	providerId: string,
 	existing: Parameters<typeof loginLocalProvider>[1],
 	openUrl: (url: string) => void,
-	onUserCode?: (userCode: string) => void,
+	_onUserCode?: (userCode: string) => void,
 	signal?: AbortSignal,
 ): ReturnType<typeof loginLocalProvider> {
-	if (providerId !== "cline" && providerId !== "cline-pass") {
-		return loginLocalProvider(providerId, existing, openUrl);
-	}
-	const device = await startClineDeviceAuth({ signal });
-	signal?.throwIfAborted();
-	onUserCode?.(device.userCode);
-	openUrl(device.verificationUriComplete ?? device.verificationUri);
-	return completeClineDeviceAuth({
-		signal,
-		deviceCode: device.deviceCode,
-		expiresInSeconds: device.expiresInSeconds,
-		pollIntervalSeconds: device.pollIntervalSeconds,
-		apiBaseUrl:
-			existing?.baseUrl?.trim() || getClineEnvironmentConfig().apiBaseUrl,
-		provider: providerId,
-	});
+	return loginLocalProvider(providerId, existing, openUrl);
 }
 
 const defaultDependencies: OAuthLoginDependencies = {

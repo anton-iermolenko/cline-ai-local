@@ -22,7 +22,6 @@ import {
 } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
 import type {
-	ClineAccountActionRequest,
 	CoreSettingsSnapshot,
 	ProviderCapability,
 	ProviderClient,
@@ -34,12 +33,9 @@ import type {
 } from "@cline/core";
 import {
 	addLocalProvider,
-	ClineAccountService,
-	type ClineAccountUser,
 	createConfiguredStreamingTranscriptionSession,
 	createUserInstructionConfigService,
 	ensureCustomProvidersLoaded,
-	executeClineAccountAction,
 	fetchClineRecommendedModels,
 	getCoreBuiltinToolCatalog,
 	getLocalProviderModels,
@@ -86,19 +82,8 @@ import {
 import { readFileSyncStrippingUtf8Bom } from "@cline/shared/node";
 import { resolveClineDir, resolveMcpSettingsPath } from "@cline/shared/storage";
 import packageJson from "../package.json";
-import { CLINE_ACCOUNT_NOT_AUTHENTICATED_RESULT } from "../webview/lib/cline-account-state";
 import { MAX_RECORDED_AUDIO_BYTES } from "../webview/lib/voice-input-limits";
 import { resolveDesktopUserContext } from "./client-context";
-import { resolveFreshClineAuthToken } from "./cline-auth";
-import {
-	getCloudSessionManager,
-	resetCloudSessionManager,
-} from "./cloud-sessions";
-import {
-	listClineGitHubRepositories,
-	listClineIntegrations,
-	resolveGitHubInstallUrl,
-} from "./commands-integrations";
 import {
 	cancelComposioConnect,
 	connectComposioToolkit,
@@ -126,7 +111,6 @@ import {
 } from "./context";
 import { writeDiagnosticsReport } from "./diagnostics";
 import {
-	isCloudAgentsEnabled,
 	refreshDesktopFeatureFlags,
 } from "./feature-flags";
 import { getHubStatus, restartHub } from "./hub-admin";
@@ -541,47 +525,6 @@ function removePathIfExists(
 		recursive: options?.recursive === true,
 	});
 	return true;
-}
-
-function syncAccountContextFromResult(
-	ctx: SidecarContext,
-	_manager: ProviderSettingsManager,
-	operation: string,
-	result: unknown,
-): void {
-	if (operation === "fetchMe") {
-		const user = result as ClineAccountUser | undefined;
-		if (user?.id) {
-			const activeOrganization = user.organizations?.find(
-				(organization) => organization.active,
-			);
-			ctx.userContext = resolveDesktopUserContext({
-				accountId: user.id,
-				email: user.email,
-				organizationId: activeOrganization?.organizationId,
-			});
-		}
-	}
-}
-
-function syncAccountContextFromSettings(
-	ctx: SidecarContext,
-	manager: ProviderSettingsManager,
-): void {
-	const auth = manager.getProviderSettings("cline")?.auth;
-	const accountId = auth?.accountId?.trim();
-	if (!auth || !accountId) {
-		syncSignedOutAccountContext(ctx);
-		return;
-	}
-	ctx.userContext = resolveDesktopUserContext({
-		accountId,
-		organizationId: auth.organizationId,
-	});
-}
-
-function syncSignedOutAccountContext(ctx: SidecarContext): void {
-	ctx.userContext = resolveDesktopUserContext();
 }
 
 function mergePersistedSessionRecord(
@@ -2224,13 +2167,7 @@ export async function handleCommand(
 	// ── Session data reading ──────────────────────────────────────────
 	if (command === "read_session_messages") {
 		const sessionId = String(args?.sessionId ?? "").trim();
-		const cloud = getCloudSessionManager(ctx);
-		const maxMessages =
-			typeof args?.maxMessages === "number" ? args.maxMessages : 800;
-		if (cloud.isCloudSession(sessionId)) {
-			const messages = await cloud.readMessages(sessionId);
-			return await readSessionMessages(ctx, sessionId, maxMessages, messages);
-		}
+		const maxMessages = typeof args?.maxMessages === "number" ? args.maxMessages : 800;
 		const binding = await getCommandSessionBinding(ctx, sessionId, args);
 		if (binding?.kind !== "ssh") {
 			return await readSessionMessages(ctx, sessionId, maxMessages);
@@ -2321,18 +2258,8 @@ export async function handleCommand(
 	if (command === "get_feature_flags") {
 		return { flags: {}, cloudAgents: false };
 	}
-	if (command === "list_cloud_models") {
-		return await getCloudSessionManager(ctx).listModels();
-	}
-	if (command === "list_cloud_repositories") {
-		return await getCloudSessionManager(ctx).listRepositories();
-	}
 	if (command === "list_cloud_branches") {
-		const repositoryId = Number(args?.repositoryId);
-		return await getCloudSessionManager(ctx).listBranches(repositoryId, {
-			cursor: typeof args?.cursor === "string" ? args.cursor : undefined,
-			query: typeof args?.query === "string" ? args.query : undefined,
-		});
+		return [];
 	}
 	if (command === "get_chat_ws_endpoint") {
 		return "";
@@ -2466,21 +2393,7 @@ export async function handleCommand(
 	// ── Session discovery ─────────────────────────────────────────────
 	if (command === "list_chat_sessions") {
 		const limit = typeof args?.limit === "number" ? args.limit : 300;
-		const local = discoverChatSessions(ctx, limit);
-		if (!isCloudAgentsEnabled()) return local;
-		const cloud = await getCloudSessionManager(ctx)
-			.listForDiscovery({ timeoutMs: CLOUD_DISCOVERY_BUDGET_MS })
-			.catch((error) => {
-				// A persistent listing failure silently empties the sidebar's
-				// cloud rows; keep a diagnostic trail.
-				ctx.logger?.error?.("Cloud session discovery failed", { error });
-				return [];
-			});
-		return mergeDiscoveredSessionLists(
-			isCloudAgentsEnabled() ? cloud : [],
-			local,
-			Math.max(1, limit),
-		);
+		return discoverChatSessions(ctx, limit);
 	}
 	if (command === "list_cli_sessions") {
 		return await listSessionsFromSidecarManager(
@@ -2490,22 +2403,7 @@ export async function handleCommand(
 	}
 	if (command === "list_discovered_sessions") {
 		const limit = typeof args?.limit === "number" ? args.limit : 300;
-		const local = (await listSessionsFromSidecarManager(
-			ctx,
-			limit,
-		)) as JsonRecord[];
-		if (!isCloudAgentsEnabled()) return local;
-		const cloud = await getCloudSessionManager(ctx)
-			.listForDiscovery({ timeoutMs: CLOUD_DISCOVERY_BUDGET_MS })
-			.catch((error) => {
-				ctx.logger?.error?.("Cloud session discovery failed", { error });
-				return [];
-			});
-		return mergeDiscoveredSessionLists(
-			isCloudAgentsEnabled() ? cloud : [],
-			local,
-			Math.max(1, limit),
-		);
+		return (await listSessionsFromSidecarManager(ctx, limit)) as JsonRecord[];
 	}
 	if (command === "search_sessions") {
 		const query = String(args?.query ?? "").trim();
@@ -2518,13 +2416,6 @@ export async function handleCommand(
 			typeof args?.workspaceRoot === "string"
 				? args.workspaceRoot.trim() || undefined
 				: undefined;
-		// Start now so cloud latency does not add to the local fallback deadline.
-		const cloudDiscovery = (async () => {
-			if (!isCloudAgentsEnabled()) return undefined;
-			const manager = getCloudSessionManager(ctx);
-			const sessions = await manager.listForDiscovery({ timeoutMs: 750 });
-			return { manager, sessions };
-		})().catch(() => undefined);
 		let hits: JsonRecord[] = [];
 		const searchClient =
 			ctx.runtimeBindings.get(LOCAL_ENVIRONMENT_ID)?.hubClient;
@@ -2564,51 +2455,11 @@ export async function handleCommand(
 		hits = hits.filter(
 			(hit) => !workspaceRoot || hit.workspaceRoot === workspaceRoot,
 		);
-		const cloud = await cloudDiscovery;
-		// Account changes replace the manager; discard any in-flight old scope.
-		if (
-			cloud &&
-			isCloudAgentsEnabled() &&
-			ctx.cloudSessionManager === cloud.manager
-		) {
-			const seen = new Set(hits.map((hit) => hit.sessionId));
-			const cloudHits = metadataSessionSearchHits(cloud.sessions, query)
-				.filter((hit) => {
-					if (
-						(workspaceRoot && hit.workspaceRoot !== workspaceRoot) ||
-						seen.has(hit.sessionId)
-					)
-						return false;
-					seen.add(hit.sessionId);
-					return true;
-				})
-				.sort(compareSessionRecordsByStartedAtDesc);
-			hits.push(...cloudHits);
-		}
 		return hits.slice(0, limit);
 	}
 	if (command === "get_discovered_session") {
 		const sessionId = String(args?.sessionId ?? args?.session_id ?? "").trim();
 		if (!sessionId) throw new Error("session id is required");
-		const cloud = getCloudSessionManager(ctx);
-		if (cloud.isCloudSession(sessionId)) {
-			// The active-scope list can omit a session created under another
-			// org scope; fall back to revalidating the cached record by id so
-			// the session stays openable, and to the raw cache when the
-			// account APIs are unavailable entirely.
-			try {
-				const listed = (await cloud.listForDiscovery()).find(
-					(session) => session.sessionId === sessionId,
-				);
-				return (
-					listed ??
-					(await cloud.getCrossScopeDiscoveryRecord(sessionId)) ??
-					null
-				);
-			} catch {
-				return cloud.getCachedDiscoveryRecord(sessionId) ?? null;
-			}
-		}
 		return (
 			(await getSessionFromSidecarManager(
 				ctx,
@@ -2672,12 +2523,6 @@ export async function handleCommand(
 		const sessionId = String(args?.sessionId ?? "").trim();
 		if (!sessionId) throw new Error("session id is required");
 		const title = normalizeSessionTitle(String(args?.title ?? ""));
-		const cloud = getCloudSessionManager(ctx);
-		if (cloud.isCloudSession(sessionId)) {
-			if (!title) throw new Error("title is required");
-			await cloud.updateTitle(sessionId, title);
-			return true;
-		}
 		const binding = await getCommandSessionBinding(ctx, sessionId, args);
 		if (!binding) throw new Error(`Session ${sessionId} not found`);
 		const result = await binding.sessionManager.update(sessionId, { title });
@@ -2735,11 +2580,6 @@ export async function handleCommand(
 	if (command === "delete_chat_session" || command === "delete_cli_session") {
 		const sessionId = String(args?.sessionId ?? args?.session_id ?? "").trim();
 		if (!sessionId) throw new Error("session id is required");
-		const cloud = getCloudSessionManager(ctx);
-		if (cloud.isCloudSession(sessionId)) {
-			await cloud.delete(sessionId);
-			return true;
-		}
 		ctx.logger?.log("Deleting desktop chat session", { command, sessionId });
 		const store = new SqliteSessionStore();
 		const row = store.get(sessionId);
@@ -2893,84 +2733,6 @@ export async function handleCommand(
 	}
 
 	// ── Cline account ──────────────────────────────────────────────────
-	if (command === "cline_account") {
-		const operation = String(args?.operation ?? "").trim();
-		if (!operation) throw new Error("operation is required");
-		const manager = new ProviderSettingsManager();
-		// Signed out is an expected state, not a command failure: resolve the
-		// token up front and return a typed result the webview can act on
-		// instead of letting the account service throw a generic error that
-		// would otherwise surface as a raw error to the user.
-		const authToken = await resolveFreshClineAuthToken(manager, ctx);
-		if (!authToken) {
-			// Backstop for credentials that go away without a settings write —
-			// an expired or server-revoked token. Explicit sign-out is handled
-			// at its source in `save_provider_settings`; this catches the rest
-			// so a stale account never keeps serving its rollout cohort.
-			syncSignedOutAccountContext(ctx);
-			return CLINE_ACCOUNT_NOT_AUTHENTICATED_RESULT;
-		}
-		const settings = manager.getProviderSettings("cline");
-		const accountService = new ClineAccountService({
-			apiBaseUrl:
-				settings?.baseUrl?.trim() || getClineEnvironmentConfig().apiBaseUrl,
-			getAuthToken: async () => authToken,
-		});
-		const result = await executeClineAccountAction(
-			args as ClineAccountActionRequest,
-			accountService,
-		);
-		if (operation === "switchAccount") {
-			if (isCloudAgentsEnabled()) {
-				try {
-					await getCloudSessionManager(ctx).refreshOrganization();
-				} catch (error) {
-					ctx.logger?.error?.(
-						"Failed to refresh cloud organization after account switch",
-						{ error },
-					);
-				}
-			}
-			await resetCloudSessionManager(ctx);
-			// The sidebar must re-scope immediately (personal ⇄ org), not on
-			// the next 12s poll.
-			broadcastEvent(ctx, "cloud_sessions_changed", {});
-		}
-		syncAccountContextFromResult(ctx, manager, operation, result);
-		return result;
-	}
-
-	// ── Cline integrations (GitHub App) ────────────────────────────────
-	if (command === "cline_integrations") {
-		const operation = String(args?.operation ?? "").trim();
-		if (!operation) throw new Error("operation is required");
-		const manager = new ProviderSettingsManager();
-
-		const authToken = await resolveFreshClineAuthToken(manager, ctx);
-		if (!authToken) {
-			return CLINE_ACCOUNT_NOT_AUTHENTICATED_RESULT;
-		}
-		const settings = manager.getProviderSettings("cline");
-		const environment = getClineEnvironmentConfig();
-		const requestOptions = {
-			apiBaseUrl: settings?.baseUrl?.trim() || environment.apiBaseUrl,
-			appBaseUrl: environment.appBaseUrl,
-			authToken,
-		};
-		switch (operation) {
-			case "list":
-				return await listClineIntegrations(requestOptions);
-			case "listGitHubRepositories":
-				return await listClineGitHubRepositories(requestOptions);
-			case "githubInstallUrl":
-				return await resolveGitHubInstallUrl(requestOptions);
-			default:
-				throw new Error(
-					`Unsupported Cline integrations operation: ${operation}`,
-				);
-		}
-	}
-
 	// ── Composio connectors (Gmail / Google Calendar / GitHub / catalog) ─
 	if (command === "composio_integrations") {
 		const operation = String(args?.operation ?? "").trim();
@@ -3034,14 +2796,9 @@ export async function handleCommand(
 	if (command === "list_provider_models") {
 		const manager = new ProviderSettingsManager();
 		const providerId = String(args?.provider ?? "").trim();
-		const includeCloudModels =
-			providerId === "cline" &&
-			args?.includeCloudModels === true &&
-			isCloudAgentsEnabled();
 		return await getLocalProviderModels(
 			providerId,
 			manager.getProviderConfig(providerId, { includeKnownModels: false }),
-			{ loadLatest: includeCloudModels },
 		);
 	}
 	if (command === "list_cline_recommended_models") {
@@ -3242,24 +2999,6 @@ export async function handleCommand(
 			// the sign-out as failed and resyncs.
 			clearLegacyProviderCredentials(storageProviderId);
 		}
-		if (storageProviderId === "cline") {
-			const current = manager.getProviderSettings(storageProviderId);
-			// Ordinary provider preferences must not interrupt cloud sessions.
-			if (
-				previous?.apiKey !== current?.apiKey ||
-				!isDeepStrictEqual(previous?.auth, current?.auth)
-			) {
-				await resetCloudSessionManager(ctx);
-				broadcastEvent(ctx, "cloud_sessions_changed", {});
-			}
-		}
-		// Sign-out is a `save_provider_settings` that blanks the cline auth block
-		// (see signOut in webview settings/account-view.tsx), so this is the
-		// authoritative signal — it fires the moment credentials are cleared
-		// rather than waiting for the next account fetch.
-		if (saved.providerId === "cline" || saved.providerId === "cline-pass") {
-			syncAccountContextFromSettings(ctx, manager);
-		}
 		return saved;
 	}
 	if (command === "add_provider") {
@@ -3339,11 +3078,6 @@ export async function handleCommand(
 		);
 		const storageProviderId =
 			getProviderAuthHandler(providerId)?.storageProviderId ?? providerId;
-		if (storageProviderId === "cline") {
-			// Re-scope cached cloud sessions after sign-in.
-			await resetCloudSessionManager(ctx);
-			broadcastEvent(ctx, "cloud_sessions_changed", {});
-		}
 		return result;
 	}
 	if (command === "cancel_provider_oauth_login") {

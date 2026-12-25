@@ -10,7 +10,6 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
-import { useAccount } from "@/contexts/account-context";
 import {
 	DEFAULT_APP_FONT_SIZE,
 	isAppFontSize,
@@ -65,7 +64,6 @@ import {
 } from "../marketplace-explorer-view";
 import { PageFrame, PageHeader } from "../page-layout";
 import { AboutContent } from "./about-view";
-import { AccountView } from "./account-view";
 import { AddProviderContent, type AddProviderPayload } from "./add-provider";
 import { ChannelsContent } from "./channels-view";
 import { CustomizeView } from "./customize-view";
@@ -120,7 +118,6 @@ export function SettingsView({
 	onOpenSession?: (sessionId: string) => void | Promise<void>;
 }) {
 	const activeNav = section;
-	const { refreshAccount } = useAccount();
 	const [marketplaceInitialFilter, setMarketplaceInitialFilter] =
 		useState<MarketplaceTypeFilter | null>(null);
 	const [providers, setProviders] = useState<Provider[]>(
@@ -318,7 +315,11 @@ export function SettingsView({
 			setProvidersWithCache((prev) =>
 				prev.map((p) => (p.id === id ? { ...p, enabled: true } : p)),
 			);
-			void persistProviderSettings(id, { enabled: true });
+			void persistProviderSettings(id, {
+				apiKey: updates.apiKey,
+				baseUrl: updates.baseUrl,
+				configValues: updates.configValues,
+			});
 		},
 		[persistProviderSettings, setProvidersWithCache],
 	);
@@ -353,10 +354,6 @@ export function SettingsView({
 
 	const updateProvider = useCallback(
 		(id: string, updates: ProviderSettingsUpdate) => {
-			const clineKeyChanged =
-				(id === "cline" || id === "cline-pass") &&
-				Boolean(updates.apiKey) &&
-				updates.apiKey !== providers.find((p) => p.id === id)?.apiKey;
 			// Saving settings creates the provider's persisted entry, which is
 			// what "connected" means for keyless providers — reflect it locally.
 			catalogGenerationRef.current++;
@@ -390,7 +387,7 @@ export function SettingsView({
 				}
 			});
 		},
-		[persistProviderSettings, providers, refreshAccount, setProvidersWithCache],
+		[persistProviderSettings, providers, setProvidersWithCache],
 	);
 
 	const loadProviderModels = useCallback(
@@ -658,10 +655,7 @@ export function SettingsView({
 		) : activeNav === "Import" ? (
 			<ImportContent />
 		) : activeNav === "Remote" ? (
-			<RemoteEnvironmentsContent />
-		) : activeNav === "Account" ? (
-			<AccountView />
-		) : activeNav === "About" ? (
+			<RemoteEnvironmentsContent />) : activeNav === "About" ? (
 			<AboutContent onOpenConnectors={() => onNavigateSection("Customize")} />
 		) : activeNav === "General" ? (
 			<GeneralSettingsContent />

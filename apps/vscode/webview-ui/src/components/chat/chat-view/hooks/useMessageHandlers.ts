@@ -31,8 +31,6 @@ function isCompactionCommand(text: string): boolean {
  */
 export function useMessageHandlers(messages: ClineMessage[], chatState: ChatState): MessageHandlers {
 	const { backgroundCommandRunning, turnState } = useExtensionState()
-	const cloudSessionsEnabled = false
-	const cloudTaskTarget = undefined as { target?: string; repoUrl?: string; branch?: string } | undefined
 	const {
 		setInputValue,
 		activeQuote,
@@ -264,23 +262,10 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 				}
 
 				if (messages.length === 0) {
-					// Cloud selected means cloud requested, even without a repository: the
-					// extension refuses an incomplete cloud request rather than running the
-					// task locally behind a Cloud label.
-					const runInCloud = !!cloudSessionsEnabled && cloudTaskTarget?.target === "cloud"
 					const request = NewTaskRequest.create({
 						text: messageToSend,
 						images,
-						// Local file paths cannot be read from a cloud sandbox; the composer
-						// refuses a cloud send while files are attached.
-						files: runInCloud ? [] : files,
-						...(runInCloud
-							? {
-									executionTarget: "cloud",
-									cloudRepoUrl: cloudTaskTarget.repoUrl,
-									cloudBranch: cloudTaskTarget.branch,
-								}
-							: {}),
+						files,
 					})
 					clearSentMessageState()
 					trackPromptSubmitted(false)

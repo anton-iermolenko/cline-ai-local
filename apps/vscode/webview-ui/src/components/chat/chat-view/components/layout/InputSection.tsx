@@ -43,9 +43,6 @@ export const InputSection: React.FC<InputSectionProps> = ({
 
 	const { isAtBottom, scrollToBottomAuto } = scrollBehavior
 	const { turnState, clineMessages = [] } = useExtensionState()
-	const cloudSessionsEnabled = false
-	const cloudTaskTarget = undefined as { target?: string; repoUrl?: string; branch?: string } | undefined
-	const currentCloudTask = undefined
 	const legacyTaskRunning =
 		turnState === undefined &&
 		(lastMessage?.partial === true || (lastMessage?.type === "say" && lastMessage.say === "api_req_started"))

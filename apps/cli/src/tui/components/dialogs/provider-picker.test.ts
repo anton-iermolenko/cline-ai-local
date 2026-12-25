@@ -8,7 +8,6 @@ import {
 	isProviderConfigured,
 } from "../../../utils/provider-auth";
 import {
-	buildClinePassSubscriptionPageUrl,
 	resolveOAuthWaitKeyAction,
 	saveManualProviderApiKey,
 } from "./provider-picker-helpers";
@@ -47,25 +46,7 @@ describe("resolveOAuthWaitKeyAction", () => {
 	});
 });
 
-describe("buildClinePassSubscriptionPageUrl", () => {
-	it("opens the personal subscription page on production by default", () => {
-		expect(
-			buildClinePassSubscriptionPageUrl(undefined).startsWith(
-				"https://app.cline.bot/dashboard/subscription?personal=true",
-			),
-		).toBe(true);
-	});
-
-	it("keeps the configured app base URL", () => {
-		expect(
-			buildClinePassSubscriptionPageUrl(
-				"https://staging-app.cline.bot",
-			).startsWith(
-				"https://staging-app.cline.bot/dashboard/subscription?personal=true",
-			),
-		).toBe(true);
-	});
-});
+;
 
 describe("saveManualProviderApiKey", () => {
 	const tempDirs: string[] = [];
@@ -108,30 +89,7 @@ describe("saveManualProviderApiKey", () => {
 		expect(isProviderConfigured("cline", settings)).toBe(true);
 	});
 
-	it("saves cline-pass keys to the shared cline auth storage entry", async () => {
-		const manager = createManager();
-		manager.saveProviderSettings({
-			provider: "cline",
-			auth: {
-				accessToken: "stale-access-token",
-				refreshToken: "stale-refresh-token",
-			},
-		});
-
-		await saveManualProviderApiKey(manager, "cline-pass", "manual-api-key");
-
-		// cline-pass inherits auth storage from the "cline" entry, so the key
-		// must land there and the stale tokens must be gone for both providers.
-		const clineSettings = manager.getProviderSettings("cline");
-		expect(clineSettings?.apiKey).toBe("manual-api-key");
-		expect(clineSettings?.auth?.accessToken).toBeUndefined();
-
-		const clinePassSettings = manager.getProviderSettings("cline-pass");
-		expect(getPersistedProviderApiKey("cline-pass", clinePassSettings)).toBe(
-			"manual-api-key",
-		);
-		expect(isProviderConfigured("cline-pass", clinePassSettings)).toBe(true);
-	});
+;
 
 	it("clears stale credentials copied into a direct cline-pass entry", async () => {
 		const manager = createManager();

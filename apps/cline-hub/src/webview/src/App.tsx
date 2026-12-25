@@ -19,7 +19,6 @@ import {
 	ServerIcon,
 	SettingsIcon,
 	Trash2Icon,
-	UserCircleIcon,
 	WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -122,7 +121,6 @@ const SETTINGS_SECTION_PATHS: Record<SettingsSection, string> = {
 	MCP: "/settings/mcp",
 	Channels: "/settings/channels",
 	Schedules: "/settings/schedules",
-	Account: "/settings/account",
 };
 
 const CUSTOMIZATION_VIEW_SECTIONS = {
@@ -366,7 +364,6 @@ function Shell({
 		{ view: "models", label: "Models", icon: BotIcon },
 		{ view: "channels", label: "Channels", icon: LinkIcon },
 		{ view: "schedules", label: "Schedules", icon: ClockIcon },
-		{ view: "account", label: "Account", icon: UserCircleIcon },
 		{ view: "settings", label: "Settings", icon: SettingsIcon },
 	] satisfies Array<{
 		view: Exclude<
@@ -1344,16 +1341,6 @@ function App() {
 					initialSection={settingsSection}
 					key={settingsSection}
 					chrome="content"
-					onClose={() => navigate("home")}
-				/>
-			);
-		}
-		if (view === "account") {
-			return (
-				<SettingsView
-					chrome="content"
-					initialSection="Account"
-					key="account"
 					onClose={() => navigate("home")}
 				/>
 			);
