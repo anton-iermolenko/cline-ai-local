@@ -7,7 +7,6 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	ChevronsLeft,
-	Cloud,
 	Filter,
 	Folder,
 	GitFork,
@@ -136,7 +135,6 @@ function sessionFilterDetails(
 	const workspacePath = session?.workspaceRoot || session?.cwd || "";
 	const workspace = workspacePath ? basenamePath(workspacePath) : "";
 	return [
-		thread.origin === "cloud" ? "location:cloud" : undefined,
 		thread.pinned ? "pinned:yes" : undefined,
 		workspace ? `workspace:${workspace}` : undefined,
 		thread.status ? `status:${thread.status}` : undefined,
@@ -611,13 +609,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 													tone={sessionStatusTone(thread.status)}
 												/>
 												<span className="truncate">{thread.title}</span>
-												{thread.origin === "cloud" ? (
-													<Cloud
-														aria-label="Cloud session"
-														className="size-3.5 shrink-0 text-muted-foreground"
-													/>
-												) : null}
-												{thread.pinned ? (
+																								{thread.pinned ? (
 													<Pin
 														aria-label="Pinned"
 														className="size-3.5 shrink-0 fill-current text-muted-foreground"
@@ -625,21 +617,12 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 												) : null}
 											</span>
 											<span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-												{thread.origin === "cloud" ? (
-													<Cloud className="size-3.5 shrink-0" />
-												) : (
-													<Folder className="size-3.5 shrink-0" />
-												)}
+												<Folder className="size-3.5 shrink-0" />
 												<span
 													className="truncate"
-													title={thread.repoUrl || workspace}
-												>
-													{thread.origin === "cloud"
-														? thread.repoUrl || "Cloud repository"
-														: workspace
-															? basenamePath(workspace)
-															: "No workspace"}
-												</span>
+													title={workspace}>
+																{workspace ? basenamePath(workspace) : "No workspace"}
+															</span>
 											</span>
 											<span
 												className="truncate text-muted-foreground"
@@ -675,8 +658,7 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 												</button>
 											</DropdownMenuTrigger>
 											<DropdownMenuContent align="end" sideOffset={6}>
-												{thread.origin !== "cloud" ? (
-													<DropdownMenuItem
+																									<DropdownMenuItem
 														onClick={() =>
 															void history.setThreadPinned(
 																thread.id,
@@ -692,19 +674,16 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 														/>
 														{thread.pinned ? "Unpin" : "Pin"}
 													</DropdownMenuItem>
-												) : null}
 												<DropdownMenuItem onClick={() => startRename(thread)}>
 													<Pencil className="size-4" />
 													Rename
 												</DropdownMenuItem>
-												{thread.origin !== "cloud" ? (
-													<DropdownMenuItem
+																									<DropdownMenuItem
 														onClick={() => void history.forkThread(thread.id)}
 													>
 														<GitFork className="size-4" />
 														Fork
 													</DropdownMenuItem>
-												) : null}
 												<DropdownMenuSeparator />
 												<DropdownMenuItem
 													onClick={() => setDeleteCandidate(thread)}
@@ -812,11 +791,8 @@ export function SessionsView({ activeSessionId, history }: SessionsViewProps) {
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete session?</AlertDialogTitle>
 						<AlertDialogDescription>
-							{deleteCandidate?.origin === "cloud"
-								? `This deletes "${deleteCandidate?.title ?? "this session"}" and its cloud workspace.`
-								: `This removes "${deleteCandidate?.title ?? "this session"}" from local history.`}
-							{deleteCandidate?.origin !== "cloud" &&
-							isTaskWorktreePath(deleteCandidate?.workspacePath ?? "")
+							{`This removes "${deleteCandidate?.title ?? "this session"}" from local history.`}
+							{isTaskWorktreePath(deleteCandidate?.workspacePath ?? "")
 								? ` ${TASK_WORKTREE_DELETE_WARNING}`
 								: null}
 						</AlertDialogDescription>

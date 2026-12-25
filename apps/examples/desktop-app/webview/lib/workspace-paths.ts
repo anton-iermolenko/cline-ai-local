@@ -23,7 +23,7 @@ export type WorkspacePathSource = {
 	environmentId: string;
 };
 
-// Do not offer a cloud sandbox path as a local workspace.
+// Do not offer a remote sandbox path as a local workspace.
 function isLocalWorkspaceSource(session: WorkspacePathSource): boolean {
 	return session.origin !== "cloud";
 }

@@ -6,28 +6,10 @@ import {
 } from "@/lib/session-status";
 
 describe("resolveSessionHeaderStatus", () => {
-	it.each([
-		["running", "running"],
-		["provisioning", "starting"],
-		["expired", "completed"],
-	] as const)("projects cloud history status %s to header status %s", (liveHistoryStatus, expected) => {
-		expect(
-			resolveSessionHeaderStatus({
-				chatStatus: "completed",
-				isCloudSession: true,
-				liveHistoryStatus,
-			}),
-		).toBe(expected);
-	});
-
-	it("keeps the chat status for local headers", () => {
-		expect(
-			resolveSessionHeaderStatus({
-				chatStatus: "completed",
-				isCloudSession: false,
-				liveHistoryStatus: "running",
-			}),
-		).toBe("completed");
+	it("returns the chat status when no history status is available", () => {
+		expect(resolveSessionHeaderStatus({ chatStatus: "completed" })).toBe(
+			"completed",
+		);
 	});
 });
 

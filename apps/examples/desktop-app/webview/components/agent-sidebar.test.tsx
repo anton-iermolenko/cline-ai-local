@@ -9,7 +9,6 @@ import {
 	getSessionOverviewTitle,
 } from "@/components/agent-sidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { AccountProvider } from "@/contexts/account-context";
 import type {
 	SessionThread,
 	UseSessionHistoryResult,
@@ -855,21 +854,6 @@ describe("AgentSidebar session organization", () => {
 		]);
 	});
 
-	it("labels a cloud session by repository", () => {
-		expect(
-			getSessionOverviewItems({
-				...makeThread("cloud", 1),
-				origin: "cloud",
-				repoUrl: "https://github.com/cline/cline",
-				workspacePath: "https://github.com/cline/cline",
-			}),
-		).toContainEqual([
-			"Repository",
-			"https://github.com/cline/cline",
-			"https://github.com/cline/cline",
-		]);
-	});
-
 	it("shows the full first line of the session title", () => {
 		const firstLine =
 			"This is a complete session title that is intentionally longer than seventy characters for the hover overview";
@@ -948,91 +932,13 @@ describe("AgentSidebar session organization", () => {
 		expect(loadOlderSessions).toHaveBeenCalledOnce();
 	});
 
-	it("shows the signed-in account and active organization in the footer", async () => {
-		invoke.mockResolvedValue(signedInUser);
-
-		await act(async () => {
-			root.render(
-				<AccountProvider>
-					<SidebarProvider>
-						<AgentSidebar
-							activeSessionId={null}
-							onHome={vi.fn()}
-							onSettingsSectionChange={vi.fn()}
-							sessionHistory={makeSessionHistory([], vi.fn())}
-							setView={vi.fn()}
-							settingsSection="General"
-							view="chat"
-						/>
-					</SidebarProvider>
-				</AccountProvider>,
-			);
-		});
-
-		await vi.waitFor(() => {
-			expect(container.textContent).toContain("Beatrix");
-			expect(container.textContent).toContain("Cline Bot Inc");
-		});
-		expect(container.textContent).not.toContain("Cline Desktop");
-		expect(container.textContent).not.toContain("Local");
-		const accountButton = container.querySelector(
-			'[aria-label="Account settings"]',
-		);
-		const settingsButton = container.querySelector('[aria-label="Settings"]');
-		expect(accountButton?.parentElement).toBe(settingsButton?.parentElement);
-		expect(settingsButton?.textContent).toBe("");
-		const accountName = [
-			...(accountButton?.querySelectorAll("span") ?? []),
-		].find((element) => element.textContent === "Beatrix");
-		const organizationName = [
-			...(accountButton?.querySelectorAll("span") ?? []),
-		].find((element) => element.textContent === "Cline Bot Inc");
-		expect(accountName?.nextElementSibling).toBe(organizationName);
-		expect(accountName?.parentElement?.className).toContain("flex-col");
-	});
-
-	it("opens the Account settings section when the footer account row is clicked", async () => {
-		const setView = vi.fn();
-		const onSettingsSectionChange = vi.fn();
-		invoke.mockResolvedValue(signedInUser);
-
-		await act(async () => {
-			root.render(
-				<AccountProvider>
-					<SidebarProvider>
-						<AgentSidebar
-							activeSessionId={null}
-							onHome={vi.fn()}
-							onSettingsSectionChange={onSettingsSectionChange}
-							sessionHistory={makeSessionHistory([], vi.fn())}
-							setView={setView}
-							settingsSection="General"
-							view="chat"
-						/>
-					</SidebarProvider>
-				</AccountProvider>,
-			);
-		});
-
-		const accountButton = await vi.waitFor(() => {
-			const button = container.querySelector('[aria-label="Account settings"]');
-			expect(button).not.toBeNull();
-			return button;
-		});
-		await click(accountButton as Element);
-
-		expect(onSettingsSectionChange).toHaveBeenCalledWith("Account");
-		expect(setView).not.toHaveBeenCalled();
-	});
-
 	it("opens the General settings section from the gear in any section", async () => {
 		invoke.mockResolvedValue(signedInUser);
 		const onSettingsSectionChange = vi.fn();
 
-		const renderSidebar = async (settingsSection: "Account" | "General") => {
+		const renderSidebar = async (settingsSection: "Providers" | "General") => {
 			await act(async () => {
 				root.render(
-					<AccountProvider>
 						<SidebarProvider>
 							<AgentSidebar
 								activeSessionId={null}
@@ -1044,7 +950,6 @@ describe("AgentSidebar session organization", () => {
 								view="settings"
 							/>
 						</SidebarProvider>
-					</AccountProvider>,
 				);
 			});
 			return vi.waitFor(() => {
@@ -1054,15 +959,11 @@ describe("AgentSidebar session organization", () => {
 			});
 		};
 
-		// The Account screen leaves the gear un-highlighted, but clicking it
-		// still navigates to General rather than acting as a no-op.
-		// (split on spaces: the variant's hover:bg-surface-hover would match a
-		// plain substring check)
-		const gearOnAccount = await renderSidebar("Account");
-		expect(gearOnAccount.className.split(" ")).not.toContain(
+		const gearOnProviders = await renderSidebar("Providers");
+		expect(gearOnProviders.className.split(" ")).toContain(
 			"bg-surface-hover",
 		);
-		await click(gearOnAccount);
+		await click(gearOnProviders);
 		expect(onSettingsSectionChange).toHaveBeenCalledWith("General");
 
 		const gearOnGeneral = await renderSidebar("General");
@@ -1087,7 +988,6 @@ describe("AgentSidebar session organization", () => {
 
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1099,7 +999,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1135,7 +1034,6 @@ describe("AgentSidebar session organization", () => {
 
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1147,7 +1045,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1169,7 +1066,6 @@ describe("AgentSidebar session organization", () => {
 
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1185,7 +1081,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1206,7 +1101,6 @@ describe("AgentSidebar session organization", () => {
 		const onSettingsSectionChange = vi.fn();
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1218,7 +1112,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1256,7 +1149,6 @@ describe("AgentSidebar session organization", () => {
 		const renderSidebar = async (section: "Customize" | "Marketplace") => {
 			await act(async () => {
 				root.render(
-					<AccountProvider>
 						<SidebarProvider>
 							<AgentSidebar
 								activeSessionId={null}
@@ -1268,7 +1160,6 @@ describe("AgentSidebar session organization", () => {
 								view="settings"
 							/>
 						</SidebarProvider>
-					</AccountProvider>,
 				);
 			});
 		};
@@ -1304,66 +1195,10 @@ describe("AgentSidebar session organization", () => {
 		).toBeNull();
 	});
 
-	it("groups Cline Account, Local, and BYOK under a Provider row", async () => {
-		const onSettingsSectionChange = vi.fn();
-		const renderSidebar = async (
-			section: "General" | "Local Models",
-		): Promise<ParentNode> => {
-			await act(async () => {
-				root.render(
-					<AccountProvider>
-						<SidebarProvider>
-							<AgentSidebar
-								activeSessionId={null}
-								onHome={vi.fn()}
-								onSettingsSectionChange={onSettingsSectionChange}
-								sessionHistory={makeSessionHistory([], vi.fn())}
-								setView={vi.fn()}
-								settingsSection={section}
-								view="settings"
-							/>
-						</SidebarProvider>
-					</AccountProvider>,
-				);
-			});
-			return container.querySelector(
-				'[aria-label="Settings sections"]',
-			) as ParentNode;
-		};
-
-		const closedNav = await renderSidebar("General");
-		expect(closedNav.querySelector('[aria-label="BYOK"]')).toBeNull();
-		// The Provider row opens the sub-page for the provider the chat uses.
-		for (const [lastProvider, expected] of [
-			["", "Account"],
-			["cline-pass", "Account"],
-			["ollama", "Local Models"],
-			["anthropic", "Providers"],
-		] as const) {
-			window.localStorage.setItem(
-				MODEL_SELECTION_STORAGE_KEY,
-				JSON.stringify({ lastProvider, lastModelByProvider: {} }),
-			);
-			await click(buttonWithText("Provider", closedNav));
-			expect(onSettingsSectionChange).toHaveBeenLastCalledWith(expected);
-		}
-
-		const openNav = await renderSidebar("Local Models");
-		expect(buttonWithText("Local", openNav).getAttribute("aria-current")).toBe(
-			"page",
-		);
-		expect(buttonWithText("Provider", openNav).className.split(" ")).toContain(
-			"bg-surface-hover-lighter",
-		);
-		await click(buttonWithText("BYOK", openNav));
-		expect(onSettingsSectionChange).toHaveBeenCalledWith("Providers");
-	});
-
 	it("highlights the New row only while the new-task page is active", async () => {
 		const renderSidebar = async (newTaskActive: boolean) => {
 			await act(async () => {
 				root.render(
-					<AccountProvider>
 						<SidebarProvider>
 							<AgentSidebar
 								activeSessionId={null}
@@ -1376,7 +1211,6 @@ describe("AgentSidebar session organization", () => {
 								view="chat"
 							/>
 						</SidebarProvider>
-					</AccountProvider>,
 				);
 			});
 			return buttonWithText(
@@ -1402,7 +1236,6 @@ describe("AgentSidebar session organization", () => {
 		const onOpenSearch = vi.fn();
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1415,7 +1248,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1437,7 +1269,6 @@ describe("AgentSidebar session organization", () => {
 	it("uses only the Cline logo for home in the collapsed sidebar", async () => {
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider defaultOpen={false}>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1449,7 +1280,6 @@ describe("AgentSidebar session organization", () => {
 							view="chat"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1465,7 +1295,6 @@ describe("AgentSidebar session organization", () => {
 	it("uses a compact overlay-friendly width in collapsed settings", async () => {
 		await act(async () => {
 			root.render(
-				<AccountProvider>
 					<SidebarProvider defaultOpen={false}>
 						<AgentSidebar
 							activeSessionId={null}
@@ -1473,11 +1302,10 @@ describe("AgentSidebar session organization", () => {
 							onSettingsSectionChange={vi.fn()}
 							sessionHistory={makeSessionHistory([], vi.fn())}
 							setView={vi.fn()}
-							settingsSection="Account"
+							settingsSection="Providers"
 							view="settings"
 						/>
 					</SidebarProvider>
-				</AccountProvider>,
 			);
 		});
 
@@ -1494,7 +1322,7 @@ describe("AgentSidebar session organization", () => {
 		const leftAlignedButtons = [
 			"Cline home",
 			"General",
-			"Account",
+			"Providers",
 			"Expand sidebar",
 			"Settings",
 		];
@@ -1508,35 +1336,5 @@ describe("AgentSidebar session organization", () => {
 		expect(
 			container.querySelector('[aria-label="Settings sections"]')?.className,
 		).toContain("items-start");
-	});
-
-	it("shows only the labeled Settings button when signed out", async () => {
-		await act(async () => {
-			root.render(
-				<AccountProvider>
-					<SidebarProvider>
-						<AgentSidebar
-							activeSessionId={null}
-							onHome={vi.fn()}
-							onSettingsSectionChange={vi.fn()}
-							sessionHistory={makeSessionHistory([], vi.fn())}
-							setView={vi.fn()}
-							settingsSection="General"
-							view="chat"
-						/>
-					</SidebarProvider>
-				</AccountProvider>,
-			);
-		});
-
-		await vi.waitFor(() =>
-			expect(container.querySelector('[aria-label="Settings"]')).not.toBeNull(),
-		);
-		expect(
-			container.querySelector('[aria-label="Account settings"]'),
-		).toBeNull();
-		expect(
-			container.querySelector('[aria-label="Settings"]')?.textContent,
-		).toContain("Settings");
 	});
 });

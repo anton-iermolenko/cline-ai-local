@@ -53,11 +53,9 @@ import {
 	WindowTitleBarContent,
 	WindowTitleBarProvider,
 } from "@/components/window-title-bar";
-import { AccountProvider, useAccount } from "@/contexts/account-context";
 import { WorkspaceProvider } from "@/contexts/workspace-context";
 import {
 	getInitialChatConfig,
-	getInitialCloudModel,
 } from "@/hooks/chat-session/constants";
 import { checkForUpdateAndNotify, useAppUpdate } from "@/hooks/use-app-update";
 import { useChatSession } from "@/hooks/use-chat-session";
@@ -71,12 +69,6 @@ import { toast } from "@/hooks/use-toast";
 import { applyAppZoomAction, syncAppFontSize } from "@/lib/app-font-size";
 import { syncAppIcon } from "@/lib/app-icon";
 import type { ChatSessionConfig } from "@/lib/chat-schema";
-import { openPersonalGitHubInstallUrl } from "@/lib/cline-integrations";
-import { cloudRepositoryLabel } from "@/lib/cloud-repositories";
-import {
-	humanizeCloudSessionError,
-	parseCloudSessionError,
-} from "@/lib/cloud-session-error";
 import {
 	createDesktopAppState,
 	type DesktopAppLocation,
@@ -86,7 +78,6 @@ import {
 import {
 	desktopClient,
 	isTauriAvailable,
-	openExternalUrl,
 } from "@/lib/desktop-client";
 import { watchDesktopNotifications } from "@/lib/desktop-notifications";
 import {
@@ -95,9 +86,7 @@ import {
 } from "@/lib/desktop-tray";
 import { syncDesktopWindowTitle } from "@/lib/desktop-window-title";
 import {
-	cloudImageAttachmentError,
 	imageAttachmentMediaType,
-	isSupportedImageAttachment,
 	isUnsupportedImageAttachment,
 } from "@/lib/image-attachments";
 import {
@@ -108,7 +97,6 @@ import {
 } from "@/lib/keybindings";
 import { createLatestSuccessfulRequestGate } from "@/lib/latest-successful-request";
 import { createLocalEnvironmentSelection } from "@/lib/local-environment-selection";
-import { writeExecutionTargetToWindow } from "@/lib/model-selection";
 import {
 	hasCompletedOnboarding,
 	markOnboardingCompleted,
@@ -258,82 +246,6 @@ const GIT_BRANCH_REFRESH_INTERVAL_MS = 5_000;
 const REMOTE_GIT_BRANCH_REFRESH_INTERVAL_MS = 30_000;
 
 type AppLocation = DesktopAppLocation<SettingsSection>;
-
-const LONG_PROVISIONING_THRESHOLD_MS = 60_000;
-
-type CloudProvisioningPhase =
-	| "provisioning"
-	| "cloning_repo"
-	| "agent_starting"
-	| "ready"
-	| "failed";
-
-function readCloudProvisioningPhase(
-	value: unknown,
-): CloudProvisioningPhase | undefined {
-	return value === "provisioning" ||
-		value === "cloning_repo" ||
-		value === "agent_starting" ||
-		value === "ready" ||
-		value === "failed"
-		? value
-		: undefined;
-}
-
-function useCloudProvisioningPhase(
-	repoUrl: string | undefined,
-	active: boolean,
-	phase: CloudProvisioningPhase | undefined,
-	startedAt: string | undefined,
-): string {
-	const repoLabel = cloudRepositoryLabel(repoUrl ?? "");
-	const [longRunning, setLongRunning] = useState(false);
-	useEffect(() => {
-		if (!active) {
-			setLongRunning(false);
-			return;
-		}
-		const parsedStartedAt = Date.parse(startedAt ?? "");
-		const elapsed = Number.isFinite(parsedStartedAt)
-			? Math.max(0, Date.now() - parsedStartedAt)
-			: 0;
-		if (elapsed >= LONG_PROVISIONING_THRESHOLD_MS) {
-			setLongRunning(true);
-			return;
-		}
-		setLongRunning(false);
-		const timeout = window.setTimeout(
-			() => setLongRunning(true),
-			LONG_PROVISIONING_THRESHOLD_MS - elapsed,
-		);
-		return () => window.clearTimeout(timeout);
-	}, [active, startedAt]);
-	const label =
-		phase === "cloning_repo"
-			? repoLabel
-				? `Cloning ${repoLabel}`
-				: "Cloning your repository"
-			: phase === "agent_starting"
-				? "Starting the agent"
-				: "Starting your workspace";
-	return longRunning
-		? `${label}... This may take several minutes.`
-		: `${label}...`;
-}
-
-function CloudProvisioningPane({ phase }: { phase: string }) {
-	return (
-		<div className="px-6 py-6">
-			<div
-				aria-live="polite"
-				className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"
-			>
-				<LoaderCircle className="h-4 w-4 animate-spin" />
-				<span className="cline-chat-streaming-title">{phase}</span>
-			</div>
-		</div>
-	);
-}
 
 function toThreadTitle(options: { title?: string; prompt?: string }): string {
 	const preferredTitle = options.title?.trim();
@@ -985,9 +897,7 @@ function App() {
 			} catch (error) {
 				toast({
 					title: "Unable to open run",
-					description: humanizeCloudSessionError(
-						error instanceof Error ? error.message : String(error),
-					),
+					description: error instanceof Error ? error.message : String(error),
 					variant: "destructive",
 				});
 			}
@@ -1063,7 +973,6 @@ function App() {
 	]);
 
 	return (
-		<AccountProvider>
 			<SidebarProvider>
 				<WindowTitleBarProvider
 					contentEnabled={!showOnboarding && view === "chat"}
@@ -1267,7 +1176,6 @@ function App() {
 					open
 				/>
 			) : null}
-		</AccountProvider>
 	);
 }
 
@@ -1298,7 +1206,6 @@ function ChatThreadPane({
 	onOpenSetup,
 	onOpenModelSettings,
 	onOpenLocalModels,
-	onOpenAccountSettings,
 	onPickRemoteWorkspaceDirectory,
 	onSelectEnvironment,
 	parentSession,
@@ -1338,7 +1245,6 @@ function ChatThreadPane({
 	onOpenSetup?: () => void;
 	onOpenModelSettings?: () => void;
 	onOpenLocalModels?: () => void;
-	onOpenAccountSettings?: () => void;
 	parentSession?: { sessionId: string; title?: string };
 	remoteEnvironment: RemoteWorkspaceEnvironment | null;
 	onThreadStarted?: (threadId: string, sessionId?: string) => void;
@@ -1359,7 +1265,6 @@ function ChatThreadPane({
 		chatTransportState,
 		chatTransportError,
 		isHydratingSession,
-		isCloudSessionExpired,
 		activeAssistantMessageId,
 		activityLabel,
 		config,
@@ -1437,66 +1342,12 @@ function ChatThreadPane({
 	// Branch name, "no-git" once the folder is confirmed to not be a git
 	// repository, or null while branch discovery is pending.
 	const [gitBranch, setGitBranch] = useState<string | null>(null);
-	// Wait for the flag before falling back from remembered Cloud to Local.
-	const [cloudAgentsFlagEnabled, setCloudAgentsFlagEnabled] = useState<
-		boolean | null
-	>(null);
-	const cloudAgentsEnabled =
-		cloudAgentsFlagEnabled === true &&
-		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID;
-	const { user: accountUser, activeOrganization } = useAccount();
-	const accountUserId = accountUser?.id ?? null;
-	const openGitHubConnect = useCallback(
-		async (fallbackUrl: string) => {
-			if (activeOrganization) {
-				await openExternalUrl(fallbackUrl);
-				return;
-			}
-			await openPersonalGitHubInstallUrl(fallbackUrl);
-		},
-		[activeOrganization],
-	);
-	useEffect(() => {
-		void accountUserId;
-		let cancelled = false;
-		let retryTimer: number | undefined;
-		let attempts = 0;
-		const fetchFlags = () => {
-			desktopClient
-				.invoke("get_feature_flags", {})
-				.then((flags) => {
-					if (!cancelled) {
-						setCloudAgentsFlagEnabled(
-							Boolean((flags as { cloudAgents?: boolean })?.cloudAgents),
-						);
-					}
-				})
-				.catch(() => {
-					attempts += 1;
-					if (cancelled) {
-						return;
-					}
-					if (attempts < 10) {
-						retryTimer = window.setTimeout(fetchFlags, 2_000);
-					} else {
-						setCloudAgentsFlagEnabled(false);
-					}
-				});
-		};
-		fetchFlags();
-		return () => {
-			cancelled = true;
-			if (retryTimer !== undefined) window.clearTimeout(retryTimer);
-		};
-	}, [accountUserId]);
 	// Worktrees are cut by the local sidecar's git, so they are only offered
 	// for the local environment. The choice also only holds while the
 	// workspace is a git repo; a plain folder (or pending discovery) silently
 	// falls back to running locally.
 	const canWorkInWorktree =
-		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
-		config.executionTarget !== "cloud" &&
-		historySession?.origin !== "cloud";
+		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID;
 	const workIn: WorkIn =
 		canWorkInWorktree &&
 		workInSelection === "worktree" &&
@@ -1544,56 +1395,18 @@ function ChatThreadPane({
 		cwd: config.cwd,
 		workspaceRoot: config.workspaceRoot,
 	};
-	const isCloudSession =
-		config.executionTarget === "cloud" || historySession?.origin === "cloud";
 	const liveHistoryStatus = historySession
 		? (liveHistorySession?.status ?? historySession.status)
 		: undefined;
 	const headerStatus = resolveSessionHeaderStatus({
 		chatStatus: status,
-		isCloudSession,
 		liveHistoryStatus,
 	});
-	const [liveProvisioningPhase, setLiveProvisioningPhase] =
-		useState<CloudProvisioningPhase>();
-	useEffect(() => {
-		setLiveProvisioningPhase(undefined);
-		return desktopClient.subscribe("chat_session_status", (payload) => {
-			if (
-				payload &&
-				typeof payload === "object" &&
-				"sessionId" in payload &&
-				payload.sessionId === sessionId &&
-				"phase" in payload
-			) {
-				setLiveProvisioningPhase(
-					payload.phase === "ready"
-						? undefined
-						: readCloudProvisioningPhase(payload.phase),
-				);
-			}
-		});
-	}, [sessionId]);
-	const isProvisioningCloudSession =
-		isCloudSession &&
-		status === "starting" &&
-		(liveHistoryStatus === "provisioning" ||
-			liveProvisioningPhase !== undefined);
-	const provisioningPhase = useCloudProvisioningPhase(
-		config.repoUrl || historySession?.repoUrl,
-		isCloudSession && status === "starting",
-		liveProvisioningPhase ??
-			readCloudProvisioningPhase(historySession?.metadata?.provisioningPhase),
-		historySession?.startedAt,
-	);
-	const activeWorkspaceCwd = isCloudSession
-		? ""
-		: (config.cwd || config.workspaceRoot || "").trim();
+	const activeWorkspaceCwd = (config.cwd || config.workspaceRoot || "").trim();
 	// Shells are spawned by the native app on this machine, so only local
-	// sessions get a terminal; cloud sandboxes and SSH hosts do not.
+	// sessions get a terminal; SSH hosts do not.
 	const terminalEnabled =
 		terminal !== undefined &&
-		!isCloudSession &&
 		environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID;
 	const terminalTitle = terminal?.shortcut
 		? `Toggle terminal (${terminal.shortcut})`
@@ -1617,22 +1430,6 @@ function ChatThreadPane({
 				Terminal
 			</Button>
 		) : undefined;
-	// Threads opened on Cloud have no captured Local config.
-	const localConfigRef = useRef<Pick<
-		ChatSessionConfig,
-		"provider" | "model" | "apiKey" | "workspaceRoot" | "cwd"
-	> | null>(
-		config.executionTarget === "cloud"
-			? null
-			: {
-					provider: config.provider,
-					model: config.model,
-					apiKey: config.apiKey,
-					workspaceRoot: config.workspaceRoot,
-					cwd: config.cwd,
-				},
-	);
-
 	useEffect(() => {
 		setWorkspaces((current) => {
 			const stored = readWorkspaceSelectionFromWindow(environmentId);
@@ -1649,7 +1446,6 @@ function ChatThreadPane({
 	useEffect(() => {
 		// Do not persist a sandbox's synthetic path as the local workspace.
 		if (
-			config.executionTarget === "cloud" ||
 			(config.environmentId ?? LOCAL_WORKSPACE_ENVIRONMENT_ID) !== environmentId
 		) {
 			return;
@@ -1667,7 +1463,6 @@ function ChatThreadPane({
 	}, [
 		config.cwd,
 		config.environmentId,
-		config.executionTarget,
 		config.workspaceRoot,
 		environmentId,
 		workspaces,
@@ -2088,19 +1883,14 @@ function ChatThreadPane({
 
 	const handleAttachFiles = useCallback(
 		(files: File[]) => {
-			const supportedFiles = files.filter((file) =>
-				isCloudSession
-					? isSupportedImageAttachment(file)
-					: !isUnsupportedImageAttachment(file),
+			const supportedFiles = files.filter(
+				(file) => !isUnsupportedImageAttachment(file),
 			);
 			if (supportedFiles.length !== files.length) {
 				toast({
-					title: isCloudSession
-						? "Unsupported cloud attachment"
-						: "Unsupported image format",
-					description: isCloudSession
-						? "Choose PNG, JPEG, GIF, or WebP images, or switch to Local to attach other files."
-						: "Convert the image to PNG, JPEG, GIF, or WebP before attaching it.",
+					title: "Unsupported image format",
+					description:
+						"Convert the image to PNG, JPEG, GIF, or WebP before attaching it.",
 				});
 			}
 			setPendingAttachments((current) => {
@@ -2117,24 +1907,16 @@ function ChatThreadPane({
 						next.push(file);
 					}
 				}
-				const error = isCloudSession && cloudImageAttachmentError(next);
-				if (error) {
-					toast({ title: "Cloud attachment limit", description: error });
-					return current;
-				}
 				return next;
 			});
 		},
-		[isCloudSession, setPendingAttachments],
+		[setPendingAttachments],
 	);
 
 	const handleSend = useCallback(
 		async (prompt: string) => {
 			const trimmed = prompt.trim();
 			if (!trimmed && pendingAttachments.length === 0) {
-				return;
-			}
-			if (isCloudSession && !sessionId && !config.repoUrl?.trim()) {
 				return;
 			}
 			onThreadStarted?.(threadId);
@@ -2156,9 +1938,7 @@ function ChatThreadPane({
 		},
 		[
 			clearPromptForSend,
-			config.repoUrl,
 			handleAttachFiles,
-			isCloudSession,
 			isNewThread,
 			onThreadStarted,
 			pendingAttachments,
@@ -2254,16 +2034,9 @@ function ChatThreadPane({
 		const result = await forkSession();
 		openForkedSession(result);
 	}, [forkSession, openForkedSession]);
-	const handleFixCredentials = useCallback(
-		(target: "account" | "models") => {
-			if (target === "account") {
-				onOpenAccountSettings?.();
-			} else {
-				onOpenModelSettings?.();
-			}
-		},
-		[onOpenAccountSettings, onOpenModelSettings],
-	);
+	const handleFixCredentials = useCallback(() => {
+		onOpenModelSettings?.();
+	}, [onOpenModelSettings]);
 
 	const handleEditMessage = useCallback(
 		async (_messageId: string, content: string, runCount: number) => {
@@ -2356,114 +2129,6 @@ function ChatThreadPane({
 		setPromptInput,
 	]);
 
-	const handleExecutionTargetChange = useCallback(
-		(target: "local" | "cloud") => {
-			if (target === "cloud" && !cloudAgentsEnabled) {
-				return;
-			}
-			setConfig((prev) => {
-				if (target === prev.executionTarget) return prev;
-				if (target === "cloud") {
-					localConfigRef.current = {
-						provider: prev.provider,
-						model: prev.model,
-						apiKey: prev.apiKey,
-						workspaceRoot: prev.workspaceRoot,
-						cwd: prev.cwd,
-					};
-					return {
-						...prev,
-						executionTarget: "cloud",
-						provider: "cline",
-						model: getInitialCloudModel(prev.provider, prev.model),
-						apiKey: providerCredentials.cline?.apiKey ?? "",
-						workspaceRoot: "",
-						cwd: "",
-					};
-				}
-				const captured = localConfigRef.current;
-				const local =
-					captured ??
-					getInitialChatConfig(environmentId, { executionTarget: "local" });
-				return {
-					...prev,
-					provider: local.provider,
-					model: local.model,
-					apiKey: local.apiKey,
-					// Prefer a validated workspace; retain the saved path while discovery
-					// is pending so persistence does not overwrite it with an empty value.
-					workspaceRoot:
-						captured?.workspaceRoot ||
-						prev.workspaceRoot ||
-						local.workspaceRoot,
-					cwd: captured?.cwd || prev.cwd || local.cwd,
-					executionTarget: "local",
-					repoUrl: undefined,
-					branch: undefined,
-				};
-			});
-			if (target === "cloud") {
-				setPendingAttachments([]);
-			}
-		},
-		[
-			environmentId,
-			providerCredentials.cline?.apiKey,
-			setConfig,
-			cloudAgentsEnabled,
-			setPendingAttachments,
-		],
-	);
-	// Automatic fallbacks must not overwrite the user's preference.
-	const handleSelectExecutionTarget = useCallback(
-		(target: "local" | "cloud") => {
-			if (target === "cloud" && !cloudAgentsEnabled) {
-				return;
-			}
-			writeExecutionTargetToWindow(target);
-			handleExecutionTargetChange(target);
-		},
-		[cloudAgentsEnabled, handleExecutionTargetChange],
-	);
-
-	// Reset only new composers when the flag turns off; existing sessions attach.
-	useEffect(() => {
-		if (
-			cloudAgentsFlagEnabled !== null &&
-			!cloudAgentsEnabled &&
-			config.executionTarget === "cloud" &&
-			!historySession &&
-			!sessionId
-		) {
-			handleExecutionTargetChange("local");
-		}
-	}, [
-		cloudAgentsEnabled,
-		cloudAgentsFlagEnabled,
-		config.executionTarget,
-		historySession,
-		handleExecutionTargetChange,
-		sessionId,
-	]);
-
-	const handleCloudRepoUrlChange = useCallback(
-		(repoUrl: string) => {
-			setConfig((prev) =>
-				prev.repoUrl === repoUrl ? prev : { ...prev, repoUrl },
-			);
-		},
-		[setConfig],
-	);
-
-	const handleCloudBranchChange = useCallback(
-		(branch: string) => {
-			setConfig((prev) =>
-				prev.branch === branch ? prev : { ...prev, branch },
-			);
-		},
-		[setConfig],
-	);
-
 	const attachmentList = useMemo(
 		() =>
 			pendingAttachments.map((file, index) => ({
@@ -2533,7 +2198,6 @@ function ChatThreadPane({
 		(message) => message.role === "user",
 	)?.content;
 	const metadataTitle =
-		(isCloudSession && getSessionMetadataTitle(liveHistorySession?.metadata)) ||
 		manualTitle ||
 		getSessionMetadataTitle(visibleHistorySession?.metadata);
 	const threadTitle = toThreadTitle({
@@ -2547,9 +2211,6 @@ function ChatThreadPane({
 		: (sessionId ?? visibleHistorySession?.sessionId ?? null);
 	const displayedMessages = hideDeletedSessionUi ? [] : messages;
 	const displayedError = hideDeletedSessionUi ? null : error;
-	const cloudSessionError = isCloudSession
-		? parseCloudSessionError(displayedError)
-		: null;
 	const importedFromTool = readImportedFromTool(
 		visibleHistorySession?.metadata,
 	);
@@ -2563,7 +2224,6 @@ function ChatThreadPane({
 		displayedMessages.length === 0 &&
 		!displayedIsSwitching &&
 		!displayedError &&
-		!isProvisioningCloudSession &&
 		!historySession;
 	const isSessionActive =
 		displayedStatus === "starting" ||
@@ -2587,7 +2247,7 @@ function ChatThreadPane({
 		error: agentsError,
 	} = useSessionAgents({
 		environmentId,
-		sessionId: isCloudSession ? null : displayedSessionId,
+		sessionId: displayedSessionId,
 		panelOpen: agentPanelOpen,
 		sessionActive: isSessionActive,
 	});
@@ -2637,9 +2297,7 @@ function ChatThreadPane({
 			} catch (error) {
 				toast({
 					title: "Rename failed",
-					description: humanizeCloudSessionError(
-						error instanceof Error ? error.message : String(error),
-					),
+					description: error instanceof Error ? error.message : String(error),
 					variant: "destructive",
 				});
 			} finally {
@@ -2685,7 +2343,7 @@ function ChatThreadPane({
 	// Fetch the panel's code as soon as a session could show it, so the first
 	// toggle opens it without waiting on the chunk.
 	const mayBrowseFiles =
-		!isCloudSession && Boolean(resolvedWorkspaceRoot) && !isWelcomeState;
+		Boolean(resolvedWorkspaceRoot) && !isWelcomeState;
 	useEffect(() => {
 		if (mayBrowseFiles) {
 			void loadProjectFilesPanel();
@@ -2750,8 +2408,7 @@ function ChatThreadPane({
 	const composer = (
 		<ChatInputBar
 			sessionId={sessionId}
-			readOnly={isCloudSessionExpired}
-			attachments={attachmentList}
+				attachments={attachmentList}
 			environmentId={environmentId}
 			hasRunningAgents={agentActivity.running > 0}
 			onAbort={handleAbort}
@@ -2771,10 +2428,6 @@ function ChatThreadPane({
 			onProviderChange={handleProviderChange}
 			onSend={handleSendPrompt}
 			gitBranch={gitBranch}
-			cloudBranch={config.branch}
-			executionTarget={isCloudSession ? "cloud" : "local"}
-			hasActiveSession={Boolean(sessionId)}
-			repoUrl={config.repoUrl}
 			model={config.model}
 			modelContextWindow={modelContextWindow}
 			mode={config.mode}
@@ -2789,12 +2442,7 @@ function ChatThreadPane({
 		/>
 	);
 
-	const cloudConnectUrl =
-		cloudSessionError?.code === "github_not_connected"
-			? cloudSessionError.connectUrl
-			: undefined;
-	// Cloud runs have no reachable workspace, and the welcome state has no
-	// session to browse alongside yet.
+	// The welcome state has no session to browse alongside yet.
 	const canBrowseFiles = mayBrowseFiles;
 	const filesPanelVisible = canBrowseFiles && workspacePanel === "files";
 	const changesPanelVisible = canBrowseFiles && workspacePanel === "changes";
@@ -2812,20 +2460,14 @@ function ChatThreadPane({
 								"grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] overflow-hidden"
 							: "grid h-full min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] overflow-hidden"
 				}
-				disabled={isCloudSessionExpired}
-				description={
-					isCloudSession
-						? "Images will be added to your next message"
-						: undefined
-				}
 				onAttachFiles={handleAttachFiles}
 			>
 				{!isWelcomeState ? (
 					<WindowTitleBarContent>
 						<div className="cline-view-enter z-20 border-b border-border/70 bg-background/85 backdrop-blur-sm">
 							<AgentHeader
-								agentActivity={isCloudSession ? undefined : agentActivity}
-								agents={isCloudSession ? undefined : agents}
+								agentActivity={agentActivity}
+								agents={agents}
 								agentsError={agentsError}
 								agentsLoading={agentsLoading}
 								onAgentsOpenChange={setAgentPanelOpen}
@@ -2835,12 +2477,12 @@ function ChatThreadPane({
 								canEditTitle={Boolean(activeSessionForTitle)}
 								canDeleteSession={Boolean(activeSessionToDelete)}
 								deletingSession={deletingSession}
-								diff={isCloudSession ? undefined : headerDiff}
+								diff={headerDiff}
 								onDeleteSession={requestDeleteSession}
 								onNewThread={onNewThread}
 								onToggleFiles={canBrowseFiles ? toggleFilesPanel : undefined}
 								filesOpen={filesPanelVisible}
-								pullRequest={isCloudSession ? undefined : pullRequestSource}
+								pullRequest={pullRequestSource}
 								onToggleChanges={
 									canBrowseFiles ? toggleChangesPanel : undefined
 								}
@@ -2861,44 +2503,19 @@ function ChatThreadPane({
 				<WelcomeScreen
 					active={isWelcomeState}
 					body={
-						isCloudSession &&
-						displayedIsSwitching &&
-						displayedMessages.length === 0 ? (
-							// Keep opening an existing cloud session visually continuous.
-							<CloudProvisioningPane phase="Opening session..." />
-						) : (
-							<ChatMessages
+						<ChatMessages
 								onAnswerAskQuestion={handleAnswerAskQuestion}
 								onApproveToolApproval={handleApproveToolApproval}
 								onRejectToolApproval={handleRejectToolApproval}
 								chatTransportState={chatTransportState}
 								activityLabel={activityLabel}
-								error={cloudSessionError?.message ?? displayedError}
-								errorAction={
-									cloudConnectUrl
-										? {
-												label: "Connect GitHub",
-												onClick: () => openGitHubConnect(cloudConnectUrl),
-											}
-										: undefined
-								}
+								error={displayedError}
 								importedFromTool={importedFromTool}
 								messages={displayedMessages}
-								onEditMessage={isCloudSession ? undefined : handleEditMessage}
-								onRestoreCheckpoint={
-									isCloudSession ? undefined : handleRestoreCheckpoint
-								}
-								onForkSession={isCloudSession ? undefined : handleForkSession}
-								onProceedWhileRunning={
-									isCloudSession ? undefined : proceedWhileRunning
-								}
-								startingLabel={
-									isProvisioningCloudSession
-										? provisioningPhase
-										: isCloudSession && !displayedSessionId
-											? provisioningPhase
-											: undefined
-								}
+								onEditMessage={handleEditMessage}
+								onRestoreCheckpoint={handleRestoreCheckpoint}
+								onForkSession={handleForkSession}
+								onProceedWhileRunning={proceedWhileRunning}
 								onFixCredentials={handleFixCredentials}
 								lastTurnChanges={
 									canBrowseFiles && sessionChangesCurrent
@@ -2911,20 +2528,14 @@ function ChatThreadPane({
 								sessionId={displayedSessionId}
 								streamingMessageId={activeAssistantMessageId}
 								isSessionSwitching={displayedIsSwitching}
-								status={
-									isProvisioningCloudSession ? "starting" : displayedStatus
-								}
+								status={displayedStatus}
 							/>
-						)
 					}
 					composer={composer}
 					environmentSelector={
 						<EnvironmentSelector
 							activeEnvironmentId={environmentId}
-							cloudEnabled={cloudAgentsEnabled}
-							executionTarget={isCloudSession ? "cloud" : "local"}
-							onSelectExecutionTarget={handleSelectExecutionTarget}
-							loading={environmentProfilesLoading}
+											loading={environmentProfilesLoading}
 							onAddSshHost={onAddSshHost}
 							onSelectEnvironment={onSelectEnvironment}
 							profiles={environmentProfiles}
@@ -2945,17 +2556,7 @@ function ChatThreadPane({
 					onListGitBranches={listGitBranches}
 					onOpenSession={onOpenSessionById}
 					onSwitchGitBranch={switchGitBranch}
-					executionTarget={isCloudSession ? "cloud" : "local"}
-					repoUrl={config.repoUrl ?? ""}
-					cloudBranch={config.branch ?? ""}
-					onRepoUrlChange={handleCloudRepoUrlChange}
-					onCloudBranchChange={handleCloudBranchChange}
-					cloudAgentsEnabled={
-						cloudAgentsEnabled ||
-						(cloudAgentsFlagEnabled === null &&
-							config.executionTarget === "cloud")
-					}
-					onWorkInChange={canWorkInWorktree ? setWorkIn : undefined}
+							onWorkInChange={canWorkInWorktree ? setWorkIn : undefined}
 					workIn={workIn}
 					terminalToggle={terminalToggle}
 					bottomInset={terminalEnabled && terminal?.open ? terminal.height : 0}
@@ -3008,13 +2609,12 @@ function ChatThreadPane({
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete Session?</AlertDialogTitle>
 						<AlertDialogDescription>
-							{isCloudSession
-								? "This cloud session and its workspace will be deleted."
-								: "This session will be removed from local history."}
-							{!isCloudSession &&
-							isTaskWorktreePath(config.workspaceRoot || config.cwd || "")
-								? ` ${TASK_WORKTREE_DELETE_WARNING}`
-								: null}
+							This session will be removed from local history.
+							{
+								isTaskWorktreePath(config.workspaceRoot || config.cwd || "")
+									? ` ${TASK_WORKTREE_DELETE_WARNING}`
+									: null
+							}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>

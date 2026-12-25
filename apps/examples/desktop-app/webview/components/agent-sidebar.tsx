@@ -14,7 +14,6 @@ import {
 	ChevronDown,
 	CircleUserRound,
 	Clock3,
-	Cloud,
 	Cpu,
 	Filter,
 	FolderTree,
@@ -94,7 +93,6 @@ import {
 	SETTINGS_SECTIONS,
 	type SettingsSection,
 } from "@/components/views/settings/sections";
-import { useAccount } from "@/contexts/account-context";
 import { useHasConnectedProvider } from "@/hooks/use-has-connected-provider";
 import type {
 	SessionThread,
@@ -172,7 +170,6 @@ const SETTINGS_SECTION_ICONS = {
 	Schedules: Clock3,
 	Import: Import,
 	Remote: Network,
-	Account: CircleUserRound,
 	Debug: Bug,
 	About: Info,
 	Customize: Blocks,
@@ -312,7 +309,7 @@ function SettingsSectionNavigation({
 				if (collapsed || !isProviderSection(section)) {
 					return renderSectionButton(section);
 				}
-				return section === "Account" ? renderProvidersGroup() : null;
+				return renderProvidersGroup();
 			})}
 			{collapsed ? (
 				<>
@@ -360,14 +357,6 @@ export function AgentSidebar({
 	const searchHint = searchKey ? formatAccelerator(searchKey) : null;
 	const { isMobile, setOpen, setOpenMobile, state } = useSidebar();
 	const isCollapsed = !isMobile && state === "collapsed";
-	const { user, activeOrganization } = useAccount();
-	const { displayName, email } = user || {};
-	const username = displayName?.split(" ")?.[0] || email?.split("@")?.[0];
-	const accountName = username?.trim() || "Cline Desktop";
-	const accountScope = user
-		? (activeOrganization?.name ?? "Personal")
-		: undefined;
-	const accountInitial = accountName.charAt(0).toUpperCase();
 	const {
 		deleteThread: deleteHistoryThread,
 		forkThread: forkHistoryThread,
@@ -1294,68 +1283,21 @@ export function AgentSidebar({
 						isCollapsed ? "px-1.5" : "px-2",
 					)}
 				>
-					{user && !isCollapsed ? (
-						<div className="flex min-w-0 items-center gap-2">
-							<button
-								aria-label="Account settings"
-								className={cn(
-									"flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-2 text-left text-sidebar-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-									view === "settings" &&
-										settingsSection === "Account" &&
-										"bg-surface-hover text-sidebar-foreground",
-								)}
-								onClick={() => openSettingsSection("Account")}
-								title={user.email || undefined}
-								type="button"
-							>
-								<span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-									{accountInitial}
-								</span>
-								<span className="flex min-w-0 flex-col leading-tight">
-									<span className="truncate text-sm font-medium">
-										{accountName}
-									</span>
-									{accountScope ? (
-										<span className="truncate text-[11px] text-muted-foreground">
-											{accountScope}
-										</span>
-									) : null}
-								</span>
-							</button>
-							<Button
-								aria-label="Settings"
-								className={cn(
-									"size-9 shrink-0 justify-center px-0",
-									view === "settings" &&
-										settingsSection !== "Account" &&
-										"bg-surface-hover text-sidebar-foreground",
-								)}
-								onClick={openSettings}
-								title="Settings"
-								type="button"
-								variant="sidebarItem"
-							>
-								<Settings className="size-4" />
-							</Button>
-						</div>
-					) : (
-						<Button
-							aria-label="Settings"
-							className={cn(
-								"min-w-0 justify-start",
-								isCollapsed && "size-9 justify-center px-0",
-								view === "settings" &&
-									"bg-surface-hover text-sidebar-foreground",
-							)}
-							onClick={openSettings}
-							title="Settings"
-							type="button"
-							variant="sidebarItem"
-						>
-							<Settings className="size-4" />
-							{!isCollapsed ? "Settings" : null}
-						</Button>
-					)}
+					<Button
+						aria-label="Settings"
+						className={cn(
+							"min-w-0 justify-start",
+							isCollapsed && "size-9 justify-center px-0",
+							view === "settings" && "bg-surface-hover text-sidebar-foreground",
+						)}
+						onClick={openSettings}
+						title="Settings"
+						type="button"
+						variant="sidebarItem"
+					>
+						<Settings className="size-4" />
+						{!isCollapsed ? "Settings" : null}
+					</Button>
 				</div>
 			</div>
 			<AlertDialog
@@ -1370,11 +1312,8 @@ export function AgentSidebar({
 					<AlertDialogHeader>
 						<AlertDialogTitle>Delete session?</AlertDialogTitle>
 						<AlertDialogDescription>
-							{deleteConfirmThread?.origin === "cloud"
-								? `This deletes "${normalizeTitle(deleteConfirmThread?.title ?? "this session")}" and its cloud workspace.`
-								: `This removes "${normalizeTitle(deleteConfirmThread?.title ?? "this session")}" from local history.`}
-							{deleteConfirmThread?.origin !== "cloud" &&
-							isTaskWorktreePath(deleteConfirmThread?.workspacePath ?? "")
+							{`This removes "${normalizeTitle(deleteConfirmThread?.title ?? "this session")}" from local history.`}
+							{isTaskWorktreePath(deleteConfirmThread?.workspacePath ?? "")
 								? ` ${TASK_WORKTREE_DELETE_WARNING}`
 								: null}
 						</AlertDialogDescription>
@@ -1645,12 +1584,6 @@ function ThreadItem({
 							onSelect={onClick}
 							leading={
 								<>
-									{thread.origin === "cloud" ? (
-										<Cloud
-											aria-label="Cloud session"
-											className="size-3 shrink-0 text-muted-foreground"
-										/>
-									) : null}
 									{thread.isScheduled && !nested ? (
 										<Clock3
 											aria-label="Scheduled"
@@ -1699,8 +1632,8 @@ function ThreadItem({
 				</HoverCardContent>
 			</HoverCard>
 			<SessionContextMenuContent
-				allowPin={thread.origin !== "cloud"}
-				allowFork={thread.origin !== "cloud"}
+				allowPin
+				allowFork
 				onDelete={onDelete}
 				onFork={onFork}
 				onRename={onRename}
@@ -1726,10 +1659,8 @@ export function getSessionOverviewItems(
 		["Schedule", thread.scheduleName],
 		["Run", thread.scheduleRunNumber ? String(thread.scheduleRunNumber) : null],
 		[
-			thread.origin === "cloud" ? "Repository" : "Workspace",
-			thread.origin === "cloud"
-				? thread.repoUrl
-				: workspaceDisplayName(workspacePath),
+			"Workspace",
+			workspaceDisplayName(workspacePath),
 			workspacePath || undefined,
 		],
 		["Branch", thread.gitBranch],

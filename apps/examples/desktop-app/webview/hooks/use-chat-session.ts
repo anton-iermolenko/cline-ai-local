@@ -57,7 +57,6 @@ import {
 	ChatSessionConfigSchema,
 	type ChatSessionStatus,
 } from "@/lib/chat-schema";
-import { humanizeCloudSessionError } from "@/lib/cloud-session-error";
 import { appendCappedCommandOutput } from "@/lib/command-output";
 import { desktopClient } from "@/lib/desktop-client";
 import { imageAttachmentMediaType } from "@/lib/image-attachments";
@@ -84,6 +83,10 @@ import {
 	registerHostHomeDirectory,
 	registerTaskWorktreeRoot,
 } from "@/lib/workspace-paths";
+function normalizeSessionErrorMessage(message: string): string {
+	return message.trim() || "Session request failed.";
+}
+
 
 export { DEFAULT_CHAT_CONFIG } from "@/hooks/chat-session/constants";
 
@@ -180,7 +183,7 @@ function makeErrorChatMessage(
 		id: makeId("error"),
 		sessionId: sid,
 		role: "error",
-		content: humanizeCloudSessionError(content),
+		content: normalizeSessionErrorMessage(content),
 		createdAt: Date.now(),
 		...(meta ? { meta } : {}),
 	};
@@ -2474,7 +2477,7 @@ export function useChatSession(environmentId: string) {
 				// Sync failures carry sidecar CloudSessionError messages (e.g.
 				// signed-out reconnects); show the human text, not the envelope.
 				setError(
-					humanizeCloudSessionError(record.message?.trim() || "") ||
+					normalizeSessionErrorMessage(record.message?.trim() || "") ||
 						"Cloud session history could not be refreshed. Live updates are still connected.",
 				);
 			},

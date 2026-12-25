@@ -185,7 +185,7 @@ export class AcpAgent implements Agent {
 			CHAT_MODEL_QUERY_OPTIONS,
 		);
 		// Model ids are provider-scoped, so the default must come from the
-		// provider's own catalog: `cline-pass` uses `cline-pass/…` ids that mean
+		// provider's own catalog.
 		// nothing to `cline`, and vice versa.
 		const defaultModelId = await resolveDefaultModelId(
 			providerId,
@@ -472,7 +472,7 @@ export class AcpAgent implements Agent {
 				// Re-resolve the model against the new provider's catalog: keep the
 				// current one when it's offered there too, otherwise fall back to the
 				// provider's declared default rather than whichever model happens to
-				// be listed first (for cline-pass that is an unrelated free model).
+				// be listed first.
 				const providerModels = await Llms.getModelsForProvider(
 					value,
 					CHAT_MODEL_QUERY_OPTIONS,

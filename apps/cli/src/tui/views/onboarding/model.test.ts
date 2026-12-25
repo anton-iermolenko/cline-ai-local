@@ -17,34 +17,15 @@ import {
 } from "./model";
 
 describe("onboarding model helpers", () => {
-	it("offers local provider setup without cloud sign-in or subscriptions in Local only mode", () => {
+	it("offers local provider setup in Local only mode and no Cline account sign-in", () => {
 		expect(
-			getMainMenuOptions({
-				localOnlyProviders: true,
-				isClinePassEnabled: true,
-			}).map((option) => option.value),
+			getMainMenuOptions({ localOnlyProviders: true }).map((option) => option.value),
 		).toEqual(["byo"]);
-		expect(
-			getMainMenuOptions({
-				localOnlyProviders: false,
-				isClinePassEnabled: true,
-			}).map((option) => option.value),
-		).toContain("cline");
-	});
-	it("hides ClinePass from the main menu unless its feature flag is enabled", () => {
-		expect(
-			getMainMenuOptions().some((option) => option.value === "cline-pass"),
-		).toBe(false);
-		expect(
-			getMainMenuOptions({ isClinePassEnabled: false }).some(
-				(option) => option.value === "cline-pass",
-			),
-		).toBe(false);
-		expect(
-			getMainMenuOptions({ isClinePassEnabled: true }).some(
-				(option) => option.value === "cline-pass",
-			),
-		).toBe(true);
+		const options = getMainMenuOptions({ localOnlyProviders: false }).map(
+			(option) => option.value,
+		);
+		expect(options).not.toContain("cline");
+		expect(options).not.toContain("cline-pass");
 	});
 
 	it("maps provider catalog entries into onboarding provider entries", () => {
@@ -60,7 +41,7 @@ describe("onboarding model helpers", () => {
 		).toEqual({
 			id: "cline",
 			name: "Cline",
-			isOAuth: true,
+			isOAuth: false,
 			isLocalAuth: false,
 			hasAuth: true,
 			models: 12,
@@ -191,14 +172,12 @@ describe("onboarding model helpers", () => {
 
 	it("formats OAuth provider labels for onboarding status views", () => {
 		expect(getOAuthProviderLabel("cline")).toBe("Cline");
-		expect(getOAuthProviderLabel("cline-pass")).toBe("ClinePass");
 		expect(getOAuthProviderLabel("openai-codex")).toBe("ChatGPT");
 		expect(getOAuthProviderLabel("oca")).toBe("oca");
 	});
 
-	it("uses the featured Cline model picker for the Cline and ClinePass providers", () => {
+	it("uses the featured Cline model picker only for the Cline provider", () => {
 		expect(shouldUseFeaturedClineModelPicker("cline")).toBe(true);
-		expect(shouldUseFeaturedClineModelPicker("cline-pass")).toBe(true);
 		expect(shouldUseFeaturedClineModelPicker("anthropic")).toBe(false);
 	});
 });

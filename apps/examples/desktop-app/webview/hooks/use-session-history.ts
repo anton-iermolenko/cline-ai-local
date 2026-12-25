@@ -4,7 +4,6 @@ import { isChatWorkspacePath } from "@cline/shared/browser";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { normalizeTitle } from "@/components/utils";
 import { toast } from "@/hooks/use-toast";
-import { humanizeCloudSessionError } from "@/lib/cloud-session-error";
 import { desktopClient } from "@/lib/desktop-client";
 import type {
 	SessionHistoryItem,
@@ -22,6 +21,10 @@ import {
 } from "@/lib/session-history";
 import { eventEnvironmentId, sessionKey } from "@/lib/session-identity";
 import { LOCAL_WORKSPACE_ENVIRONMENT_ID } from "@/lib/workspace-paths";
+function normalizeSessionErrorMessage(message: string): string {
+	return message.trim() || "Session request failed.";
+}
+
 
 type CliDiscoveredSession = Omit<SessionHistoryItem, "status"> & {
 	status: string;
@@ -1574,7 +1577,7 @@ export function useSessionHistory({
 					variant: "destructive",
 					title: "Rename failed",
 					// Cloud failures arrive as a machine envelope; never show it raw.
-					description: humanizeCloudSessionError(
+					description: normalizeSessionErrorMessage(
 						error instanceof Error
 							? error.message
 							: "The session title could not be updated.",
@@ -1751,7 +1754,7 @@ export function useSessionHistory({
 				toast({
 					variant: "destructive",
 					title: "Delete failed",
-					description: humanizeCloudSessionError(
+					description: normalizeSessionErrorMessage(
 						error instanceof Error
 							? error.message
 							: "The session could not be removed from local history.",

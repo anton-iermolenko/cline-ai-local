@@ -21,9 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { GitHubConnectStep } from "@/components/views/onboarding/onboarding-github-step";
 import { OAUTH_MANAGED_PROVIDERS } from "@/hooks/chat-session/constants";
-import { isFeatureEnabled, useFeatureFlags } from "@/hooks/use-feature-flags";
 import { desktopClient, openExternalUrl } from "@/lib/desktop-client";
 import {
 	readModelSelectionStorageFromWindow,
@@ -49,12 +47,10 @@ type ClineRecommendedModelsResponse = {
 	free?: { id: string; name?: string; description?: string }[];
 };
 
-export const GITHUB_ONBOARDING_FEATURE_FLAG = "code-onboarding-github";
 
 export type OnboardingStep =
 	| "welcome"
 	| "connect"
-	| "github"
 	| "import"
 	| "done";
 
@@ -100,7 +96,7 @@ function isApiKeyOnlyProvider(provider: Provider): boolean {
 
 /**
  * Orders the provider catalog for the API-key setup step: OAuth-managed
- * providers (Cline itself, ClinePass, ChatGPT, OCA) are excluded because they
+ * providers (ChatGPT, OCA) are excluded because they
  * have dedicated sign-in paths, providers needing more than an API key are
  * excluded because this form only collects one, popular API-key providers
  * come first, and the rest follow alphabetically.
@@ -729,12 +725,6 @@ export function OnboardingView({
 	const [connection, setConnection] = useState<OnboardingConnection | null>(
 		null,
 	);
-	const { flags } = useFeatureFlags();
-	const githubStepEnabled = isFeatureEnabled(
-		flags,
-		GITHUB_ONBOARDING_FEATURE_FLAG,
-	);
-
 	return (
 		<div className="relative h-full w-full overflow-y-auto bg-background">
 			<div className="relative flex min-h-full w-full items-center justify-center overflow-hidden p-6">
@@ -759,16 +749,10 @@ export function OnboardingView({
 						onBack={() => setStep("welcome")}
 						onConnected={(nextConnection) => {
 							setConnection(nextConnection);
-							// The GitHub integration lives on the Cline account, so the
-							// step only applies when one is connected
-							setStep(githubStepEnabled ? "github" : "import");
+							setStep("import");
 						}}
 						onSkip={onComplete}
 					/>
-				) : step === "github" ? (
-					<OnboardingContent surface="panel">
-						<GitHubConnectStep onContinue={() => setStep("import")} />
-					</OnboardingContent>
 				) : step === "import" ? (
 					<ImportHistoryStep
 						onContinue={() => setStep("done")}

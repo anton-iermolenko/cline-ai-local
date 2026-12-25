@@ -1,4 +1,4 @@
-import { ProviderSettingsManager, setSdkLogger } from "@cline/core"
+import { setSdkLogger } from "@cline/core"
 import { resolveDesktopUserContext } from "./client-context"
 import { createDesktopLoggerAdapter, type DesktopLoggerAdapter } from "./logging"
 
@@ -13,11 +13,7 @@ export function createDesktopObservability(): DesktopObservability {
 	const logger = loggerAdapter.core
 	setSdkLogger(logger)
 
-	const auth = new ProviderSettingsManager().getProviderSettings("cline")?.auth
-	const userContext = resolveDesktopUserContext({
-		accountId: auth?.accountId,
-		organizationId: auth?.organizationId,
-	})
+	const userContext = resolveDesktopUserContext()
 
 	let disposed = false
 	return {

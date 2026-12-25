@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
+import type { ClineRecommendedModel } from "@cline/core";
 import {
 	buildFeaturedModelEntries,
-	CLINE_PASS_FREE_SECTION_DESCRIPTION,
 	freeTierDescriptionFor,
 } from "./cline-model-entries";
 
-const model = (id: string) => ({ id, name: id, description: "", tags: [] });
+function model(id: string): ClineRecommendedModel {
+	return { id, name: id } as ClineRecommendedModel;
+}
 
 describe("cline model picker entries", () => {
-	it("builds Recommended/Free sections for the cline provider", () => {
-		const entries = buildFeaturedModelEntries("cline", {
+	it("builds Recommended/Free sections with a browse-all escape", () => {
+		const entries = buildFeaturedModelEntries({
 			recommended: [model("anthropic/claude-sonnet-5")],
 			free: [model("deepseek/deepseek-v4-flash")],
 			clinePass: [model("cline-pass/glm-5.1")],
-		});
+		} as never);
 
 		expect(entries).toEqual([
 			{
@@ -30,59 +32,12 @@ describe("cline model picker entries", () => {
 		]);
 	});
 
-	it("builds Subscribed/Free sections for the cline-pass provider", () => {
-		const entries = buildFeaturedModelEntries("cline-pass", {
-			recommended: [model("anthropic/claude-sonnet-5")],
-			free: [model("deepseek/deepseek-v4-flash")],
-			clinePass: [model("cline-pass/glm-5.1"), model("cline-pass/kimi-k2.6")],
-		});
-
-		expect(entries).toEqual([
-			{ kind: "model", model: model("cline-pass/glm-5.1"), tier: "subscribed" },
-			{
-				kind: "model",
-				model: model("cline-pass/kimi-k2.6"),
-				tier: "subscribed",
-			},
-			{
-				kind: "model",
-				model: model("deepseek/deepseek-v4-flash"),
-				tier: "free",
-			},
-		]);
-	});
-
-	it("adds the browse-all escape when the clinePass bucket is empty", () => {
-		// The fetch fell back to the bundled list (no pass models); the sections
-		// alone would leave a subscriber able to pick only free models.
-		const entries = buildFeaturedModelEntries("cline-pass", {
+	it("has no extra free-tier description", () => {
+		const entries = buildFeaturedModelEntries({
 			recommended: [],
 			free: [model("deepseek/deepseek-v4-flash")],
-			clinePass: [],
-		});
+		} as never);
 
-		expect(entries).toEqual([
-			{
-				kind: "model",
-				model: model("deepseek/deepseek-v4-flash"),
-				tier: "free",
-			},
-			{ kind: "browse" },
-		]);
-	});
-
-	it("attaches the quota explainer only to the ClinePass picker's free section", () => {
-		const data = {
-			recommended: [model("anthropic/claude-sonnet-5")],
-			free: [model("deepseek/deepseek-v4-flash")],
-			clinePass: [model("cline-pass/glm-5.1")],
-		};
-
-		expect(
-			freeTierDescriptionFor(buildFeaturedModelEntries("cline-pass", data)),
-		).toBe(CLINE_PASS_FREE_SECTION_DESCRIPTION);
-		expect(
-			freeTierDescriptionFor(buildFeaturedModelEntries("cline", data)),
-		).toBe(undefined);
+		expect(freeTierDescriptionFor(entries)).toBe(undefined);
 	});
 });

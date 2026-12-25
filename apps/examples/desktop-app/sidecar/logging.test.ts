@@ -74,6 +74,7 @@ describe("desktop sidecar logging", () => {
 		const directory = mkdtempSync(join(tmpdir(), "cline-code-rotation-"));
 		const destination = join(directory, "sidecar.log");
 		process.env.CLINE_LOG_PATH = destination;
+		process.env.CLINE_LOG_LEVEL = "info";
 		delete process.env.CLINE_LOG_ENABLED;
 
 		try {

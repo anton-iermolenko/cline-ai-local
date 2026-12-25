@@ -21,7 +21,7 @@ export interface ProviderModel {
 	id: string;
 	name: string;
 	description?: string;
-	/** Set by the SDK for cline/cline-pass models featured by the feed. */
+	/** Set by the SDK for featured models. */
 	featured?: ProviderModelFeatured;
 	operation?: ModelOperation;
 	operationModes?: ModelOperationMode[];

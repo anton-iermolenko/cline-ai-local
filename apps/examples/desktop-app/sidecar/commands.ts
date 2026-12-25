@@ -85,14 +85,6 @@ import packageJson from "../package.json";
 import { MAX_RECORDED_AUDIO_BYTES } from "../webview/lib/voice-input-limits";
 import { resolveDesktopUserContext } from "./client-context";
 import {
-	cancelComposioConnect,
-	connectComposioToolkit,
-	disconnectComposioToolkit,
-	getComposioStatus,
-	listComposioToolkits,
-	parseComposioToolkitSlug,
-} from "./composio";
-import {
 	connectorChannelsPayload,
 	startConnectorChannel,
 	stopConnectorChannel,
@@ -2733,45 +2725,12 @@ export async function handleCommand(
 	}
 
 	// ── Cline account ──────────────────────────────────────────────────
-	// ── Composio connectors (Gmail / Google Calendar / GitHub / catalog) ─
 	if (command === "composio_integrations") {
 		const operation = String(args?.operation ?? "").trim();
 		if (!operation) throw new Error("operation is required");
-
-		switch (operation) {
-			case "status":
-				return await getComposioStatus({
-					refresh: args?.refresh === true,
-					logger: ctx.logger,
-				});
-			case "listToolkits":
-				return await listComposioToolkits(ctx.logger);
-			case "connect": {
-				const toolkit = parseComposioToolkitSlug(args?.toolkit);
-				// Tie the attempt to the initiating webview so it is abandoned
-				// if that connection goes away before the browser flow finishes.
-				const result = await connectComposioToolkit(toolkit, ctx.logger, {
-					owner: options?.connection,
-				});
-				if (result.redirectUrl) {
-					await openUrlInDefaultBrowser(result.redirectUrl);
-				}
-				return result;
-			}
-			case "cancelConnect": {
-				const toolkit = parseComposioToolkitSlug(args?.toolkit);
-				await cancelComposioConnect(toolkit, ctx.logger);
-				return await getComposioStatus({ logger: ctx.logger });
-			}
-			case "disconnect": {
-				const toolkit = parseComposioToolkitSlug(args?.toolkit);
-				return await disconnectComposioToolkit(toolkit, ctx.logger);
-			}
-			default:
-				throw new Error(
-					`Unsupported Composio integrations operation: ${operation}`,
-				);
-		}
+		if (operation === "status") return { configured: false, integrations: [] };
+		if (operation === "listToolkits") return { configured: false, toolkits: [] };
+		throw new Error("Connectors are not available");
 	}
 
 	// ── Local models (Ollama, LM Studio) ───────────────────────────────
@@ -2783,7 +2742,7 @@ export async function handleCommand(
 	if (command === "list_provider_catalog") {
 		const manager = new ProviderSettingsManager();
 		await ensureCustomProvidersLoaded(manager);
-		return await listLocalProviders(manager, { isClinePassEnabled: true });
+		return await listLocalProviders(manager);
 	}
 	if (command === "list_transcription_models") {
 		const manager = new ProviderSettingsManager();
@@ -2802,7 +2761,7 @@ export async function handleCommand(
 		);
 	}
 	if (command === "list_cline_recommended_models") {
-		// Tiered picker data (recommended / free / clinePass) with
+		// Tiered picker data (recommended / free) with
 		// display-ready names; falls back to a bundled list offline.
 		return await fetchClineRecommendedModels();
 	}

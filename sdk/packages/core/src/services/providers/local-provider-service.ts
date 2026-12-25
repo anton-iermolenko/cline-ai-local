@@ -62,11 +62,6 @@ import { isProviderSettingsUsable } from "./provider-readiness";
 export { ensureCustomProvidersLoaded } from "./local-provider-registry";
 
 const CLINE_PROVIDER_ID = "cline";
-const CLINE_PASS_PROVIDER_ID = "cline-pass";
-
-export interface ListLocalProvidersOptions {
-	isClinePassEnabled?: boolean;
-}
 
 export interface UpdateLocalProviderRequest {
 	providerId: string;
@@ -188,7 +183,6 @@ async function resolveProviderModelMap(
 	const provider = await LlmsModels.getProvider(providerId);
 	const shouldLoadLiveCatalog =
 		!isPrivateModelCatalogProvider(providerId) && !provider?.modelsSourceUrl;
-	const isClinePass = providerId === CLINE_PASS_PROVIDER_ID;
 
 	const resolved = await resolveProviderConfig(
 		providerId,
@@ -210,10 +204,6 @@ async function resolveProviderModelMap(
 	if (providerId === "litellm" && resolved?.knownModels) {
 		return resolved.knownModels;
 	}
-	if (isClinePass && resolved?.knownModels) {
-		return resolved.knownModels;
-	}
-
 	return resolved?.knownModels
 		? {
 				...registeredModels,
@@ -948,7 +938,6 @@ export function markLocalProviderEnabled(
 
 export async function listLocalProviders(
 	manager: ProviderSettingsManager,
-	options: ListLocalProvidersOptions = {},
 ): Promise<{
 	providers: ProviderListItem[];
 	settingsPath: string;
@@ -977,10 +966,6 @@ export async function listLocalProviders(
 					featuredData,
 				);
 				const directSettings = state.providers[id]?.settings;
-				// Providers that store their credentials under another provider
-				// (ClinePass signs in as "cline") are enabled whenever that
-				// provider is: one Cline sign-in configures both, so both must
-				// show wherever `enabled` gates a picker.
 				const storageProviderId = getProviderAuthHandler(id)?.storageProviderId;
 				const sharedSettings =
 					storageProviderId && storageProviderId !== id
@@ -1061,12 +1046,7 @@ export async function listLocalProviders(
 			a.provider.id.localeCompare(b.provider.id)
 		);
 	});
-	let providers = providerEntries.map((entry) => entry.provider);
-	if (options.isClinePassEnabled !== true) {
-		providers = providers.filter(
-			(provider) => provider.id !== CLINE_PASS_PROVIDER_ID,
-		);
-	}
+	const providers = providerEntries.map((entry) => entry.provider);
 
 	const configuredVoiceInput = manager.getVoiceInputSettings();
 	const voiceProvider = configuredVoiceInput
@@ -1091,7 +1071,7 @@ export async function getLocalProviderModels(
 	const id = providerId.trim();
 	const modelMap = await resolveProviderModelMap(id, config, options);
 	let models = toSortedProviderModels(modelMap);
-	if (id === CLINE_PROVIDER_ID || id === CLINE_PASS_PROVIDER_ID) {
+	if (id === CLINE_PROVIDER_ID) {
 		// Stamp the recommended-feed tiers onto the list so every client's
 		// picker gets Recommended/Free/Subscribed data without fetching and
 		// joining the feed itself. A miss only means models without tier

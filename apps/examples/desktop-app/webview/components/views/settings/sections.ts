@@ -48,7 +48,7 @@ export function readProviderSectionInUse(): ProviderSection {
 		readModelSelectionStorageFromWindow().lastProvider,
 	);
 	// Without a saved choice the chat uses the default Cline provider.
-	if (!provider || provider === "cline" || provider === "cline-pass") {
+	if (!provider || provider === "cline") {
 		return "Local Models";
 	}
 	return isLocalRuntime(provider) ? "Local Models" : "Providers";

@@ -93,8 +93,7 @@ type View =
 	| "tools"
 	| "channels"
 	| "schedules"
-	| "settings"
-	| "account";
+	| "settings";
 const VIEW_PATHS: Record<View, string> = {
 	home: "/",
 	sessions: "/sessions",
@@ -110,7 +109,6 @@ const VIEW_PATHS: Record<View, string> = {
 	channels: "/channels",
 	schedules: "/schedules",
 	settings: "/settings",
-	account: "/settings/account",
 };
 
 const CHAT_SESSION_QUERY_PARAM = "id";
@@ -169,7 +167,6 @@ function viewFromPath(pathname: string): View {
 	if (pathname === VIEW_PATHS.tools) return "tools";
 	if (pathname === VIEW_PATHS.channels) return "channels";
 	if (pathname === VIEW_PATHS.schedules) return "schedules";
-	if (pathname === VIEW_PATHS.account) return "account";
 	if (
 		pathname === VIEW_PATHS.settings ||
 		pathname.startsWith(`${VIEW_PATHS.settings}/`)

@@ -4,16 +4,12 @@ import type { SessionHistoryStatus } from "@/lib/session-history";
 
 export function resolveSessionHeaderStatus({
 	chatStatus,
-	isCloudSession,
 	liveHistoryStatus,
 }: {
 	chatStatus: ChatSessionStatus;
-	isCloudSession: boolean;
 	liveHistoryStatus?: SessionHistoryStatus;
 }): ChatSessionStatus {
-	if (!isCloudSession || !liveHistoryStatus) return chatStatus;
-	if (liveHistoryStatus === "expired") return "completed";
-	return liveHistoryStatus === "provisioning" ? "starting" : liveHistoryStatus;
+	return liveHistoryStatus ?? chatStatus;
 }
 
 /**

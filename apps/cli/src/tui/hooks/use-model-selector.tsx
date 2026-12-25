@@ -426,13 +426,7 @@ export function useModelSelector(opts: {
 					continue;
 				}
 
-				if (
-					config.providerId === "cline" ||
-					config.providerId === "cline-pass"
-				) {
-					// ClinePass gets the same sectioned picker with Subscribed/Free
-					// sections — free models are selectable while staying on ClinePass
-					const featuredProviderId = config.providerId;
+				if (config.providerId === "cline") {
 					const clineResult = await dialog.choice<string>({
 						style: { maxHeight: termHeight - 2 },
 						content: (ctx: ChoiceContext<string>) => (
@@ -441,10 +435,7 @@ export function useModelSelector(opts: {
 								currentModel={config.modelId}
 								currentProviderName={providerDisplayName}
 								loadEntries={async () =>
-									buildFeaturedModelEntries(
-										featuredProviderId,
-										await fetchClineRecommendedModels(),
-									)
+									buildFeaturedModelEntries(await fetchClineRecommendedModels())
 								}
 							/>
 						),
@@ -466,7 +457,7 @@ export function useModelSelector(opts: {
 									currentModel={config.modelId}
 									currentProviderName={providerDisplayName}
 									models={modelOptions}
-									showCustomModelId={config.providerId !== "cline-pass"}
+									showCustomModelId
 								/>
 							),
 						});
@@ -568,7 +559,7 @@ export function useModelSelector(opts: {
 							onProfileSelect={(_modelId, profile) => {
 								selectedProfile = profile;
 							}}
-							showCustomModelId={config.providerId !== "cline-pass"}
+							showCustomModelId
 						/>
 					),
 				});

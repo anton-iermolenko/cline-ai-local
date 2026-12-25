@@ -50,9 +50,8 @@ export function ExportDiagnosticsDialog({
 			.invoke<SessionHistoryItem[]>("list_discovered_sessions")
 			.then((items) => {
 				if (cancelled) return;
-				// Cloud sessions have no local files to include.
 				const local = (Array.isArray(items) ? items : []).filter(
-					(item) => item.origin !== "cloud" && !item.isSubagent,
+					(item) => !item.isSubagent,
 				);
 				setSessions(local);
 				// The most recent session is almost always the one the bug was in.

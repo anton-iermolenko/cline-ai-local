@@ -103,15 +103,13 @@ describe("buildConnectorStartRequest", () => {
 		expect(request.provider).toBe("openrouter");
 		expect(request.apiKey).toBe("env-openrouter-key");
 		expect(request.model).toBe("anthropic/claude-sonnet-4.6");
-		expect(mockGetLastUsedProviderSettings).toHaveBeenCalledWith({
-			isClinePassEnabled: true,
-		});
+		expect(mockGetLastUsedProviderSettings).toHaveBeenCalledOnce();
 	});
 
 	it("uses auth material resolved by provider settings manager", async () => {
-		mockGetLastUsedProviderSettings.mockReturnValue({ provider: "cline-pass" });
+		mockGetLastUsedProviderSettings.mockReturnValue({ provider: "cline" });
 		mockGetProviderSettings.mockReturnValue({
-			provider: "cline-pass",
+			provider: "cline",
 			auth: { accessToken: "workos:resolved-token" },
 		});
 		mockGetProviderCollection.mockReturnValue({
@@ -128,12 +126,12 @@ describe("buildConnectorStartRequest", () => {
 			io: { writeln: vi.fn(), writeErr: vi.fn() },
 			loggerConfig: { enabled: false, level: "info", destination: "stdout" },
 			systemRules: "Rules",
-			defaultModel: "cline-pass/glm-5.2",
+			defaultModel: "anthropic/claude-sonnet-4.6",
 		});
 
-		expect(request.provider).toBe("cline-pass");
+		expect(request.provider).toBe("cline");
 		expect(request.apiKey).toBe("workos:resolved-token");
-		expect(request.model).toBe("cline-pass/glm-5.2");
+		expect(request.model).toBe("anthropic/claude-sonnet-4.6");
 	});
 
 	it("falls back to the provider's declared default, skipping the placeholder", async () => {
@@ -164,9 +162,9 @@ describe("buildConnectorStartRequest", () => {
 	});
 
 	it("uses auth material resolved by provider settings manager", async () => {
-		mockGetLastUsedProviderSettings.mockReturnValue({ provider: "cline-pass" });
+		mockGetLastUsedProviderSettings.mockReturnValue({ provider: "cline" });
 		mockGetProviderSettings.mockReturnValue({
-			provider: "cline-pass",
+			provider: "cline",
 			auth: { accessToken: "workos:resolved-token" },
 		});
 		mockGetProviderCollection.mockReturnValue({
@@ -183,12 +181,12 @@ describe("buildConnectorStartRequest", () => {
 			io: { writeln: vi.fn(), writeErr: vi.fn() },
 			loggerConfig: { enabled: false, level: "info", destination: "stdout" },
 			systemRules: "Rules",
-			defaultModel: "cline-pass/glm-5.2",
+			defaultModel: "anthropic/claude-sonnet-4.6",
 		});
 
-		expect(request.provider).toBe("cline-pass");
+		expect(request.provider).toBe("cline");
 		expect(request.apiKey).toBe("workos:resolved-token");
-		expect(request.model).toBe("cline-pass/glm-5.2");
+		expect(request.model).toBe("anthropic/claude-sonnet-4.6");
 	});
 });
 

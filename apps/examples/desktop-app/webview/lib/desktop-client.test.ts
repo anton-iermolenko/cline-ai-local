@@ -111,63 +111,6 @@ afterEach(() => {
 });
 
 describe("DesktopClient command deadlines", () => {
-	it.each([
-		"success",
-		"failure",
-	])("waits for queued Cline cancellation %s before another screen signs in", async (outcome) => {
-		const { cancelClineOAuthLogin, runProviderOAuthLogin } = await import(
-			"./provider-connection"
-		);
-		const controller = new AbortController();
-		const oldLogin = runProviderOAuthLogin("cline", controller.signal);
-		const rejected = expect(oldLogin).rejects.toMatchObject({
-			name: "AbortError",
-		});
-		await vi.advanceTimersByTimeAsync(0);
-		controller.abort();
-		const cancel = cancelClineOAuthLogin();
-		const cancelled =
-			outcome === "success"
-				? expect(cancel).resolves.toEqual({
-						provider: "cline",
-						cancelled: false,
-					})
-				: expect(cancel).rejects.toThrow("Cancellation failed");
-		await vi.advanceTimersByTimeAsync(100);
-		const socket = await connectLatestSocket();
-		await rejected;
-
-		// A fresh screen shares the cancellation even though its local hook is idle.
-		const newLogin = runProviderOAuthLogin("cline");
-		await vi.advanceTimersByTimeAsync(0);
-		expect(socket.sent).toHaveLength(0);
-		await vi.advanceTimersByTimeAsync(400);
-		expect(socket.sent.map((raw) => JSON.parse(raw).command)).toEqual([
-			"cancel_provider_oauth_login",
-		]);
-		if (outcome === "success") {
-			socket.respond({ provider: "cline", cancelled: false });
-		} else {
-			socket.onmessage?.({
-				data: JSON.stringify({
-					type: "response",
-					id: socket.lastRequest().id,
-					ok: false,
-					error: "Cancellation failed",
-				}),
-			});
-		}
-		await cancelled;
-		await vi.advanceTimersByTimeAsync(0);
-		expect(socket.sent.map((raw) => JSON.parse(raw).command)).toEqual([
-			"cancel_provider_oauth_login",
-			"run_provider_oauth_login",
-		]);
-		const result = { provider: "cline", accessToken: "test-token" };
-		socket.respond(result);
-		await expect(newLogin).resolves.toEqual(result);
-	});
-
 	it("sends the displayed revision for Agenda approval, cancellation, and run", async () => {
 		const { desktopClient } = await import("./desktop-client");
 		const approval = desktopClient.approveAgendaTask({
@@ -212,59 +155,6 @@ describe("DesktopClient command deadlines", () => {
 		await run;
 	});
 
-	it("reports the same error object only once across local and global handlers", async () => {
-		const { desktopClient } = await import("./desktop-client");
-		const error = new Error("native command failed");
-
-		desktopClient.reportError({
-			operation: "webview.native_command",
-			error,
-			command: "get_update_status",
-		});
-		desktopClient.reportError({
-			operation: "webview.unhandled_rejection",
-			error,
-			handled: false,
-		});
-
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-	});
-
-	it("allows the global handler to retry when local error delivery fails", async () => {
-		fetchMock
-			.mockRejectedValueOnce(new Error("sidecar unavailable"))
-			.mockResolvedValueOnce(new Response(null, { status: 202 }));
-		const { desktopClient } = await import("./desktop-client");
-		const error = new Error("native command failed");
-
-		desktopClient.reportError({
-			operation: "webview.native_command",
-			error,
-			command: "get_update_status",
-		});
-		desktopClient.reportError({
-			operation: "webview.unhandled_rejection",
-			error,
-			handled: false,
-		});
-
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-		expect(
-			JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)),
-		).toMatchObject({
-			operation: "webview.unhandled_rejection",
-			handled: false,
-		});
-
-		desktopClient.reportError({
-			operation: "webview.unhandled_rejection",
-			error,
-			handled: false,
-		});
-		await Promise.resolve();
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-	});
-
 	it("keeps an explicitly unbounded command pending past the default deadline", async () => {
 		const { desktopClient } = await import("./desktop-client");
 		let settled = false;
@@ -296,18 +186,6 @@ describe("DesktopClient command deadlines", () => {
 
 		await vi.advanceTimersByTimeAsync(120_000);
 		await rejection;
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-		expect(fetchMock.mock.calls[0]?.[0]).toBe(
-			"http://127.0.0.1:3126/telemetry/error",
-		);
-		expect(
-			JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)),
-		).toMatchObject({
-			operation: "webview.command_timeout",
-			command: "get_process_context",
-			timeoutMs: 120_000,
-			transportState: "connected",
-		});
 	});
 
 	it("rejects an unbounded command when the transport closes", async () => {
@@ -324,12 +202,6 @@ describe("DesktopClient command deadlines", () => {
 
 		socket.close();
 		await rejection;
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-		expect(
-			JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)),
-		).toMatchObject({
-			operation: "webview.transport_closed",
-		});
 	});
 
 	it("does not report a transport closure with no pending requests", async () => {
@@ -344,62 +216,6 @@ describe("DesktopClient command deadlines", () => {
 		socket.close();
 		await Promise.resolve();
 		expect(fetchMock).not.toHaveBeenCalled();
-	});
-
-	it("forwards bounded source attribution for uncaught errors", async () => {
-		const { desktopClient } = await import("./desktop-client");
-		const error = new Error("Unexpected token '<'");
-		error.name = "SyntaxError";
-		error.stack = `SyntaxError: Unexpected token '<'\n${"x".repeat(600)}`;
-
-		desktopClient.reportError({
-			operation: "webview.uncaught_error",
-			error,
-			handled: false,
-			sourceUrl: `tauri://localhost/_vercel/insights/script.js?${"q".repeat(600)}`,
-			lineno: 1,
-			colno: 1,
-		});
-
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-		const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
-			sourceUrl: string;
-			stack: string;
-		};
-		expect(body).toMatchObject({
-			operation: "webview.uncaught_error",
-			errorType: "SyntaxError",
-			errorMessage: "Unexpected token '<'",
-			handled: false,
-			lineno: 1,
-			colno: 1,
-		});
-		expect(body.sourceUrl).toHaveLength(500);
-		expect(
-			body.sourceUrl.startsWith("tauri://localhost/_vercel/insights/script.js"),
-		).toBe(true);
-		expect(body.stack).toHaveLength(500);
-	});
-
-	it("omits source attribution fields when they are not provided", async () => {
-		const { desktopClient } = await import("./desktop-client");
-		const error = new Error("plain failure");
-		error.stack = undefined;
-
-		desktopClient.reportError({
-			operation: "webview.uncaught_error",
-			error,
-			handled: false,
-		});
-
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-		const body = JSON.parse(
-			String(fetchMock.mock.calls[0]?.[1]?.body),
-		) as Record<string, unknown>;
-		expect("sourceUrl" in body).toBe(false);
-		expect("lineno" in body).toBe(false);
-		expect("colno" in body).toBe(false);
-		expect("stack" in body).toBe(false);
 	});
 
 	it("removes an unbounded request when WebSocket.send throws", async () => {

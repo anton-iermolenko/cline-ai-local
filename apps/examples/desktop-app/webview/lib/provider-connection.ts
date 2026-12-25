@@ -8,14 +8,7 @@ import type { Provider } from "@/lib/provider-schema";
  * "oauth" capability is the primary signal and this set is the fallback for
  * entries whose capability metadata is incomplete.
  */
-export const OAUTH_PROVIDER_IDS = new Set([
-	"cline",
-	// ClinePass shares the Cline account OAuth credentials (its auth handler
-	// stores under the "cline" provider), so it never has its own API key.
-	"cline-pass",
-	"oca",
-	"openai-codex",
-]);
+export const OAUTH_PROVIDER_IDS = new Set(["oca", "openai-codex"]);
 
 export type ProviderAuthKind = "oauth" | "local" | "api-key";
 
@@ -30,27 +23,10 @@ export type ProviderAuthKind = "oauth" | "local" | "api-key";
  */
 export const OAUTH_LOGIN_TIMEOUT_MS = 15 * 60_000;
 
-// Cancellation targets the provider, so it must finish before another screen signs in.
-let pendingClineCancellation: Promise<unknown> | null = null;
-
-export function cancelClineOAuthLogin(): Promise<unknown> {
-	if (!pendingClineCancellation) {
-		pendingClineCancellation = desktopClient
-			.invoke("cancel_provider_oauth_login", { provider: "cline" })
-			.finally(() => {
-				pendingClineCancellation = null;
-			});
-	}
-	return pendingClineCancellation;
-}
-
 export async function runProviderOAuthLogin(
 	provider: string,
 	signal?: AbortSignal,
 ): Promise<{ provider: string; accessToken: string }> {
-	if (provider === "cline" && pendingClineCancellation) {
-		await pendingClineCancellation.catch(() => undefined);
-	}
 	return desktopClient.invoke(
 		"run_provider_oauth_login",
 		{ provider },

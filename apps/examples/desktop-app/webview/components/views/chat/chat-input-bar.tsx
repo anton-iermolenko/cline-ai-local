@@ -25,7 +25,6 @@ import {
 	ArrowUp,
 	Brain,
 	CircleStop,
-	Cloud,
 	Cpu,
 	Paperclip,
 	Plus,
@@ -46,7 +45,6 @@ import type { PromptInQueue } from "@/hooks/chat-session/types";
 import { toast } from "@/hooks/use-toast";
 import type { ChatSessionConfig, ChatSessionStatus } from "@/lib/chat-schema";
 import { imageFilesFromClipboard } from "@/lib/clipboard-images";
-import { cloudRepositoryLabel } from "@/lib/cloud-repositories";
 import {
 	addKnownMentionPaths,
 	getComposerHighlights,
@@ -317,9 +315,6 @@ type ChatInputBarProps = {
 	reasoningEffort: ChatSessionConfig["reasoningEffort"];
 	/** Branch name, "no-git" for a non-repo folder, null while discovery is pending. */
 	gitBranch: string | null;
-	executionTarget?: "local" | "cloud";
-	repoUrl?: string;
-	cloudBranch?: string;
 	hasActiveSession?: boolean;
 	promptDraft: PromptDraft;
 	onPromptInputChange: (value: string) => void;
@@ -373,9 +368,6 @@ function ChatInputBarImpl({
 	thinking,
 	reasoningEffort,
 	gitBranch,
-	executionTarget = "local",
-	repoUrl,
-	cloudBranch,
 	hasActiveSession = false,
 	promptDraft,
 	onPromptInputChange,
@@ -496,19 +488,6 @@ function ChatInputBarImpl({
 		},
 		[model, provider],
 	);
-	const needsCloudRepository =
-		executionTarget === "cloud" && !hasActiveSession && !repoUrl?.trim();
-	const [cloudModelReady, setCloudModelReady] = useState(false);
-	const needsCloudModel =
-		executionTarget === "cloud" && !hasActiveSession && !cloudModelReady;
-	const cloudSettingsLocked = executionTarget === "cloud" && hasActiveSession;
-	const cloudContextLabel = useMemo(
-		() =>
-			[cloudRepositoryLabel(repoUrl ?? "", "Cloud"), cloudBranch?.trim()]
-				.filter(Boolean)
-				.join(" / "),
-		[cloudBranch, repoUrl],
-	);
 	const [imageCapability, setImageCapability] = useState<{
 		provider: string;
 		model: string;
@@ -528,58 +507,30 @@ function ChatInputBarImpl({
 		toast({
 			title: "This model doesn’t support image input",
 			description:
-				"Choose a model that supports images or remove the images before sending." +
-				(executionTarget === "cloud"
-					? ""
-					: " Other files can still be attached."),
+				"Choose a model that supports images or remove the images before sending. Other files can still be attached.",
 		});
-	}, [executionTarget]);
+	}, []);
 	const handleAttachFiles = useCallback(
 		(files: File[]) => {
-			const supportedFiles =
-				executionTarget === "cloud"
-					? files.filter(isSupportedImageAttachment)
-					: files;
-			if (supportedFiles.length !== files.length) {
-				toast({
-					title: "Unsupported cloud attachment",
-					description:
-						"Choose PNG, JPEG, GIF, or WebP images, or switch to Local to attach other files.",
-				});
-			}
 			const allowed = imagesUnsupported
-				? supportedFiles.filter((file) => !imageAttachmentMediaType(file))
-				: supportedFiles;
-			if (allowed.length !== supportedFiles.length) reportUnsupportedImages();
+				? files.filter((file) => !imageAttachmentMediaType(file))
+				: files;
+			if (allowed.length !== files.length) reportUnsupportedImages();
 			if (allowed.length > 0) onAttachFiles(allowed);
 		},
-		[
-			executionTarget,
-			imagesUnsupported,
-			onAttachFiles,
-			reportUnsupportedImages,
-		],
+		[imagesUnsupported, onAttachFiles, reportUnsupportedImages],
 	);
 	const unsupportedDraftImageCount = imagesUnsupported
 		? attachments.filter((attachment) => attachment.isImage).length
 		: 0;
-	const canSend =
-		hasDraft &&
-		!speechInputActive &&
-		!needsCloudRepository &&
-		!needsCloudModel &&
-		!readOnly;
+	const canSend = hasDraft && !speechInputActive && !readOnly;
 	const steeringPromptRef = useRef(false);
 	const steerFirstQueuedPrompt = async () => {
 		const firstPrompt = promptsInQueue[0];
 		if (!firstPrompt || firstPrompt.steer || steeringPromptRef.current) return;
 		steeringPromptRef.current = true;
 		try {
-			if (executionTarget === "cloud") {
-				await onSteerPromptInQueue(firstPrompt.id);
-			} else {
-				await onSteerPromptInQueue();
-			}
+			await onSteerPromptInQueue();
 		} catch (error) {
 			toast({
 				variant: "destructive",
@@ -596,7 +547,6 @@ function ChatInputBarImpl({
 			reportUnsupportedImages();
 			return;
 		}
-		if (needsCloudRepository || needsCloudModel) return;
 		const prompt = promptInput.trim();
 		if (!prompt) {
 			toast({
@@ -609,8 +559,6 @@ function ChatInputBarImpl({
 		setPromptInput("");
 		onSend(prompt);
 	}, [
-		needsCloudRepository,
-		needsCloudModel,
 		readOnly,
 		onSend,
 		promptInput,
@@ -652,7 +600,6 @@ function ChatInputBarImpl({
 		? `${activeMention.start}:${activeMention.query}`
 		: null;
 	const mentionOpen =
-		executionTarget === "local" &&
 		mentionKey !== null &&
 		dismissedMentionKey !== mentionKey;
 	const [mentionFiles, setMentionFiles] = useState<string[]>([]);
@@ -674,9 +621,8 @@ function ChatInputBarImpl({
 		? `${activeSlash.slashIndex}:${activeSlash.query}`
 		: null;
 	// Slash commands resolve against locally installed skills/workflows, which
-	// the cloud sandbox cannot run — gate them like @-mentions.
+	// the current host cannot run — gate them like @-mentions.
 	const slashOpen =
-		executionTarget === "local" &&
 		slashKey !== null &&
 		dismissedSlashKey !== slashKey;
 	const [instructionResponse, setInstructionResponse] = useState<{
@@ -730,12 +676,10 @@ function ChatInputBarImpl({
 	}, [slashCommands]);
 	const composerHighlights = useMemo(
 		() =>
-			executionTarget === "local"
-				? getComposerHighlights(promptInput, knownTokens.commandNames, (path) =>
-						knownTokens.mentionPaths.has(path),
-					)
-				: undefined,
-		[executionTarget, promptInput, knownTokens],
+			getComposerHighlights(promptInput, knownTokens.commandNames, (path) =>
+				knownTokens.mentionPaths.has(path),
+			),
+		[promptInput, knownTokens],
 	);
 
 	useEffect(() => {
@@ -869,14 +813,6 @@ function ChatInputBarImpl({
 		() => resolveEffortIndex(thinking, reasoningEffort),
 		[reasoningEffort, thinking],
 	);
-	useEffect(() => {
-		if (
-			executionTarget === "cloud" &&
-			normalizeProviderId(provider) !== "cline"
-		) {
-			onProviderChange("cline");
-		}
-	}, [executionTarget, onProviderChange, provider]);
 	const hasExplicitReasoningSelection =
 		thinking !== undefined || reasoningEffort !== undefined;
 	const effortLabel =
@@ -1479,15 +1415,11 @@ function ChatInputBarImpl({
 							placeholder={
 								speechInputProcessing
 									? "Transcribing voice input…"
-									: needsCloudRepository
-										? "Choose a repository"
-										: isBusy && variant !== "welcome"
-											? promptsInQueue.length > 0
-												? "Agent is working... submit to queue another message, or Enter to send the first message from the queue"
-												: "Agent is working... submit to queue another message"
-											: executionTarget === "cloud"
-												? "Describe what Cline should do in this repository."
-												: variant === "welcome"
+									: isBusy && variant !== "welcome"
+										? promptsInQueue.length > 0
+											? "Agent is working... submit to queue another message, or Enter to send the first message from the queue"
+											: "Agent is working... submit to queue another message"
+										: variant === "welcome"
 													? "Ask to make changes, @mention files, reference #PRs, or run /commands."
 													: "Enter your question or type / for commands or @ for context"
 							}
@@ -1502,14 +1434,6 @@ function ChatInputBarImpl({
 							value={promptInput}
 						/>
 						<AgentComposerActions variant={variant}>
-							{needsCloudRepository ? (
-								<span
-									aria-live="polite"
-									className="max-w-40 text-right text-[11px] leading-4 text-muted-foreground"
-								>
-									Repository required
-								</span>
-							) : null}
 							{canAbort && (
 								<AgentComposerStopButton
 									aria-label="Stop agent"
@@ -1553,11 +1477,7 @@ function ChatInputBarImpl({
 									variant={variant}
 									disabled={!canSend}
 									onClick={handleSend}
-									title={
-										needsCloudRepository
-											? "Choose a repository"
-											: "Send (Enter)"
-									}
+									title="Send (Enter)"
 									type="button"
 								>
 									<ArrowUp className="size-3" />
@@ -1598,15 +1518,11 @@ function ChatInputBarImpl({
 			<AgentComposerSettings>
 				<AgentComposerSettingsGroup className="group-data-[compact]/composer:flex-none">
 					<button
-						aria-label={
-							executionTarget === "cloud" ? "Attach images" : "Attach files"
-						}
+						aria-label="Attach files"
 						title={
-							executionTarget === "cloud"
-								? "Attach images"
-								: imagesUnsupported
-									? "Attach files (this model doesn’t support images)"
-									: "Attach files"
+							imagesUnsupported
+								? "Attach files (this model doesn’t support images)"
+								: "Attach files"
 						}
 						className="rounded-md p-2 text-muted-foreground hover:bg-surface-hover"
 						onClick={() => fileInputRef.current?.click()}
@@ -1615,7 +1531,7 @@ function ChatInputBarImpl({
 						<Paperclip className="size-3" />
 					</button>
 					<input
-						accept={executionTarget === "cloud" ? "image/*" : "*/*"}
+						accept="*/*"
 						className="hidden"
 						multiple
 						onChange={(event) => {
@@ -1660,26 +1576,20 @@ function ChatInputBarImpl({
 					</div>
 					<div className="min-w-0 group-data-[compact]/composer:shrink-0">
 						<ModelSelector
-							key={executionTarget}
-							autoCorrectModel={!cloudSettingsLocked}
-							includeCloudModels={executionTarget === "cloud"}
 							isBusy={isBusy}
 							model={model}
-							onModelReadyChange={setCloudModelReady}
 							onModelChange={onModelChange}
 							onModelSupportsImagesChange={handleModelSupportsImagesChange}
 							onModelSupportsReasoningChange={
 								handleModelSupportsReasoningChange
 							}
-							onOpenModelSettings={
-								executionTarget === "cloud" ? undefined : onOpenModelSettings
-							}
+							onOpenModelSettings={onOpenModelSettings}
 							onProviderChange={onProviderChange}
 							provider={provider}
 						/>
 					</div>
 					<Select
-						disabled={cloudSettingsLocked || modelSupportsReasoning !== true}
+						disabled={modelSupportsReasoning !== true}
 						onValueChange={handleEffortChange}
 						value={EFFORT_LEVELS[effortIndex]?.value ?? "low"}
 					>
@@ -1688,12 +1598,10 @@ function ChatInputBarImpl({
 							className="gap-1.5 border-0 px-2 text-sm shadow-none data-[size=sm]:h-7 [&>svg:last-child]:hidden group-data-[compact]/composer:size-7 group-data-[compact]/composer:shrink-0 group-data-[compact]/composer:justify-center group-data-[compact]/composer:p-0 bg-transparent! hover:bg-surface-hover!"
 							size="sm"
 							title={
-								cloudSettingsLocked
-									? "Thinking level is fixed when a cloud session starts"
-									: modelSupportsReasoning === false
-										? "The selected model does not report reasoning support"
-										: undefined
-							}
+							modelSupportsReasoning === false
+								? "The selected model does not report reasoning support"
+								: undefined
+						}
 						>
 							<Brain className="size-3" />
 							<span className="group-data-[compact]/composer:sr-only">
@@ -1709,8 +1617,7 @@ function ChatInputBarImpl({
 						</SelectContent>
 					</Select>
 					{/* The chip controls this computer's runtime, which SSH sessions don't use. */}
-					{executionTarget !== "cloud" &&
-					environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
+					{environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID &&
 					isLocalRuntime(localRuntime) ? (
 						<LocalModelIndicator
 							isBusy={isBusy}
@@ -1727,15 +1634,6 @@ function ChatInputBarImpl({
 					{variant === "conversation" ? (
 						<div className="flex min-w-0 items-center gap-0">
 							<div className="min-w-0 overflow-visible">
-								{executionTarget === "cloud" ? (
-									<span
-										className="inline-flex max-w-48 items-center gap-1.5 truncate text-[11px] text-muted-foreground"
-										title={cloudContextLabel}
-									>
-										<Cloud className="size-3 shrink-0" />
-										<span className="truncate">{cloudContextLabel}</span>
-									</span>
-								) : (
 									<WorkspaceSelector
 										currentBranch={gitBranch}
 										disabled
@@ -1747,7 +1645,6 @@ function ChatInputBarImpl({
 										workspaces={workspaces}
 										workspaceRoot={workspaceRoot}
 									/>
-								)}
 							</div>
 							<TokenUsageRing
 								usage={{
@@ -1779,7 +1676,6 @@ const ADD_PROVIDER_OPTION_VALUE = "__add-provider__";
 const ModelSelector = memo(function ModelSelector({
 	allowedProviderIds,
 	autoCorrectModel = true,
-	includeCloudModels = false,
 	provider,
 	model,
 	isBusy,
@@ -1792,13 +1688,11 @@ const ModelSelector = memo(function ModelSelector({
 }: {
 	allowedProviderIds?: string[];
 	autoCorrectModel?: boolean;
-	includeCloudModels?: boolean;
 	provider: string;
 	model: string;
 	isBusy: boolean;
 	onProviderChange: (provider: string) => void;
 	onModelChange: (model: string) => void;
-	onModelReadyChange: (ready: boolean) => void;
 	onModelSupportsReasoningChange: (supportsReasoning: boolean | null) => void;
 	onModelSupportsImagesChange: (supported: boolean | null) => void;
 	/** Opens Settings → Providers; adds a "set up another provider" row when set. */
@@ -1806,7 +1700,7 @@ const ModelSelector = memo(function ModelSelector({
 }) {
 	const [providerModels, setProviderModels] = useState<
 		Record<string, string[]>
-	>(includeCloudModels ? {} : FALLBACK_PROVIDER_MODELS);
+	>(FALLBACK_PROVIDER_MODELS);
 	const [providerReasoningModels, setProviderReasoningModels] = useState<
 		Record<string, string[]>
 	>(FALLBACK_PROVIDER_REASONING_MODELS);
@@ -1821,38 +1715,11 @@ const ModelSelector = memo(function ModelSelector({
 		Record<string, ProviderModel[]>
 	>({});
 	const [lastSelection, setLastSelection] = useState(() =>
-		includeCloudModels
-			? { lastProvider: "", lastModelByProvider: {} }
-			: readModelSelectionStorageFromWindow(),
+		readModelSelectionStorageFromWindow(),
 	);
 	const [catalogRevision, setCatalogRevision] = useState(0);
-	// Remounted per execution target, so this reads the local provider as of entering Cloud.
-	const [localClinePass] = useState(
-		() =>
-			includeCloudModels &&
-			normalizeProviderId(
-				readModelSelectionStorageFromWindow().lastProvider,
-			) === "cline-pass",
-	);
 	const [mobileOpen, setMobileOpen] = useState(false);
-	const normalizedProvider = includeCloudModels
-		? (Object.keys(providerModels).find((id) =>
-				providerModels[id]?.includes(model),
-			) ??
-			(model.startsWith("cline-pass/")
-				? "cline-pass"
-				: model.startsWith("cline-cloud/")
-					? "cline-cloud"
-					: "cline"))
-		: normalizeProviderId(provider);
-	useEffect(() => {
-		if (!includeCloudModels) return;
-		return desktopClient.subscribe("cloud_sessions_changed", () => {
-			setProviderModels({});
-			setEnabledProviderIds([]);
-			setCatalogRevision((current) => current + 1);
-		});
-	}, [includeCloudModels]);
+	const normalizedProvider = normalizeProviderId(provider);
 	useEffect(
 		() =>
 			subscribeToProviderCatalogInvalidation(() =>
@@ -1887,10 +1754,6 @@ const ModelSelector = memo(function ModelSelector({
 	// catalog and briefly flash a stale name in the trigger.
 	const refreshActiveProviderModels = useCallback(() => {
 		if (!normalizedProvider) return;
-		if (includeCloudModels) {
-			setCatalogRevision((current) => current + 1);
-			return;
-		}
 		const loading = loadProviderModels(normalizedProvider);
 		loading
 			.then((models) => {
@@ -1901,7 +1764,7 @@ const ModelSelector = memo(function ModelSelector({
 			.catch(() => {
 				// Keep the current list when the refresh fails.
 			});
-	}, [applyProviderModels, includeCloudModels, normalizedProvider]);
+	}, [applyProviderModels, normalizedProvider]);
 	const visibleProviderModels = useMemo(() => {
 		const next: Record<string, string[]> = {};
 		for (const providerId of enabledProviderIds) {
@@ -1930,24 +1793,12 @@ const ModelSelector = memo(function ModelSelector({
 		}
 		return providers[0] ?? "";
 	}, [normalizedProvider, providers, rememberedLastProvider]);
-	useEffect(() => {
-		onModelReadyChange(
-			providers.includes(normalizedProvider) &&
-				(providerModels[normalizedProvider]?.includes(model) ?? false),
-		);
-	}, [
-		model,
-		normalizedProvider,
-		onModelReadyChange,
-		providerModels,
-		providers,
-	]);
 	const modelsForProvider = useMemo(
 		() => visibleProviderModels[resolvedProvider] ?? [],
 		[resolvedProvider, visibleProviderModels],
 	);
 	// Sectioned picker data: display names plus the Recommended/Free tiers the
-	// SDK stamps onto cline/cline-pass models (ProviderModel.featured).
+	// SDK stamps onto featured models (ProviderModel.featured).
 	const pickerDataForProvider = useCallback(
 		(providerId: string): ModelPickerData => {
 			const detailsById = new Map(
@@ -1958,16 +1809,9 @@ const ModelSelector = memo(function ModelSelector({
 			const models = (visibleProviderModels[providerId] ?? []).map(
 				(id) => detailsById.get(id) ?? { id, name: id },
 			);
-			return includeCloudModels
-				? {
-						options: models.map((entry) => ({
-							label: entry.name,
-							value: entry.id,
-						})),
-					}
-				: buildModelPickerData(providerId, models);
+			return buildModelPickerData(providerId, models);
 		},
-		[includeCloudModels, modelDetails, visibleProviderModels],
+		[modelDetails, visibleProviderModels],
 	);
 	useEffect(() => {
 		const selected = modelDetails[normalizedProvider]?.find(
@@ -1995,15 +1839,12 @@ const ModelSelector = memo(function ModelSelector({
 				? lastSelection.lastModelByProvider[rememberedLastProvider]
 				: undefined);
 		// Catalogs are discovery data, not validation: the bundled catalog can
-		// omit live ClinePass models, and refreshes can return partial lists.
+		// omit live models, and refreshes can return partial lists.
 		// Keep the configured model for the current provider even if absent;
 		// otherwise loading the catalog silently changes the session's model.
 		if (
 			model &&
 			(normalizedProvider === resolvedProvider ||
-				modelsForProvider.includes(model)) &&
-			(!includeCloudModels ||
-				!autoCorrectModel ||
 				modelsForProvider.includes(model))
 		) {
 			return model;
@@ -2017,26 +1858,12 @@ const ModelSelector = memo(function ModelSelector({
 		) {
 			return rememberedModel;
 		}
-		if (includeCloudModels) {
-			const fallback =
-				(localClinePass
-					? visibleProviderModels["cline-pass"]?.[0]
-					: undefined) ??
-				(Object.values(visibleProviderModels).some((ids) =>
-					ids.includes(CLINE_DEFAULT_MODEL_ID),
-				)
-					? CLINE_DEFAULT_MODEL_ID
-					: undefined);
-			if (fallback) return fallback;
-		}
 		return (
 			modelsForProvider.find((id) => pickerModelIds.has(id)) ??
 			modelsForProvider[0] ??
 			""
 		);
 	}, [
-		localClinePass,
-		includeCloudModels,
 		autoCorrectModel,
 		lastSelection.lastModelByProvider,
 		model,
@@ -2047,7 +1874,7 @@ const ModelSelector = memo(function ModelSelector({
 		resolvedProvider,
 		visibleProviderModels,
 	]);
-	// The picker can intentionally hide catalog models (the ClinePass offer
+	// The picker can intentionally hide catalog models (the offer
 	// is exactly its subscribed/free tiers), but the active model must stay
 	// visible and selectable — e.g. a hydrated session configured with a
 	// model outside the current offer or missing from the catalog. Surface it
@@ -2093,9 +1920,7 @@ const ModelSelector = memo(function ModelSelector({
 
 		async function loadCatalogAndActiveModels() {
 			try {
-				const payload = await loadProviderModelCatalog(
-					includeCloudModels ? { includeCloudModels: true } : undefined,
-				);
+				const payload = await loadProviderModelCatalog();
 				if (cancelled) {
 					return;
 				}
@@ -2112,14 +1937,11 @@ const ModelSelector = memo(function ModelSelector({
 				setReasoningCapabilitySource("catalog");
 				setEnabledProviderIds((current) => {
 					const nextProviderIds = new Set(payload.enabledProviderIds);
-					if (
-						normalizedProvider &&
-						(!includeCloudModels || !autoCorrectModel)
-					) {
+					if (normalizedProvider && !autoCorrectModel) {
 						nextProviderIds.add(normalizedProvider);
 					}
 					for (const providerId of current) {
-						if (!includeCloudModels && providerId in payload.providerModels) {
+						if (providerId in payload.providerModels) {
 							nextProviderIds.add(providerId);
 						}
 					}
@@ -2129,7 +1951,7 @@ const ModelSelector = memo(function ModelSelector({
 				if (!cancelled) setReasoningCapabilitySource("fallback");
 			}
 
-			if (includeCloudModels || !normalizedProvider || cancelled) {
+			if (!normalizedProvider || cancelled) {
 				return;
 			}
 			try {
@@ -2152,39 +1974,23 @@ const ModelSelector = memo(function ModelSelector({
 		applyProviderModels,
 		autoCorrectModel,
 		catalogRevision,
-		includeCloudModels,
 		normalizedProvider,
 	]);
 
 	useEffect(() => {
 		return subscribeToProviderModels((providerId, models) => {
 			const normalizedId = normalizeProviderId(providerId);
-			if (includeCloudModels) return;
 			applyProviderModels(normalizedId, models);
 		});
-	}, [applyProviderModels, includeCloudModels]);
+	}, [applyProviderModels]);
 
 	// The remembered selection (what new sessions default to) is only written
 	// from the explicit picker handlers below. Mirroring every provider/model
 	// prop change here would also capture passive changes — most notably
 	// opening an existing session, whose config drives these props — silently
 	// replacing the user's chosen default with whatever model that session
-	// happened to use. It also skips automatic Cloud fallbacks, so the Cloud
-	// default keeps following the local model and ClinePass subscription.
 	const rememberSelection = useCallback(
 		(providerId: string, modelId: string | undefined) => {
-			if (includeCloudModels) {
-				if (!modelId) return;
-				try {
-					writeModelSelectionStorageToWindow(
-						{ lastProvider: "cline", lastModelByProvider: { cline: modelId } },
-						"cloud",
-					);
-				} catch {
-					// Ignore localStorage persistence failures.
-				}
-				return;
-			}
 			const normalizedId = normalizeProviderId(providerId);
 			if (!normalizedId) {
 				return;
@@ -2207,23 +2013,21 @@ const ModelSelector = memo(function ModelSelector({
 				};
 			});
 		},
-		[includeCloudModels],
+		[],
 	);
 
 	useEffect(() => {
-		if (includeCloudModels) return;
 		try {
 			writeModelSelectionStorageToWindow(lastSelection);
 		} catch {
 			// Ignore localStorage persistence failures.
 		}
-	}, [includeCloudModels, lastSelection]);
+	}, [lastSelection]);
 
 	// A selection made mid-turn waits for the turn to end.
 	const [pendingSelection, setPendingSelection] =
 		useState<ModelSelectionChangedDetail | null>(null);
 	useEffect(() => {
-		if (includeCloudModels) return;
 		const handleSelectionChanged = (event: Event) => {
 			setPendingSelection(
 				(event as CustomEvent<ModelSelectionChangedDetail>).detail,
@@ -2239,7 +2043,7 @@ const ModelSelector = memo(function ModelSelector({
 				MODEL_SELECTION_CHANGED_EVENT,
 				handleSelectionChanged,
 			);
-	}, [includeCloudModels]);
+	}, []);
 	useEffect(() => {
 		if (isBusy || !pendingSelection) return;
 		setPendingSelection(null);
@@ -2254,11 +2058,7 @@ const ModelSelector = memo(function ModelSelector({
 		if (isBusy) {
 			return;
 		}
-		if (
-			!includeCloudModels &&
-			resolvedProvider &&
-			resolvedProvider !== normalizedProvider
-		) {
+		if (resolvedProvider && resolvedProvider !== normalizedProvider) {
 			onProviderChange(resolvedProvider);
 		}
 		if (autoCorrectModel && resolvedModel && resolvedModel !== model) {
@@ -2266,7 +2066,6 @@ const ModelSelector = memo(function ModelSelector({
 		}
 	}, [
 		autoCorrectModel,
-		includeCloudModels,
 		isBusy,
 		model,
 		onModelChange,
@@ -2310,7 +2109,7 @@ const ModelSelector = memo(function ModelSelector({
 				onOpenModelSettings?.();
 				return;
 			}
-			if (!includeCloudModels) onProviderChange(value);
+			onProviderChange(value);
 			const rememberedModel = lastSelection.lastModelByProvider[value];
 			const providerModelIds = visibleProviderModels[value] ?? [];
 			// Preserve live-only remembered models missing from the bundled
@@ -2331,7 +2130,6 @@ const ModelSelector = memo(function ModelSelector({
 			}
 		},
 		[
-			includeCloudModels,
 			lastSelection.lastModelByProvider,
 			model,
 			onModelChange,
@@ -2410,21 +2208,6 @@ const ModelSelector = memo(function ModelSelector({
 		/>
 	);
 
-	if (
-		includeCloudModels &&
-		reasoningCapabilitySource === "fallback" &&
-		providers.length === 0
-	) {
-		return (
-			<button
-				className="text-xs text-destructive"
-				onClick={refreshActiveProviderModels}
-				type="button"
-			>
-				Could not load cloud models. Retry
-			</button>
-		);
-	}
 	return (
 		<div className="relative min-w-0 text-sm group-data-[compact]/composer:shrink-0">
 			<button

@@ -8,9 +8,7 @@ import { isLocalHostingProvider } from "@cline/shared";
 export async function listLocalProviders(
 	manager: ProviderSettingsManager,
 ): ReturnType<typeof internalListLocalProviders> {
-	return await internalListLocalProviders(manager, {
-		isClinePassEnabled: true,
-	});
+	return await internalListLocalProviders(manager);
 }
 
 export async function listSelectableProviders(

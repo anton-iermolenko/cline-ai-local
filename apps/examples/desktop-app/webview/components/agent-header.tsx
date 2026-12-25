@@ -48,7 +48,7 @@ type AgentHeaderProps = {
 	onDeleteSession?: () => void;
 	canDeleteSession?: boolean;
 	deletingSession?: boolean;
-	/** Omit when the session has no browsable workspace (e.g. cloud runs). */
+	/** Omit when the session has no browsable workspace. */
 	onToggleFiles?: () => void;
 	filesOpen?: boolean;
 	/** Where to look up the branch's pull request for the PR menu button. */

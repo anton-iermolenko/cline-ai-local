@@ -1,10 +1,6 @@
-import { CLINE_DEFAULT_MODEL_ID, isClineProvider } from "@cline/shared/browser";
+import { CLINE_DEFAULT_MODEL_ID } from "@cline/shared/browser";
 import type { ChatSessionConfig } from "@/lib/chat-schema";
-import {
-	type ExecutionTarget,
-	readExecutionTargetFromWindow,
-	readModelSelectionStorageFromWindow,
-} from "@/lib/model-selection";
+import { readModelSelectionStorageFromWindow } from "@/lib/model-selection";
 import { normalizeProviderId } from "@/lib/provider-id";
 import {
 	LOCAL_WORKSPACE_ENVIRONMENT_ID,
@@ -43,7 +39,6 @@ export const DEFAULT_CHAT_CONFIG: ChatSessionConfig = {
 
 export function getInitialChatConfig(
 	environmentId: string,
-	options?: { executionTarget?: ExecutionTarget },
 ): ChatSessionConfig {
 	const selection = readModelSelectionStorageFromWindow();
 	const workspaceSelection = readWorkspaceSelectionFromWindow(environmentId);
@@ -70,37 +65,12 @@ export function getInitialChatConfig(
 		workspaceRoot: workspaceSelection.lastWorkspace,
 		cwd: workspaceSelection.lastWorkspace,
 	};
-	// Cloud preferences apply only to the local environment.
-	const executionTarget =
-		options?.executionTarget ??
-		(environmentId === LOCAL_WORKSPACE_ENVIRONMENT_ID
-			? readExecutionTargetFromWindow()
-			: "local");
-	if (executionTarget !== "cloud") {
-		return local;
-	}
 	return {
-		...local,
-		executionTarget: "cloud",
-		provider: DEFAULT_CHAT_CONFIG.provider,
-		model: getInitialCloudModel(provider, model),
-		workspaceRoot: "",
-		cwd: "",
+		...DEFAULT_CHAT_CONFIG,
+		environmentId,
+		provider,
+		model,
+		workspaceRoot: workspaceSelection.lastWorkspace,
+		cwd: workspaceSelection.lastWorkspace,
 	};
-}
-
-/**
- * The Cloud model picked in the model picker, else the local Cline/ClinePass
- * model. Once the cloud catalog loads, the picker replaces a model it does not
- * offer with the first ClinePass model for local ClinePass users, else the
- * Cline default.
- */
-export function getInitialCloudModel(
-	localProvider: string,
-	localModel: string,
-): string {
-	return (
-		readModelSelectionStorageFromWindow("cloud").lastModelByProvider.cline ||
-		(isClineProvider(localProvider) ? localModel : CLINE_DEFAULT_MODEL_ID)
-	);
 }

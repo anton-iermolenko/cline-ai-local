@@ -931,9 +931,7 @@ export async function runCli(): Promise<void> {
 	let goalTeam: import("./runtime/goal/team").GoalTeam | undefined;
 	try {
 		const lastUsedProviderSettings =
-			providerSettingsManager.getLastUsedProviderSettings({
-				isClinePassEnabled: true,
-			});
+			providerSettingsManager.getLastUsedProviderSettings();
 		const provider = normalizeProviderId(
 			args.provider?.trim() || lastUsedProviderSettings?.provider || "cline",
 		);

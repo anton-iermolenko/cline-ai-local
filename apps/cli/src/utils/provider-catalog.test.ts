@@ -18,15 +18,13 @@ vi.mock("@cline/core", () => {
 });
 
 describe("listLocalProviders", () => {
-	it("enables ClinePass when listing the SDK provider list", async () => {
+	it("lists the SDK provider list without extra filtering", async () => {
 		const { listLocalProviders } = await import("./provider-catalog");
 		const manager = {} as never;
 
 		await listLocalProviders(manager);
 
-		expect(mocks.listLocalProviders).toHaveBeenCalledWith(manager, {
-			isClinePassEnabled: true,
-		});
+		expect(mocks.listLocalProviders).toHaveBeenCalledWith(manager);
 	});
 });
 
