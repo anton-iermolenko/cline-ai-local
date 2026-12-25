@@ -7,7 +7,7 @@ import {
 	isClinePassLimitMessage,
 } from "@cline/llms"
 import { serializeError } from "serialize-error"
-import { CLINE_ACCOUNT_AUTH_ERROR_MESSAGE } from "../../shared/ClineAccount"
+import { CLINE_ACCOUNT_AUTH_ERROR_MESSAGE } from "./ClineAccount"
 
 export enum ClineErrorType {
 	Auth = "auth",

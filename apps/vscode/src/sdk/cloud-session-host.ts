@@ -18,7 +18,6 @@ import {
 	type CompareCheckpointResult,
 	type CoreSessionEvent,
 	type HookEventPayload,
-	type ITelemetryService,
 	type PendingPromptMutationResult,
 	type PendingPromptsDeleteInput,
 	type PendingPromptsListInput,
@@ -50,7 +49,6 @@ export interface CloudSessionHostOptions {
 	socketUrl: string
 	getAuthToken: () => Promise<string | null | undefined>
 	requestToolApproval?: (request: ToolApprovalRequest) => Promise<ToolApprovalResult>
-	telemetry?: ITelemetryService
 	onStatusChange?: (status: CloudSessionStatus) => void
 	/** Sandbox workspace root. Hosted sandboxes use /workspace. */
 	workspaceRoot?: string
@@ -145,7 +143,7 @@ export class CloudSessionHost implements SdkSessionHost {
 			displayName: "Cline for VS Code (cloud session)",
 			workspaceRoot,
 			cwd: workspaceRoot,
-			telemetry: options.telemetry,
+
 			capabilities: options.requestToolApproval ? { requestToolApproval: options.requestToolApproval } : undefined,
 			resolveConnectionHeaders: async () => {
 				const token = (await options.getAuthToken())?.trim()

@@ -37,7 +37,7 @@ export const COHORT_STATE_KEY = "cline.rollout.bundle";
 /** Version of the combined VSIX whose `next` bundle failed to activate, if any. */
 export const FAILED_VERSION_STATE_KEY =
 	"cline.rollout.nextActivationFailedVersion";
-/** Epoch ms of the previous loader activation, for launch-cadence telemetry. */
+/** Epoch ms of the previous loader activation, for launch-cadence diagnostics. */
 export const LAST_ACTIVATION_STATE_KEY = "cline.rollout.lastActivationAt";
 
 /**

@@ -3,243 +3,14 @@ import { expect } from "chai"
 import {
 	AwsBedrockSettingsSchema,
 	ClineSettingsSchema,
-	EnterpriseTelemetrySchema,
 	OpenAiCompatibleSchema,
-	PromptUploadingSchema,
 	type RemoteConfig,
 	RemoteConfigSchema,
-	S3AccessKeySettingsSchema,
 } from "../schema"
 
 describe("Remote Config Schema", () => {
-	describe("EnterpriseTelemetry", () => {
-		it("accepts an empty object", () => {
-			const result = EnterpriseTelemetrySchema.parse({})
 
-			expect(result).to.deep.equal({})
-		})
 
-		it("accepts an empty prompt uploading object", () => {
-			const result = EnterpriseTelemetrySchema.parse({
-				promptUploading: {},
-			})
-
-			expect(result.promptUploading).to.deep.equal({})
-		})
-	})
-
-	describe("S3AccessKeySettingsSchema", () => {
-		it("should accept valid S3 access key settings with required fields", () => {
-			const validSettings = {
-				bucket: "my-bucket",
-				accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-				secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-			}
-			const result = S3AccessKeySettingsSchema.parse(validSettings)
-			expect(result).to.deep.equal(validSettings)
-		})
-
-		it("should accept S3 settings with all optional fields", () => {
-			const fullSettings = {
-				bucket: "my-bucket",
-				accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-				secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-				region: "us-east-1",
-				endpoint: "https://s3.us-east-1.amazonaws.com",
-				accountId: "123456789012",
-				intervalMs: 30000,
-				maxRetries: 3,
-				batchSize: 100,
-				maxQueueSize: 1000,
-				maxFailedAgeMs: 86400000,
-				backfillEnabled: true,
-			}
-			const result = S3AccessKeySettingsSchema.parse(fullSettings)
-			expect(result).to.deep.equal(fullSettings)
-		})
-
-		it("should accept S3 settings with queue configuration fields", () => {
-			const settings = {
-				bucket: "my-bucket",
-				accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-				secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-				intervalMs: 60000,
-				maxRetries: 5,
-				batchSize: 50,
-				maxQueueSize: 500,
-				maxFailedAgeMs: 172800000,
-				backfillEnabled: false,
-			}
-			const result = S3AccessKeySettingsSchema.parse(settings)
-			expect(result.intervalMs).to.equal(60000)
-			expect(result.maxRetries).to.equal(5)
-			expect(result.batchSize).to.equal(50)
-			expect(result.maxQueueSize).to.equal(500)
-			expect(result.maxFailedAgeMs).to.equal(172800000)
-			expect(result.backfillEnabled).to.equal(false)
-		})
-
-		it("should reject S3 settings with invalid intervalMs type", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					bucket: "my-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-					intervalMs: "30000",
-				}),
-			).to.throw()
-		})
-
-		it("should reject S3 settings with invalid maxRetries type", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					bucket: "my-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-					maxRetries: "3",
-				}),
-			).to.throw()
-		})
-
-		it("should reject S3 settings with invalid backfillEnabled type", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					bucket: "my-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-					backfillEnabled: "true",
-				}),
-			).to.throw()
-		})
-
-		it("should reject S3 settings with missing bucket", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-				}),
-			).to.throw()
-		})
-
-		it("should reject S3 settings with missing accessKeyId", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					bucket: "my-bucket",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-				}),
-			).to.throw()
-		})
-
-		it("should reject S3 settings with missing secretAccessKey", () => {
-			expect(() =>
-				S3AccessKeySettingsSchema.parse({
-					bucket: "my-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-				}),
-			).to.throw()
-		})
-	})
-
-	describe("PromptUploadingSchema", () => {
-		it("should accept an empty object", () => {
-			const result = PromptUploadingSchema.parse({})
-			expect(result).to.deep.equal({})
-		})
-
-		it("should accept enabled field only", () => {
-			const result = PromptUploadingSchema.parse({ enabled: true })
-			expect(result.enabled).to.equal(true)
-		})
-
-		it("should accept enabled as false", () => {
-			const result = PromptUploadingSchema.parse({ enabled: false })
-			expect(result.enabled).to.equal(false)
-		})
-
-		it("should accept type field with s3_access_keys", () => {
-			const result = PromptUploadingSchema.parse({ type: "s3_access_keys" })
-			expect(result.type).to.equal("s3_access_keys")
-		})
-
-		it("should reject invalid type values", () => {
-			expect(() => PromptUploadingSchema.parse({ type: "invalid_type" })).to.throw()
-			expect(() => PromptUploadingSchema.parse({ type: "s3" })).to.throw()
-			expect(() => PromptUploadingSchema.parse({ type: "" })).to.throw()
-		})
-
-		it("should accept complete prompt uploading configuration", () => {
-			const fullConfig = {
-				enabled: true,
-				type: "s3_access_keys" as const,
-				s3AccessSettings: {
-					bucket: "prompt-uploads-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-					region: "us-west-2",
-					endpoint: "https://s3.us-west-2.amazonaws.com",
-					accountId: "123456789012",
-					intervalMs: 30000,
-					maxRetries: 3,
-					batchSize: 100,
-					maxQueueSize: 1000,
-					maxFailedAgeMs: 86400000,
-					backfillEnabled: true,
-				},
-			}
-			const result = PromptUploadingSchema.parse(fullConfig)
-			expect(result).to.deep.equal(fullConfig)
-			expect(result.enabled).to.equal(true)
-			expect(result.type).to.equal("s3_access_keys")
-			expect(result.s3AccessSettings?.bucket).to.equal("prompt-uploads-bucket")
-			expect(result.s3AccessSettings?.region).to.equal("us-west-2")
-			expect(result.s3AccessSettings?.intervalMs).to.equal(30000)
-			expect(result.s3AccessSettings?.maxRetries).to.equal(3)
-			expect(result.s3AccessSettings?.batchSize).to.equal(100)
-			expect(result.s3AccessSettings?.maxQueueSize).to.equal(1000)
-			expect(result.s3AccessSettings?.maxFailedAgeMs).to.equal(86400000)
-			expect(result.s3AccessSettings?.backfillEnabled).to.equal(true)
-		})
-
-		it("should accept s3AccessSettings without optional fields", () => {
-			const config = {
-				enabled: true,
-				type: "s3_access_keys" as const,
-				s3AccessSettings: {
-					bucket: "my-bucket",
-					accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-					secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-				},
-			}
-			const result = PromptUploadingSchema.parse(config)
-			expect(result.s3AccessSettings?.bucket).to.equal("my-bucket")
-			expect(result.s3AccessSettings?.region).to.be.undefined
-			expect(result.s3AccessSettings?.endpoint).to.be.undefined
-			expect(result.s3AccessSettings?.accountId).to.be.undefined
-			expect(result.s3AccessSettings?.intervalMs).to.be.undefined
-			expect(result.s3AccessSettings?.maxRetries).to.be.undefined
-			expect(result.s3AccessSettings?.batchSize).to.be.undefined
-			expect(result.s3AccessSettings?.maxQueueSize).to.be.undefined
-			expect(result.s3AccessSettings?.maxFailedAgeMs).to.be.undefined
-			expect(result.s3AccessSettings?.backfillEnabled).to.be.undefined
-		})
-
-		it("should reject s3AccessSettings with missing required fields", () => {
-			expect(() =>
-				PromptUploadingSchema.parse({
-					enabled: true,
-					s3AccessSettings: {
-						accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-						secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-					},
-				}),
-			).to.throw()
-		})
-
-		it("should reject invalid enabled type", () => {
-			expect(() => PromptUploadingSchema.parse({ enabled: "yes" })).to.throw()
-			expect(() => PromptUploadingSchema.parse({ enabled: 1 })).to.throw()
-		})
-	})
 
 	describe("OpenAiCompatibleSchema", () => {
 		it("should accept valid OpenAI compatible settings", () => {
@@ -543,7 +314,6 @@ describe("Remote Config Schema", () => {
 		it("should accept valid complete remote config", () => {
 			const validConfig: RemoteConfig = {
 				version: "v1",
-				telemetryEnabled: true,
 				kanbanEnabled: true,
 				mcpMarketplaceEnabled: true,
 				yoloModeAllowed: false,
@@ -578,12 +348,10 @@ describe("Remote Config Schema", () => {
 		it("should accept config with general settings only", () => {
 			const configWithGeneralSettings = {
 				version: "v1",
-				telemetryEnabled: false,
 				mcpMarketplaceEnabled: false,
 				yoloModeAllowed: true,
 			}
 			const result = RemoteConfigSchema.parse(configWithGeneralSettings)
-			expect(result.telemetryEnabled).to.equal(false)
 			expect(result.mcpMarketplaceEnabled).to.equal(false)
 			expect(result.yoloModeAllowed).to.equal(true)
 		})
@@ -618,14 +386,6 @@ describe("Remote Config Schema", () => {
 			expect(() => RemoteConfigSchema.parse({ version: 123 })).to.throw()
 		})
 
-		it("should reject invalid telemetry setting type", () => {
-			expect(() =>
-				RemoteConfigSchema.parse({
-					version: "v1",
-					telemetryEnabled: "yes",
-				}),
-			).to.throw()
-		})
 
 		it("should allow undefined optional provider settings", () => {
 			const config = {
@@ -638,27 +398,11 @@ describe("Remote Config Schema", () => {
 		it("should handle complete config with all fields", () => {
 			const config = {
 				version: "v1",
-				telemetryEnabled: true,
 				kanbanEnabled: true,
 				mcpMarketplaceEnabled: false,
 				blockPersonalRemoteMCPServers: true,
 				allowedMCPServers: [{ id: "https://github.com/mcp/filesystem" }, { id: "https://github.com/mcp/github" }],
 				yoloModeAllowed: true,
-				openTelemetryEnabled: true,
-				openTelemetryMetricsExporter: "otlp",
-				openTelemetryLogsExporter: "otlp",
-				openTelemetryOtlpProtocol: "http/json",
-				openTelemetryOtlpEndpoint: "http://localhost:4318",
-				openTelemetryOtlpMetricsProtocol: "http/json",
-				openTelemetryOtlpMetricsEndpoint: "http://localhost:4318/v1/metrics",
-				openTelemetryOtlpLogsProtocol: "http/json",
-				openTelemetryOtlpLogsEndpoint: "http://localhost:4318/v1/logs",
-				openTelemetryMetricExportInterval: 60000,
-				openTelemetryOtlpInsecure: false,
-				openTelemetryLogBatchSize: 512,
-				openTelemetryLogBatchTimeout: 5000,
-				openTelemetryLogMaxQueueSize: 2048,
-				openTelemetryOtlpHeaders: { test: "string" },
 				globalRules: [
 					{
 						alwaysEnabled: true,
@@ -756,24 +500,11 @@ describe("Remote Config Schema", () => {
 						baseUrl: "https://example.cline.bot",
 					},
 				},
-				enterpriseTelemetry: {
-					promptUploading: {
-						enabled: true,
-						type: "s3_access_keys",
-						s3AccessSettings: {
-							bucket: "enterprise-prompts",
-							accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-							secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-							region: "us-east-1",
-						},
-					},
-				},
 			}
 			const result = RemoteConfigSchema.parse(config)
 
 			// Verify all top-level fields
 			expect(result.version).to.equal("v1")
-			expect(result.telemetryEnabled).to.equal(true)
 			expect(result.yoloModeAllowed).to.equal(true)
 			expect(result.kanbanEnabled).to.equal(true)
 
@@ -816,21 +547,6 @@ describe("Remote Config Schema", () => {
 			expect(result.providerSettings?.Anthropic?.baseUrl).to.equal("https://example.cline.bot")
 
 			// Verify OpenTelemetry settings
-			expect(result.openTelemetryEnabled).to.equal(true)
-			expect(result.openTelemetryMetricsExporter).to.equal("otlp")
-			expect(result.openTelemetryLogsExporter).to.equal("otlp")
-			expect(result.openTelemetryOtlpProtocol).to.equal("http/json")
-			expect(result.openTelemetryOtlpEndpoint).to.equal("http://localhost:4318")
-			expect(result.openTelemetryOtlpMetricsProtocol).to.equal("http/json")
-			expect(result.openTelemetryOtlpMetricsEndpoint).to.equal("http://localhost:4318/v1/metrics")
-			expect(result.openTelemetryOtlpLogsProtocol).to.equal("http/json")
-			expect(result.openTelemetryOtlpLogsEndpoint).to.equal("http://localhost:4318/v1/logs")
-			expect(result.openTelemetryMetricExportInterval).to.equal(60000)
-			expect(result.openTelemetryOtlpInsecure).to.equal(false)
-			expect(result.openTelemetryLogBatchSize).to.equal(512)
-			expect(result.openTelemetryLogBatchTimeout).to.equal(5000)
-			expect(result.openTelemetryLogMaxQueueSize).to.equal(2048)
-			expect(result.openTelemetryOtlpHeaders).to.deep.equal({ test: "string" })
 
 			// Verify Global Instructions settings
 			expect(result.globalRules).to.have.lengthOf(2)
@@ -849,11 +565,6 @@ describe("Remote Config Schema", () => {
 			expect(result.globalSkills?.[0].alwaysEnabled).to.equal(true)
 			expect(result.globalSkills?.[0].name).to.equal("company-standards.md")
 			expect(result.globalSkills?.[0].contents).to.include("Company Standards")
-
-			expect(result.enterpriseTelemetry?.promptUploading?.enabled).to.equal(true)
-			expect(result.enterpriseTelemetry?.promptUploading?.type).to.equal("s3_access_keys")
-			expect(result.enterpriseTelemetry?.promptUploading?.s3AccessSettings?.bucket).to.equal("enterprise-prompts")
-			expect(result.enterpriseTelemetry?.promptUploading?.s3AccessSettings?.region).to.equal("us-east-1")
 		})
 	})
 
@@ -861,7 +572,6 @@ describe("Remote Config Schema", () => {
 		it("should properly infer RemoteConfig type", () => {
 			const config: RemoteConfig = {
 				version: "v1",
-				telemetryEnabled: true,
 			}
 			// TypeScript compilation will fail if type inference is wrong
 			expect(config.version).to.be.a("string")
@@ -872,7 +582,6 @@ describe("Remote Config Schema", () => {
 				version: "v1",
 				// All other fields are optional and can be undefined
 			}
-			expect(config.telemetryEnabled).to.be.undefined
 			expect(config.providerSettings).to.be.undefined
 		})
 	})

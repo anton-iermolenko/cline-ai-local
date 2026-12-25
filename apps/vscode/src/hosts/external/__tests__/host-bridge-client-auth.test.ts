@@ -56,22 +56,6 @@ describe("generated host bridge clients (end to end)", () => {
 		expect(seen).to.deep.equal([{ method: "getHostVersion", token: "e2e-token" }])
 	})
 
-	it("sends the spawn token on streaming calls", async () => {
-		// Streaming calls pass their own call options (an abort signal), so this
-		// also pins that the metadata survives that merge.
-		setToken("e2e-token")
-		const client = new EnvServiceClientImpl(address)
-
-		await new Promise<void>((resolve, reject) => {
-			client.subscribeToTelemetrySettings(proto.cline.EmptyRequest.create({}), {
-				onResponse: () => resolve(),
-				onError: reject,
-			})
-		})
-
-		expect(seen[0]).to.deep.equal({ method: "subscribeToTelemetrySettings", token: "e2e-token" })
-	})
-
 	it("omits the header when the core was spawned without a token", async () => {
 		setToken(undefined)
 

@@ -6,7 +6,6 @@ import {
 	installOpenTuiNativeVariants,
 } from "../../../cli/script/compile-binary";
 import { runtimeDefineArgs } from "./runtime-define-args";
-import { telemetryDefineArgs } from "./telemetry-define-args";
 
 // The desktop app ships two runtime artifacts and no app-specific executable:
 //
@@ -92,10 +91,6 @@ const compileDesktopCli = async (
 };
 
 const bundleDesktopBackend = async (): Promise<void> => {
-	// Telemetry config must be inlined into the bundle: a packaged app launched
-	// from Finder/the Dock has no OTEL_* env at runtime, so without this the
-	// backend silently ships with telemetry disabled. Verify with
-	// `BUN_BE_BUN=1 cline-cli run <bundle> --telemetry-selfcheck`.
 	// The script runner does not mount the CLI's bunfs. Ship the same runtime
 	// artifact beside the backend, just as npm and VS Code hosts do.
 	const runtime = `${APP_ROOT}/${BIN_DIR}/desktop-backend/plugin-runtime`;
@@ -103,7 +98,7 @@ const bundleDesktopBackend = async (): Promise<void> => {
 	cpSync(`${REPO_ROOT}/sdk/packages/core/dist/plugin-runtime`, runtime, {
 		recursive: true,
 	});
-	const defines = [...telemetryDefineArgs(), ...runtimeDefineArgs()];
+	const defines = runtimeDefineArgs();
 	await $`bun build ./sidecar/index.ts --target bun --minify ${defines} --outfile ${DESKTOP_BACKEND_BUNDLE}`;
 };
 

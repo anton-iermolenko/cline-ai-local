@@ -83,7 +83,7 @@ describe("desktop observability", () => {
 		});
 		expect(mocks.captureExtensionActivated).toHaveBeenCalledWith(telemetry);
 		expect(mocks.setSdkLogger).toHaveBeenCalledWith(logger);
-		expect(observability.telemetryUser).toEqual({
+		expect(observability.userContext).toEqual({
 			distinctId: "account-1",
 			accountId: "account-1",
 			email: undefined,

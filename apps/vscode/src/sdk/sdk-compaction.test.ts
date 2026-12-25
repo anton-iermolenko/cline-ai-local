@@ -22,7 +22,7 @@ const baseConfig = {
 	knownModels: { claude: { id: "claude", maxInputTokens: 200_000 } },
 	compaction: undefined,
 	logger: undefined,
-	telemetry: undefined,
+
 	systemPrompt: "Exact active system prompt",
 } as unknown as Parameters<typeof compactSessionMessages>[0]["config"]
 

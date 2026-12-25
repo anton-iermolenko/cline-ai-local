@@ -13,7 +13,7 @@
 //      shape) so History, the home screen and the running-now strip list cloud
 //      tasks next to local ones.
 
-import type { ITelemetryService, SessionAccumulatedUsage, SessionHistoryRecord, StartSessionInput } from "@cline/core"
+import type { SessionAccumulatedUsage, SessionHistoryRecord, StartSessionInput } from "@cline/core"
 import { CloudCreationUnconfirmedError, type CloudModel } from "@cline/core/cloud"
 import type { MessageWithMetadata as SdkMessage } from "@cline/llms"
 import { CLINE_DEFAULT_MODEL_ID, type ToolApprovalRequest, type ToolApprovalResult } from "@cline/shared"
@@ -41,7 +41,6 @@ import {
 	type CloudSessionsService,
 	isCloudSessionExpired,
 } from "@/services/cloud/CloudSessionsService"
-import { ClineError } from "@/services/error/ClineError"
 import { Logger } from "@/shared/services/Logger"
 import { PendingStartJournal, type PendingStartRecord } from "./cloud-pending-starts"
 import { CloudSessionHost } from "./cloud-session-host"
@@ -53,6 +52,7 @@ import { sdkMessagesToDisplayClineMessages, sessionHistoryRecordToHistoryItem } 
 import type { SdkSessionHost } from "./session-host"
 import { createTaskProxy, type TaskProxy } from "./task-proxy"
 
+import { ClineError } from "@shared/ClineError"
 const LIST_CACHE_TTL_MS = 10_000
 const ACTIVE_POLL_INTERVAL_MS = 15_000
 const IDLE_CONNECTION_TTL_MS = 5 * 60_000
@@ -189,7 +189,6 @@ export interface SdkCloudSessionCoordinatorOptions {
 	showChatView: () => Promise<void>
 	invalidateHistoryCache: () => void
 	resolveContextMentions: (text: string) => Promise<string>
-	telemetry?: ITelemetryService
 	/**
 	 * Where this extension host records sandboxes it is still starting (one file
 	 * per host, so concurrent windows never overwrite each other's records), so
@@ -786,7 +785,7 @@ export class SdkCloudSessionCoordinator {
 					socketUrl: this.options.cloudSessions.sessionSocketUrl(sessionId),
 					getAuthToken: this.options.getAuthToken,
 					requestToolApproval: this.options.requestToolApproval,
-					telemetry: this.options.telemetry,
+
 					restoreConfig: () => this.cloudSessionConfig(record.metadata.modelId ?? this.nextCloudModelId()),
 					onStatusChange: (status) => {
 						// A replaced account entry must never receive its predecessor's events.

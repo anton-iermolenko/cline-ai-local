@@ -1,5 +1,4 @@
 import {
-	captureProviderConfigured,
 	getLocalProviderModels,
 	isLocalOnlyProvidersEnabledGlobally,
 	getProviderConfigFields,
@@ -26,7 +25,6 @@ import {
 import open from "../../../utils/open";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
 import { listSelectableProviders } from "../../../utils/provider-catalog";
-import { getCliTelemetryService } from "../../../utils/telemetry";
 import {
 	loadCurrentUserPlanFromProviderSettings,
 	loadIndividualSubscriptionPlansFromProviderSettings,
@@ -432,7 +430,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				setStatus: setDeviceStatus,
 				setError: setDeviceError,
 				onComplete: handleAuthComplete,
-				telemetry: getCliTelemetryService(),
+
 			});
 		},
 		[providerSettingsManager, handleAuthComplete],
@@ -458,7 +456,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				setAuthUrl,
 				setError: setAuthError,
 				onComplete: handleAuthComplete,
-				telemetry: getCliTelemetryService(),
+
 			});
 		},
 		[
@@ -659,9 +657,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 					: undefined,
 				sap: hasSapFields ? resolveProviderConfigSap(byoValues) : undefined,
 			});
-			// Emit a single `user.provider_configured` event mirroring the
-			// `{ provider }` payload shape used by the auth funnel after saving succeeds.
-			captureProviderConfigured(getCliTelemetryService(), activeProviderId);
 			transitionToModelPicker(activeProviderId);
 		} catch (error) {
 			setProviderSaveError(

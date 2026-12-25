@@ -404,7 +404,7 @@ function makeCoordinator(input: Partial<MakeCoordinatorInput> = {}) {
 		knownModels: undefined,
 		compaction: undefined,
 		logger: undefined,
-		telemetry: undefined,
+
 		systemPrompt: "Coordinator active system prompt",
 		sessionId: undefined as string | undefined,
 	}

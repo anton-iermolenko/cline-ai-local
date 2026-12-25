@@ -39,7 +39,6 @@ import {
 	type PullRequestStatus,
 	summarizeChecks,
 } from "@/lib/pull-request";
-import { trackPullRequestEvent } from "@/lib/pull-request-telemetry";
 import { cn } from "@/lib/utils";
 
 type PullRequest = NonNullable<PullRequestStatus["pullRequest"]>;
@@ -119,7 +118,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 			return;
 		if (data?.pullRequest || data?.createUrl) {
 			hasReportedShown.current = true;
-			trackPullRequestEvent("shown", data);
 		}
 	}, [data]);
 
@@ -276,7 +274,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 						<DropdownMenuSeparator />
 						<DropdownMenuItem
 							onSelect={() => {
-								trackPullRequestEvent("open_clicked", data);
 								void open(pr.url);
 							}}
 						>
@@ -287,7 +284,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 						{pr.checks.length > 0 ? (
 							<DropdownMenuSub
 								onOpenChange={(isOpen) => {
-									if (isOpen) trackPullRequestEvent("checks_expanded", data);
 								}}
 							>
 								<DropdownMenuSubTrigger>
@@ -313,7 +309,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 													key={`${check.name}:${index}`}
 													onSelect={() => {
 														if (!check.url) return;
-														trackPullRequestEvent("check_clicked", data);
 														void open(check.url);
 													}}
 												>
@@ -359,7 +354,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 						</p>
 						<DropdownMenuItem
 							onSelect={() => {
-								trackPullRequestEvent("create_clicked", data);
 								if (data.createUrl) void open(data.createUrl);
 							}}
 							title="Open GitHub’s comparison form for this branch. Push your commits before submitting."
@@ -382,7 +376,6 @@ function WorkspacePullRequestMenu({ cwd }: { cwd: string }) {
 					onSelect={(event) => {
 						// Stay open so the refreshed status replaces the stale one in place.
 						event.preventDefault();
-						trackPullRequestEvent("refresh_clicked", data);
 						refresh.current();
 					}}
 				>

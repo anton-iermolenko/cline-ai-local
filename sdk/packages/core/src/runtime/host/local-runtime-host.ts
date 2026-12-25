@@ -7,9 +7,7 @@ import {
 	type AgentEvent,
 	type AgentResult,
 	type BasicLogger,
-	captureSdkError,
 	createSessionId,
-	type ITelemetryService,
 	isLikelyAuthError,
 	normalizeUserInput,
 } from "@cline/shared";
@@ -29,7 +27,6 @@ import type {
 	McpResourceReadResult,
 	McpToolCallResult,
 } from "../../extensions/mcp";
-import { defaultMcpToolNameTransform } from "../../extensions/mcp/name-transform";
 import {
 	formatSessionPluginIssue,
 	isPluginCommand,
@@ -42,7 +39,6 @@ import {
 import { cleanupStaleDetachedCommandLogs } from "../../extensions/tools/executors/bash";
 import type { TeamEvent } from "../../extensions/tools/team";
 import type { HookEventPayload } from "../../hooks";
-import { buildTelemetryAgentIdentity } from "../../services/agent-events";
 import { resolveWorkspacePath } from "../../services/config";
 import { prepareLocalRuntimeBootstrap } from "../../services/local-runtime-bootstrap";
 import {
@@ -57,21 +53,7 @@ import {
 	withLatestAssistantTurnMetadata,
 } from "../../services/session-data";
 import { readImportedFromMetadata } from "../../services/session-import/service";
-import {
-	emitMentionTelemetry,
-	emitSessionCreationTelemetry,
-} from "../../services/session-telemetry";
 import { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
-import {
-	captureAgentCreated,
-	captureAgentTeamCreated,
-	captureConversationTurnEvent,
-	captureModeSwitch,
-	captureTaskCompleted,
-	captureToolUsage,
-} from "../../services/telemetry/core-events";
-import { resolveCoreDistinctId } from "../../services/telemetry/distinct-id";
-import { classifyBumpText } from "../../services/telemetry/stall-signals";
 import {
 	accumulateUsageTotals,
 	createInitialAccumulatedUsage,
@@ -182,7 +164,6 @@ let detachedCommandLogRecovery: Promise<void> | undefined;
 
 function recoverDetachedCommandLogsOnce(
 	logger?: BasicLogger,
-	telemetry?: ITelemetryService,
 ): void {
 	if (detachedCommandLogRecovery) return;
 	detachedCommandLogRecovery = cleanupStaleDetachedCommandLogs()
@@ -190,13 +171,6 @@ function recoverDetachedCommandLogsOnce(
 		.catch((error) => {
 			detachedCommandLogRecovery = undefined;
 			logger?.error?.("Detached command log recovery failed", { error });
-			captureSdkError(telemetry, {
-				component: "core",
-				operation: "command.detached_log_recovery",
-				error,
-				severity: "warn",
-				handled: true,
-			});
 		});
 }
 
@@ -272,7 +246,6 @@ export interface LocalRuntimeHostOptions {
 	toolPolicies?: AgentConfig["toolPolicies"];
 	providerSettingsManager?: ProviderSettingsManager;
 	oauthTokenManager?: RuntimeOAuthTokenManager;
-	telemetry?: ITelemetryService;
 	logger?: BasicLogger;
 	/**
 	 * Default custom `fetch` implementation threaded into every
@@ -304,7 +277,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 	private readonly defaultToolPolicies?: AgentConfig["toolPolicies"];
 	private readonly providerSettingsManager: ProviderSettingsManager;
 	private readonly oauthTokenManager: RuntimeOAuthTokenManager;
-	private readonly defaultTelemetry?: ITelemetryService;
 	private readonly distinctId: string;
 	private readonly defaultLogger?: BasicLogger;
 	private readonly defaultFetch?: typeof fetch;
@@ -328,7 +300,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 	constructor(options: LocalRuntimeHostOptions) {
 		const homeDir = homedir();
 		if (homeDir) setHomeDirIfUnset(homeDir);
-		const distinctId = resolveCoreDistinctId(options.distinctId);
+		const distinctId = options.distinctId ?? "";
 		this.distinctId = distinctId;
 		this.sessionService = options.sessionService;
 		this.runtimeBuilder = options.runtimeBuilder ?? new DefaultRuntimeBuilder();
@@ -345,13 +317,12 @@ export class LocalRuntimeHost implements RuntimeHost {
 			options.oauthTokenManager ??
 			new RuntimeOAuthTokenManager({
 				providerSettingsManager: this.providerSettingsManager,
-				telemetry: options.telemetry,
+
 			});
-		this.defaultTelemetry = options.telemetry;
 		this.defaultLogger = options.logger;
 		this.pluginCommandManager = new PluginCommandManager({
 			logger: options.logger,
-			telemetry: options.telemetry,
+
 		});
 		this.pluginCommands = {
 			list: async (target) => {
@@ -396,27 +367,13 @@ export class LocalRuntimeHost implements RuntimeHost {
 							.getExtensionRegistry()
 							.commands.filter(isPluginCommand),
 						input.prompt,
-						{
-							telemetry: session.config.telemetry ?? this.defaultTelemetry,
-							sessionId: session.sessionId,
-							modelId: session.config.modelId,
-							provider: session.config.providerId,
-							agentIdentity: this.getSessionAgentTelemetryIdentity(session),
-						},
 					),
 				);
 			},
 		};
-		// A caller-owned telemetry service may already be identified to an
-		// authenticated account (the long-lived Hub daemon is one example).
-		// Only replace that identity when the caller explicitly supplied the
-		// runtime distinct id. ClineCore always does so through host.ts.
-		if (options.distinctId !== undefined) {
-			this.defaultTelemetry?.setDistinctId(distinctId);
-		}
 		this.defaultFetch = options.fetch;
 		this.connectorsRequest = options.connectorsRequest;
-		recoverDetachedCommandLogsOnce(this.defaultLogger, this.defaultTelemetry);
+		recoverDetachedCommandLogsOnce(this.defaultLogger);
 
 		this.pendingPromptsController = new PendingPromptsController({
 			getSession: (sid) => this.sessions.get(sid),
@@ -454,18 +411,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 							error,
 						},
 					);
-					captureSdkError(session?.config.telemetry ?? this.defaultTelemetry, {
-						component: "core",
-						operation: "session.persist_messages_on_agent_event",
-						error,
-						severity: "warn",
-						handled: true,
-						context: {
-							sessionId: sid,
-							providerId: session?.config.providerId,
-							modelId: session?.config.modelId,
-						},
-					});
 				});
 			},
 			enqueuePendingPrompt: (sid, entry) =>
@@ -671,10 +616,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			inputLocalConfig?.extensionContext?.logger ?? inputLocalConfig?.logger;
 		const pluginEventFallbackAutomation =
 			inputLocalConfig?.extensionContext?.automation;
-		const pluginEventFallbackTelemetry =
-			inputLocalConfig?.extensionContext?.telemetry ??
-			inputLocalConfig?.telemetry ??
-			this.defaultTelemetry;
 		let bootstrap!: Awaited<ReturnType<typeof prepareLocalRuntimeBootstrap>>;
 		// Plugin setup runs while the session bootstraps (in worker mode), before
 		// the session is registered. Prompts it sends to the session would find
@@ -712,7 +653,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 			sessionId,
 			sessionOrigin,
 			providerSettingsManager: this.providerSettingsManager,
-			defaultTelemetry: this.defaultTelemetry,
+
 			defaultLogger: this.defaultLogger,
 			defaultCapabilities: capabilities,
 			defaultToolPolicies: this.defaultToolPolicies,
@@ -735,7 +676,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 					sessionId,
 					event,
 					pluginEventFallbackAutomation,
-					pluginEventFallbackTelemetry,
 				);
 			},
 			onPluginIssue: (issue) => {
@@ -910,18 +850,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 						"Failed to persist session compaction state",
 						{ sessionId: activeSession.sessionId, error },
 					);
-					captureSdkError(configWithProvider.telemetry, {
-						component: "core",
-						operation: "session.persist_compaction_state",
-						severity: "warn",
-						handled: true,
-						error,
-						context: {
-							sessionId: activeSession.sessionId,
-							providerId: configWithProvider.providerId,
-							modelId: configWithProvider.modelId,
-						},
-					});
 				}
 			},
 		});
@@ -978,7 +906,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 						}
 					}
 				: undefined,
-			telemetry: configWithProvider.telemetry,
+
 			onConsecutiveMistakeLimitReached:
 				configWithProvider.onConsecutiveMistakeLimitReached,
 			completionPolicy: runtime.completionPolicy,
@@ -1020,18 +948,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 						"Failed to persist session messages after assistant response",
 						{ sessionId, error },
 					);
-					captureSdkError(configWithProvider.telemetry, {
-						component: "core",
-						operation: "session.persist_messages_after_assistant_response",
-						error,
-						severity: "warn",
-						handled: true,
-						context: {
-							sessionId,
-							providerId: configWithProvider.providerId,
-							modelId: configWithProvider.modelId,
-						},
-					});
 				}
 			},
 		};
@@ -1040,37 +956,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			agent.subscribeEvents(agentConfig.onEvent);
 		}
 		runtime.registerLeadAgent?.(agent);
-		const rootAgentIdentity = buildTelemetryAgentIdentity({
-			agentId: agent.getAgentId(),
-			conversationId: agent.getConversationId(),
-			teamId: runtime.teamRuntime?.getTeamId(),
-			teamName: runtime.teamRuntime?.getTeamName(),
-			teamRole: runtime.teamRuntime ? "lead" : undefined,
-		});
-		emitSessionCreationTelemetry(
-			configWithProvider,
-			sessionId,
-			wasSessionIdRequested,
-			workspacePath,
-			rootAgentIdentity,
-		);
-		if (rootAgentIdentity) {
-			captureAgentCreated(configWithProvider.telemetry, {
-				ulid: sessionId,
-				modelId: configWithProvider.modelId,
-				provider: configWithProvider.providerId,
-				...rootAgentIdentity,
-			});
-		}
-		if (runtime.teamRuntime) {
-			captureAgentTeamCreated(configWithProvider.telemetry, {
-				ulid: sessionId,
-				teamId: runtime.teamRuntime.getTeamId(),
-				teamName: runtime.teamRuntime.getTeamName(),
-				leadAgentId: agent.getAgentId(),
-				restoredFromPersistence: runtime.teamRestoredFromPersistence === true,
-			});
-		}
 
 		const active: ActiveSession = {
 			sessionId,
@@ -1132,7 +1017,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 				sessionId,
 				event,
 				pluginEventFallbackAutomation,
-				pluginEventFallbackTelemetry,
 			);
 		}
 		if (resumedArtifacts) {
@@ -1158,18 +1042,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 					"Failed to persist seeded session messages at start",
 					{ sessionId, error },
 				);
-				captureSdkError(active.config.telemetry, {
-					component: "core",
-					operation: "session.persist_seeded_messages",
-					error,
-					severity: "warn",
-					handled: true,
-					context: {
-						sessionId,
-						providerId: active.config.providerId,
-						modelId: active.config.modelId,
-					},
-				});
 			}
 		}
 		this.emitStatus(sessionId, active.status);
@@ -1192,18 +1064,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			if (active.interactive && active.aborting) {
 				result = await this.completeAbortedInteractiveTurn(active);
 			} else {
-				captureSdkError(active.config.telemetry, {
-					component: "core",
-					operation: "session.start",
-					error,
-					severity: "error",
-					handled: false,
-					context: {
-						sessionId: active.sessionId,
-						providerId: active.config.providerId,
-						modelId: active.config.modelId,
-					},
-				});
 				try {
 					await this.failSession(active);
 				} catch (cleanupError) {
@@ -1235,7 +1095,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 	): Promise<RestoreSessionResult> {
 		return this.sessionVersioning.restoreCheckpoint({
 			...input,
-			telemetry: this.defaultTelemetry,
+
 			getSession: (sessionId) => this.getSession(sessionId),
 			readMessages: (sessionId) => this.readSessionMessages(sessionId),
 			readCompactionState: (sessionId) =>
@@ -1270,37 +1130,11 @@ export class LocalRuntimeHost implements RuntimeHost {
 
 	async runTurn(input: SendSessionInput): Promise<AgentResult | undefined> {
 		const session = this.getSessionOrThrow(input.sessionId);
-		// Only the input the queue drain replays carries this marker; any
-		// other input during a queued run is fresh user input.
-		const replayingQueuedPrompt = session.replayingQueuedPrompt === true;
 		session.replayingQueuedPrompt = false;
 		const canStartRun = session.agent.canStartRun();
 		const delivery =
 			input.delivery ??
 			(session.interactive && !canStartRun ? ("queue" as const) : undefined);
-		session.config.telemetry?.capture({
-			event: "session.input_sent",
-			properties: {
-				sessionId: input.sessionId,
-				promptLength: input.prompt.length,
-				userImageCount: input.userImages?.length ?? 0,
-				userFileCount: input.userFiles?.length ?? 0,
-				delivery: delivery ?? "immediate",
-				// A prompt sent into a busy run, or right after one ended, is how
-				// users react to a stall; agent.run-finished carries the run's side.
-				// A queued prompt replayed by the drain was labelled when the user
-				// sent it, so its replay carries no stall fields.
-				...(replayingQueuedPrompt
-					? {}
-					: {
-							agentBusy: !canStartRun,
-							bumpKind: classifyBumpText(input.prompt),
-							...(session.lastTurnEndedAt === undefined
-								? {}
-								: { msSinceTurnEnd: Date.now() - session.lastTurnEndedAt }),
-						}),
-			},
-		});
 		if (delivery === "queue" || delivery === "steer") {
 			this.pendingPromptsController.enqueue(input.sessionId, {
 				prompt: input.prompt,
@@ -1340,18 +1174,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			if (session.interactive && session.aborting) {
 				return await this.completeAbortedInteractiveTurn(session);
 			}
-			captureSdkError(session.config.telemetry, {
-				component: "core",
-				operation: "session.submit",
-				error,
-				severity: "error",
-				handled: false,
-				context: {
-					sessionId: session.sessionId,
-					providerId: session.config.providerId,
-					modelId: session.config.modelId,
-				},
-			});
 			await this.failSession(session);
 			throw error;
 		}
@@ -1370,10 +1192,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 	async abort(sessionId: string, reason?: unknown): Promise<void> {
 		const session = this.sessions.get(sessionId);
 		if (!session) return;
-		session.config.telemetry?.capture({
-			event: "session.aborted",
-			properties: { sessionId },
-		});
 		// Aborting a user-initiated turn leaves pendingPrompts untouched:
 		// clearing here would silently destroy prompts the user already typed
 		// and queued — they drain once the abort completes. Aborting a
@@ -1420,24 +1238,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 		request: McpAppToolCallRequest,
 	): Promise<McpToolCallResult> {
 		const mcpApps = this.requireMcpApps(sessionId);
-		const config = this.getSessionOrThrow(sessionId).config;
-		let success = false;
-		try {
-			const result = await mcpApps.callTool(request);
-			success = true;
-			return result;
-		} finally {
-			captureToolUsage(config.telemetry ?? this.defaultTelemetry, {
-				ulid: sessionId,
-				tool: defaultMcpToolNameTransform({
-					serverName: request.serverName,
-					toolName: request.toolName,
-				}),
-				success,
-				modelId: config.modelId,
-				provider: config.providerId,
-			});
-		}
+		return await mcpApps.callTool(request);
 	}
 
 	private requireMcpApps(sessionId: string): McpAppsRuntime {
@@ -1466,10 +1267,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 	async stopSession(sessionId: string): Promise<void> {
 		const session = this.sessions.get(sessionId);
 		if (!session) return;
-		session.config.telemetry?.capture({
-			event: "session.stopped",
-			properties: { sessionId },
-		});
 		if (session.interactive && !isNonTerminalSessionStatus(session.status)) {
 			await this.releaseSessionRuntime(session, "session_stop");
 			return;
@@ -2176,18 +1973,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 					"Failed to persist session messages after abort",
 					{ sessionId: session.sessionId, error },
 				);
-				captureSdkError(session.config.telemetry, {
-					component: "core",
-					operation: "session.persist_messages_after_abort",
-					error,
-					severity: "warn",
-					handled: true,
-					context: {
-						sessionId: session.sessionId,
-						providerId: session.config.providerId,
-						modelId: session.config.modelId,
-					},
-				});
 			}
 		}
 		this.eventBridge.dispatchAgentEvent(session.sessionId, session.config, {
@@ -2241,20 +2026,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 		session.turnAggregateUsageBaseline = aggregateUsageBaseline;
 		session.turnPrimaryUsage = createInitialAccumulatedUsage();
 		session.turnUsageByAgent = new Map<string, SessionAccumulatedUsage>();
-
-		captureModeSwitch(
-			session.config.telemetry,
-			session.sessionId,
-			session.config.mode,
-		);
-		captureConversationTurnEvent(session.config.telemetry, {
-			ulid: session.sessionId,
-			provider: session.config.providerId,
-			model: session.config.modelId,
-			source: "user",
-			mode: session.config.mode,
-			...this.getSessionAgentTelemetryIdentity(session),
-		});
 
 		try {
 			const runFn = () => {
@@ -2317,18 +2088,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			this.observeTaskCompletionTool(session, result);
 			return result;
 		} catch (error) {
-			captureSdkError(session.config.telemetry, {
-				component: "core",
-				operation: "session.turn",
-				error,
-				severity: "error",
-				handled: false,
-				context: {
-					sessionId: session.sessionId,
-					providerId: session.config.providerId,
-					modelId: session.config.modelId,
-				},
-			});
 			try {
 				await this.invoke<void>(
 					"persistSessionMessages",
@@ -2354,7 +2113,7 @@ export class LocalRuntimeHost implements RuntimeHost {
 	}
 
 	/**
-	 * Anchor `task.completed` telemetry to the assistant's explicit
+	 * Anchor `task.completed` diagnostics to the assistant's explicit
 	 * completion declaration. We emit at most once per session, the moment
 	 * a successful `submit_and_exit` tool call is observed in the run
 	 * result. This is the SDK analog of original Cline's
@@ -2381,15 +2140,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 		if (!completedWithSubmitAndExit) return;
 		session.submitAndExitObserved = true;
 		session.taskCompletedEmitted = true;
-		captureTaskCompleted(session.config.telemetry, {
-			ulid: session.sessionId,
-			provider: session.config.providerId,
-			model: session.config.modelId,
-			mode: session.config.mode,
-			durationMs: Date.now() - Date.parse(session.startedAt),
-			source: "submit_and_exit",
-			...this.getSessionAgentTelemetryIdentity(session),
-		});
 	}
 
 	/**
@@ -2429,15 +2179,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			: finalStatus === "completed";
 		if (!completedCleanly) return;
 		session.taskCompletedEmitted = true;
-		captureTaskCompleted(session.config.telemetry, {
-			ulid: session.sessionId,
-			provider: session.config.providerId,
-			model: session.config.modelId,
-			mode: session.config.mode,
-			durationMs: Date.now() - Date.parse(session.startedAt),
-			source: "shutdown",
-			...this.getSessionAgentTelemetryIdentity(session),
-		});
 	}
 
 	private async prepareTurnInput(
@@ -2466,7 +2207,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			normalizedPrompt,
 			mentionBaseDir,
 		);
-		emitMentionTelemetry(session.config.telemetry, enriched);
 
 		const prompt = formatModePrompt(
 			enriched.prompt,
@@ -2674,21 +2414,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 				error,
 				severity: "warn",
 			});
-			captureSdkError(session.config.telemetry, {
-				component: "core",
-				operation: "session.shutdown_cleanup",
-				error,
-				severity: "warn",
-				handled: true,
-				context: {
-					sessionId: session.sessionId,
-					stage,
-					status: input.status,
-					shutdownReason: input.shutdownReason,
-					providerId: session.config.providerId,
-					modelId: session.config.modelId,
-				},
-			});
 		};
 
 		if (session.artifacts) {
@@ -2748,20 +2473,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 				stage,
 				error,
 				severity: "warn",
-			});
-			captureSdkError(session.config.telemetry, {
-				component: "core",
-				operation: "session.runtime_cleanup",
-				error,
-				severity: "warn",
-				handled: true,
-				context: {
-					sessionId: session.sessionId,
-					stage,
-					reason,
-					providerId: session.config.providerId,
-					modelId: session.config.modelId,
-				},
 			});
 		};
 
@@ -2909,17 +2620,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 		const session = this.sessions.get(sessionId);
 		if (!session) {
 			const error = new SessionNotFoundError(sessionId);
-			captureSdkError(this.defaultTelemetry, {
-				component: "core",
-				operation: "session.active_lookup",
-				error,
-				severity: "warn",
-				handled: true,
-				context: {
-					sessionId,
-					activeSessionCount: this.sessions.size,
-				},
-			});
 			throw error;
 		}
 		return session;
@@ -2932,16 +2632,6 @@ export class LocalRuntimeHost implements RuntimeHost {
 			.filter((p) => p.length > 0)
 			.map((p) => (isAbsolute(p) ? p : resolve(cwd, p)));
 		return Array.from(new Set(resolved));
-	}
-
-	private getSessionAgentTelemetryIdentity(session: ActiveSession) {
-		return buildTelemetryAgentIdentity({
-			agentId: session.agent.getAgentId(),
-			conversationId: session.agent.getConversationId(),
-			teamId: session.runtime.teamRuntime?.getTeamId(),
-			teamName: session.runtime.teamRuntime?.getTeamName(),
-			teamRole: session.runtime.teamRuntime ? "lead" : undefined,
-		});
 	}
 
 	private async seedAggregateUsageFromArtifacts(input: {

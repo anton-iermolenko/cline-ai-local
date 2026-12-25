@@ -396,7 +396,7 @@ describe("pathless session starts", () => {
 			liveSessions: new Map(),
 			restoringWorkspacePaths: new Set(),
 			...localRuntimeContext({ start }),
-			telemetryUser: {
+			userContext: {
 				distinctId: "account-1",
 				accountId: "account-1",
 				organizationId: "org-1",

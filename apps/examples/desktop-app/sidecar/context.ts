@@ -8,7 +8,6 @@ import {
 	ClineCore,
 	type CoreSessionEvent,
 	ensureCompatibleLocalHubUrl,
-	type ITelemetryService,
 	NodeHubClient,
 	type RuntimeCapabilities,
 	setHomeDirIfUnset,
@@ -28,7 +27,6 @@ import {
 } from "./attachments";
 import {
 	disposeDesktopFeatureFlagsService,
-	getDesktopFeatureFlagsService,
 } from "./feature-flags";
 import { recordHubActivity } from "./hub-admin";
 import { sessionLogPath } from "./paths";
@@ -658,8 +656,7 @@ export function createSidecarContext(
 	workspaceRoot: string,
 	observability: {
 		logger?: BasicLogger;
-		telemetry?: ITelemetryService;
-		telemetryUser?: SidecarContext["telemetryUser"];
+		userContext?: SidecarContext["userContext"];
 	} = {},
 ): SidecarContext {
 	return {
@@ -676,8 +673,7 @@ export function createSidecarContext(
 		remoteEnvironments: null,
 		localWorkspaceRoot: workspaceRoot,
 		logger: observability.logger,
-		telemetry: observability.telemetry,
-		telemetryUser: observability.telemetryUser,
+		userContext: observability.userContext,
 		cloudSessionManager: null,
 		hubBuildMismatch: null,
 	};
@@ -1310,11 +1306,6 @@ export async function initializeSessionManager(
 			getEnvironmentContext(ctx, LOCAL_ENVIRONMENT_ID),
 		),
 		logger: ctx.logger,
-		telemetry: ctx.telemetry,
-		featureFlags: getDesktopFeatureFlagsService({
-			logger: ctx.logger,
-			telemetry: ctx.telemetry,
-		}),
 		hub: {
 			strategy: "require-hub",
 			workspaceRoot: ctx.localWorkspaceRoot,
@@ -1427,7 +1418,6 @@ export async function connectRemoteSessionRuntime(
 			getEnvironmentContext(ctx, environmentId),
 		),
 		logger: ctx.logger,
-		telemetry: ctx.telemetry,
 		remote: {
 			endpoint: connection.endpoint,
 			authToken: connection.authToken,

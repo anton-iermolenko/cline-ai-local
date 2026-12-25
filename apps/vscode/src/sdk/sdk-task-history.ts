@@ -8,7 +8,6 @@ import type { ClineMessage } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
 import getFolderSize from "get-folder-size"
 import type { McpHub } from "@/services/mcp/McpHub"
-import type { TelemetryService } from "@/services/telemetry/TelemetryService"
 import { Logger } from "@/shared/services/Logger"
 import { deleteLegacyTask, readApiConversationHistory, readTaskHistory, readUiMessages, taskDirPath } from "./legacy-state-reader"
 import {
@@ -42,7 +41,6 @@ export interface SdkTaskHistoryOptions {
 	 * it so regenerated history ids never overlap live-session ids. Optional for tests.
 	 */
 	getMinter?: () => MessageIdMinter
-	telemetry?: TelemetryService
 	/**
 	 * Cline Cloud sessions live in the cloud control plane, not the local SDK
 	 * store. When provided, they are merged into history listings and lookups
@@ -456,12 +454,6 @@ export class SdkTaskHistory {
 			.map(({ item }) => historyItemToSessionHistoryRecord(item))
 		// An SDK record with legacy metadata is a legacy task that was resumed,
 		// i.e. migrated (historyItemToSessionMetadata stamps legacyTask on resume).
-		const migratedSdkTaskCount = visibleSdkHistory.filter(
-			(item) =>
-				metadataBoolean(item.metadata, "migratedFromLegacyTask") === true ||
-				metadataBoolean(item.metadata, "legacyTask") === true,
-		).length
-
 		const cloudHistory = this.options.cloud
 			? await this.options.cloud.list().catch((error) => {
 					Logger.warn("[SdkTaskHistory] Failed to list cloud sessions:", error)
@@ -480,16 +472,6 @@ export class SdkTaskHistory {
 			}
 		}
 
-		this.options.telemetry?.safeCapture(
-			() =>
-				this.options.telemetry?.captureLegacyTaskMigrationBacklog({
-					pendingLegacyTaskCount: legacyHistory.length,
-					migratedSdkTaskCount,
-					visibleSdkTaskCount: visibleSdkHistory.length,
-					visibleTaskCount: mergedHistory.length,
-				}),
-			"SdkTaskHistory.listHistory.legacyMigrationBacklog",
-		)
 
 		const result = mergedHistory.slice(offset, offset + limit)
 		return result

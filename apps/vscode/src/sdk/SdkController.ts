@@ -15,16 +15,14 @@ import {
 	findCheckpointForRun,
 	getProviderAuthStorageId,
 	loadRulesForSystemPromptFromRecords,
-	type PreparedRemoteConfigCoreIntegration,
 	type RuleConfig,
 	readSessionCheckpointHistory,
 	resolveDefaultMcpSettingsPath,
 	type SessionHistoryRecord,
-	setTelemetryOptOutGlobally,
 	type UserInstructionConfigService,
 } from "@cline/core"
 import { loadCloudModels } from "@cline/core/cloud"
-import { formatDisplayUserInput, isLocalHostingProvider, type RemoteConfig, type RemoteConfigBundle } from "@cline/shared"
+import { formatDisplayUserInput, isLocalHostingProvider } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import type { ChatContent } from "@shared/ChatContent"
 import { CLINE_ACCOUNT_AUTH_ERROR_MESSAGE } from "@shared/ClineAccount"
@@ -35,12 +33,10 @@ import type { HistoryItem } from "@shared/HistoryItem"
 import { DeleteAllTaskHistoryCount, type GetTaskHistoryRequest, TaskHistoryArray, TaskResponse } from "@shared/proto/cline/task"
 import type { Settings } from "@shared/storage/state-keys"
 import type { Mode } from "@shared/storage/types"
-import type { TelemetrySetting } from "@shared/TelemetrySetting"
 import type { ClineCheckpointRestore } from "@shared/WebviewMessage"
 import { ClineEnv } from "@/config"
 import { parseMentions } from "@/core/mentions"
 import { ensureMcpServersDirectoryExists } from "@/core/storage/disk"
-import { clearSdkRemoteConfig, refreshSdkRemoteConfig } from "@/core/storage/remote-config/sdk-refresh"
 import { StateManager } from "@/core/storage/StateManager"
 import { WorkspaceRootManager } from "@/core/workspace/WorkspaceRootManager"
 import { HostProvider } from "@/hosts/host-provider"
@@ -50,9 +46,7 @@ import { OcaAuthService } from "@/services/auth/oca/OcaAuthService"
 import { UrlContentFetcher } from "@/services/browser/UrlContentFetcher"
 import { CloudSessionsService } from "@/services/cloud/CloudSessionsService"
 import { isCloudSessionsFeatureAvailable, isCloudSessionsFeatureEnabled } from "@/services/cloud/cloudSessionsFeature"
-import { ClineError } from "@/services/error/ClineError"
 import { McpHub } from "@/services/mcp/McpHub"
-import { telemetryService } from "@/services/telemetry"
 import type { ClineExtensionContext } from "@/shared/cline"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
 import { fetch } from "@/shared/net"
@@ -71,14 +65,7 @@ import type { Disposable, ProviderCatalog, ProviderConfigChange, ProviderConfigS
 import { parseProviderId } from "./model-catalog/provider-id"
 import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
 import { createProviderConfigStore } from "./model-catalog/store"
-import {
-	PROVIDER_FAILURE_ERROR_TYPE,
-	PROVIDER_FAILURE_PHASE,
-	type ProviderFailureTelemetry,
-	ProviderFailureTelemetryTurnGate,
-} from "./provider-failure-telemetry"
 import { getProviderSettingsManager } from "./provider-migration"
-import { RemoteConfigRefreshCoordinator } from "./remote-config-refresh-coordinator"
 import {
 	findVisibleCheckpointUserMessageByRun,
 	getCheckpointRunCountForMessage,
@@ -104,7 +91,6 @@ import { SdkSessionRebuildScheduler } from "./sdk-session-rebuild-scheduler"
 import { SdkTaskControlCoordinator } from "./sdk-task-control-coordinator"
 import { SdkTaskHistory, sessionHistoryRecordToHistoryItem } from "./sdk-task-history"
 import { SdkTaskStartCoordinator } from "./sdk-task-start-coordinator"
-import { createVscodeSdkTelemetryHandle, type VscodeSdkTelemetryHandle } from "./sdk-telemetry"
 import { isToolAutoApproved } from "./sdk-tool-policies"
 import {
 	extractSdkUserText,
@@ -117,7 +103,6 @@ import { readCurrentMessages, type SdkInitialMessages } from "./session-host"
 import { buildDisabledWorkflowNames, expandSlashCommands } from "./slash-command-expansion"
 import { StatePostDebouncer } from "./state-post-debouncer"
 import { createTaskProxy, type TaskProxy } from "./task-proxy"
-import { syncTelemetrySettingFromSharedGlobalSettings } from "./telemetry-settings-sync"
 import { TurnStateTracker } from "./turn-state-tracker"
 import { createWorkspaceFileReadExecutor } from "./vscode-file-read-executor"
 import { VscodeSessionHost } from "./vscode-session-host"
@@ -125,6 +110,7 @@ import type { VscodeTerminalExecutionMode } from "./vscode-terminal-execution-mo
 import { WebviewGrpcBridge } from "./webview-grpc-bridge"
 import { resolveWorkspaceManagerPaths, resolveWorkspaceRootPath } from "./workspace-root"
 
+import { ClineError } from "@shared/ClineError"
 /**
  * Log a stub warning and return undefined.
  */
@@ -229,8 +215,6 @@ export class Controller {
 	readonly cloudSessions: CloudSessionsService
 	readonly cloudTaskTarget: SdkCloudTaskTarget
 	private sessionHistory: SdkSessionHistoryLoader
-	private readonly sdkTelemetry: VscodeSdkTelemetryHandle
-	private readonly providerFailureTelemetryTurnGate = new ProviderFailureTelemetryTurnGate()
 	private readonly providerConfigStore: ProviderConfigStore
 	private readonly providerCatalog: ProviderCatalog
 	private readonly providerConfigStoreSubscription: Disposable
@@ -274,17 +258,6 @@ export class Controller {
 	checkpointRestoreInput?: ExtensionState["checkpointRestoreInput"]
 
 	// Timer for periodic remote config fetching (enterprise policy enforcement)
-	private remoteConfigTimer?: NodeJS.Timeout
-	private remoteConfigCoreIntegration?: PreparedRemoteConfigCoreIntegration
-	private remoteConfigRevision = 0
-	private remoteConfigAvailable = false
-	private readonly remoteConfigRefreshCoordinator = new RemoteConfigRefreshCoordinator<boolean>((isCurrent) =>
-		this.performRemoteConfigRefresh(isCurrent),
-	)
-	private resolveInitialRemoteConfigReady!: () => void
-	private readonly initialRemoteConfigReady = new Promise<void>((resolve) => {
-		this.resolveInitialRemoteConfigReady = resolve
-	})
 
 	// Watches user-instruction files (workflows/skills/rules), including those
 	// materialized by remote config under `.cline/remote-config/`. Used to expand
@@ -303,27 +276,25 @@ export class Controller {
 	// the chat view). Warmed in the constructor and refreshed on every call.
 	private lastKnownWorkspaceRoot?: string
 
-	get remoteConfig(): RemoteConfig | undefined {
-		return this.remoteConfigCoreIntegration?.prepared.bundle?.remoteConfig
+	get remoteConfig(): undefined {
+		return undefined
 	}
 
-	get remoteConfigBundle(): RemoteConfigBundle | undefined {
-		return this.remoteConfigCoreIntegration?.prepared.bundle
+	get remoteConfigBundle(): undefined {
+		return undefined
 	}
 
 	get isRemoteConfigAvailable(): boolean {
-		return this.remoteConfigAvailable
+		return false
 	}
 
 	get currentRemoteConfigRevision(): number {
-		return this.remoteConfigRevision
+		return 0
 	}
 
 	constructor(readonly context: ClineExtensionContext) {
 		// StateManager must be initialized before creating the Controller
 		this.stateManager = StateManager.get()
-		syncTelemetrySettingFromSharedGlobalSettings(this.stateManager)
-		this.sdkTelemetry = createVscodeSdkTelemetryHandle()
 		this.statePostDebouncer = new StatePostDebouncer({
 			debounceMs: Controller.STATE_POST_DEBOUNCE_MS,
 			flush: () => this.flushStateToWebview(),
@@ -347,11 +318,10 @@ export class Controller {
 				return settingsDir
 			},
 			ExtensionRegistryInfo.version,
-			telemetryService,
 		)
 
 		// Initialize SDK-backed auth and account services.
-		this.authService = AuthService.getInstance(this, this.sdkTelemetry.telemetry)
+		this.authService = AuthService.getInstance(this)
 		this.ocaAuthService = OcaAuthService.initialize(this)
 		this.accountService = ClineAccountService.getInstance()
 
@@ -432,7 +402,7 @@ export class Controller {
 		})
 		this.sessions = new SdkSessionLifecycle({
 			mcpHub: this.mcpHub,
-			telemetry: this.sdkTelemetry.telemetry,
+
 			requestToolApproval: (request) => this.interactions.handleRequestToolApproval(request),
 			askQuestion: (question, options, context) => this.interactions.handleAskQuestion(question, options, context),
 			fileEditorExecutor: (tool, input, cwd, context) => this.diffEdits.executeFileEditorTool(tool, input, cwd, context),
@@ -446,8 +416,6 @@ export class Controller {
 				})
 			},
 			onDidBecomeIdle: () => this.handleSessionBecameIdle(),
-			beforeStartSession: () => this.ensureRemoteConfigForSessionStart(),
-			getRemoteConfigIntegration: () => this.remoteConfigCoreIntegration,
 			foregroundCommands: this.foregroundCommands,
 			getTerminalManager: () => {
 				// Guarded by getEffectiveTerminalExecutionMode() at the read sites
@@ -463,9 +431,6 @@ export class Controller {
 					Logger.log("[SdkController] Created VscodeTerminalManager for foreground terminal execution")
 				}
 				return this._terminalManager
-			},
-			onSendStart: () => {
-				this.beginProviderFailureTelemetryTurn()
 			},
 			// this.mode is assigned later in this constructor; the closure only
 			// runs at send time, long after construction completes.
@@ -491,31 +456,10 @@ export class Controller {
 						errorMessage.toLowerCase().includes("unauthorized"))
 
 				if (isClineAuthError) {
-					this.captureProviderFailure({
-						sessionId,
-						error,
-						providerId,
-						errorType: PROVIDER_FAILURE_ERROR_TYPE.AUTH,
-						failurePhase: PROVIDER_FAILURE_PHASE.PREFLIGHT,
-					})
 					this.emitClineAuthError()
 				} else if (isClineManagedProvider(providerId) && this.isClineBalanceError(errorMessage)) {
-					this.captureProviderFailure({
-						sessionId,
-						error,
-						providerId,
-						errorType: PROVIDER_FAILURE_ERROR_TYPE.BALANCE,
-						failurePhase: PROVIDER_FAILURE_PHASE.PREFLIGHT,
-					})
 					this.emitClineBalanceError(errorMessage)
 				} else {
-					this.captureProviderFailure({
-						sessionId,
-						error,
-						providerId,
-						errorType: PROVIDER_FAILURE_ERROR_TYPE.SEND_ERROR,
-						failurePhase: PROVIDER_FAILURE_PHASE.STREAMING,
-					})
 					this.messages.emitSessionEvents(
 						[
 							{
@@ -537,7 +481,7 @@ export class Controller {
 			mcpHub: this.mcpHub,
 			sessions: this.sessions,
 			legacyExtensionStorageDir: this.context.globalStorageUri.fsPath,
-			telemetry: telemetryService,
+
 			// History rendering mints ids from the shared authority so regenerated history ids
 			// never overlap live-session ids.
 			getMinter: () => this.messageTranslatorState.getMinter(),
@@ -560,7 +504,7 @@ export class Controller {
 			loadInitialMessages: async (sdkHost, sessionId) =>
 				(await this.sessionHistory.loadInitialMessages(sdkHost, sessionId)) ?? [],
 			buildStartSessionInput,
-			emitClineAuthError: () => this.emitClineAuthErrorWithTelemetry(),
+			emitClineAuthError: () => this.emitClineAuthError(),
 			resetMessageTranslator: () => this.resetMessageTranslatorAndFence(),
 			postStateToWebview: () => this.postStateToWebview(),
 			getTurnPhase: () => this.turnStateTracker.currentPhase,
@@ -627,7 +571,7 @@ export class Controller {
 			buildStartSessionInput,
 			resolveContextMentions: (text) => this.resolveContextMentions(text),
 			isClineManagedProviderActive: () => this.isClineManagedProviderActive(),
-			emitClineAuthError: () => this.emitClineAuthErrorWithTelemetry(),
+			emitClineAuthError: () => this.emitClineAuthError(),
 			resetMessageTranslator: () => this.resetMessageTranslatorAndFence(),
 			postStateToWebview: () => this.postStateToWebview(),
 			onResumeFailed: () => {
@@ -686,8 +630,7 @@ export class Controller {
 			loadInitialMessages: (reader, taskId) => this.sessionHistory.loadInitialMessages(reader, taskId),
 			resolveContextMentions: (text) => this.resolveContextMentions(text),
 			isClineManagedProviderActive: () => this.isClineManagedProviderActive(),
-			emitClineAuthError: (task) => this.emitClineAuthErrorWithTelemetry(task),
-			captureProviderApiError: (event) => this.captureProviderFailure(event),
+			emitClineAuthError: (_task) => this.emitClineAuthError(),
 			postStateToWebview: () => this.postStateToWebview(),
 		})
 		this.cloudSessions = new CloudSessionsService({
@@ -738,7 +681,7 @@ export class Controller {
 			},
 			invalidateHistoryCache: () => this.taskHistory.invalidateCache(),
 			resolveContextMentions: (text) => this.resolveContextMentions(text),
-			telemetry: this.sdkTelemetry.telemetry,
+
 			pendingStartsDir: path.join(resolveDataDirFromEnv(), "cloud-pending-starts"),
 			getAccountScope,
 			loadCloudModels: () =>
@@ -777,8 +720,6 @@ export class Controller {
 			postStateToWebview: () => this.postStateToWebview(),
 			setTurnPhase: (phase, anchorTs) => this.turnStateTracker.set(phase, anchorTs),
 			getTurnPhase: () => this.turnStateTracker.currentPhase,
-			captureProviderApiError: (event) => this.captureProviderFailure(event),
-			beginProviderFailureTelemetryTurn: () => this.beginProviderFailureTelemetryTurn(),
 		})
 		// Subscribe to MCP tool list changes so we can restart the SDK session
 		// when servers are added/removed/reconnected. The SDK's DefaultSessionBuilder
@@ -807,13 +748,11 @@ export class Controller {
 				} catch (err) {
 					Logger.error("[SdkController] Initial remote config refresh failed:", err)
 				}
-				this.startRemoteConfigTimer()
 			})
 			.catch((err) => {
 				Logger.error("[SdkController] Failed to restore auth state:", err)
 			})
 			.finally(() => {
-				this.resolveInitialRemoteConfigReady()
 			})
 
 		Logger.log("[SdkController] Initialized with SDK adapter layer + gRPC bridge + auth services")
@@ -908,145 +847,21 @@ export class Controller {
 		})
 	}
 
-	/**
-	 * Starts the periodic remote config fetching timer. Fetches immediately
-	 * and then every hour, to enforce enterprise policy (provider lockdown,
-	 * MCP server management, OpenTelemetry, etc.).
-	 */
-	private startRemoteConfigTimer(): void {
-		// Set up 1-hour interval
-		this.remoteConfigTimer = setInterval(() => {
-			this.refreshRemoteConfig().catch((err) => Logger.error("[SdkController] Remote config timer failed:", err))
-		}, 3600000) // 1 hour
+	async refreshRemoteConfig(_options: { force?: boolean } = {}): Promise<boolean> {
+		return false
 	}
 
-	async refreshRemoteConfig(options: { force?: boolean } = {}): Promise<boolean> {
-		const userId = this.authService.getInfo().user?.uid ?? "signed-out"
-		const organizationId = this.authService.getActiveOrganizationId() ?? "no-org"
-		return this.remoteConfigRefreshCoordinator.refresh(`${userId}:${organizationId}`, options)
-	}
+	async waitForInitialRemoteConfig(): Promise<void> {}
 
-	async waitForInitialRemoteConfig(): Promise<void> {
-		await this.initialRemoteConfigReady
-	}
-
-	async rematerializeRemoteConfig(): Promise<void> {
-		// force: this runs right after a toggle/opt-out mutation; coalescing onto
-		// an in-flight refresh that sampled the pre-mutation state would report
-		// success while applying the old configuration.
-		const refreshed = await this.refreshRemoteConfig({ force: true })
-		if (!refreshed) {
-			throw new Error("Could not apply managed configuration change. Check your connection and try again.")
-		}
-		await this.sessions.endActiveSession("remoteConfigToggle", { awaitStop: true })
-		await this.postStateToWebview()
-	}
-
-	private async ensureRemoteConfigForSessionStart(): Promise<void> {
-		const startedAt = Date.now()
-		await this.waitForInitialRemoteConfig()
-		let refreshed = false
-		try {
-			refreshed = await this.refreshRemoteConfig()
-		} catch (error) {
-			// A rejected refresh must degrade to the same fallback logic as a
-			// false return: otherwise a filesystem error on the clear path (e.g.
-			// EACCES on the remote-config workspace) blocks even unmanaged users
-			// from starting sessions with a raw fs error.
-			Logger.error("[SdkController] Remote config refresh threw during session gate:", error)
-		}
-		const activeOrganizationId = this.authService.getActiveOrganizationId()
-		if (refreshed) {
-			void telemetryService.captureRemoteConfigSessionGate({
-				outcome: "refreshed",
-				durationMs: Date.now() - startedAt,
-				managed: Boolean(activeOrganizationId),
-			})
-			return
-		}
-
-		if (!activeOrganizationId) {
-			if (this.stateManager.getGlobalStateKey("lastManagedOrganizationId")) {
-				// This install last ran under organization policy, but the current
-				// identity could not be resolved (refresh failed and no org was
-				// restored — e.g. the API is unreachable). Fail closed rather than
-				// starting an unpoliced session.
-				void telemetryService.captureRemoteConfigSessionGate({
-					outcome: "blocked",
-					durationMs: Date.now() - startedAt,
-					managed: true,
-				})
-				throw new Error("Could not verify organization policy. Check your connection and try again.")
-			}
-			// No organization policy applies to personal or signed-out use; a
-			// failed refresh must not block local work.
-			void telemetryService.captureRemoteConfigSessionGate({
-				outcome: "unmanaged",
-				durationMs: Date.now() - startedAt,
-				managed: false,
-			})
-			return
-		}
-
-		const bundleOrganizationId = this.remoteConfigBundle?.metadata?.organizationId
-		if (bundleOrganizationId === activeOrganizationId) {
-			Logger.warn("[SdkController] Remote config refresh failed; starting with last known-good organization policy")
-			void telemetryService.captureRemoteConfigSessionGate({
-				outcome: "last_known_good",
-				durationMs: Date.now() - startedAt,
-				managed: true,
-			})
-			return
-		}
-		void telemetryService.captureRemoteConfigSessionGate({
-			outcome: "blocked",
-			durationMs: Date.now() - startedAt,
-			managed: true,
-		})
-		throw new Error("Could not verify organization policy. Check your connection and try again.")
-	}
+	async rematerializeRemoteConfig(): Promise<void> {}
 
 	private createRemoteConfigAwareSessionHost(): Promise<VscodeSessionHost> {
-		return VscodeSessionHost.create({
-			mcpHub: this.mcpHub,
-			beforeStartSession: () => this.ensureRemoteConfigForSessionStart(),
-			getRemoteConfigIntegration: () => this.remoteConfigCoreIntegration,
-		})
+		return VscodeSessionHost.create({ mcpHub: this.mcpHub })
 	}
 
-	private async performRemoteConfigRefresh(isCurrent: () => boolean): Promise<boolean> {
-		const refreshed = await refreshSdkRemoteConfig(this, {
-			workspacePath: await this.getRemoteConfigWorkspacePath(),
-			isCurrent,
-		})
-		if (!isCurrent()) {
-			return false
-		}
-		// Remote config may have materialized new workflows/skills/rules under
-		// `.cline/remote-config/`. Refresh the watcher so slash-command expansion
-		// sees them without waiting on filesystem events.
-		await this.refreshUserInstructionWatchers()
-		return refreshed
-	}
+	setRemoteConfigAvailable(_available: boolean): void {}
 
-	setRemoteConfigAvailable(available: boolean): void {
-		this.remoteConfigAvailable = available
-	}
-
-	async setRemoteConfigCoreIntegration(integration: PreparedRemoteConfigCoreIntegration | undefined): Promise<void> {
-		const previous = this.remoteConfigCoreIntegration
-		this.remoteConfigCoreIntegration = integration
-		if (previous !== integration) {
-			this.remoteConfigRevision += 1
-		}
-		if (previous && previous !== integration) {
-			try {
-				await previous.dispose()
-			} catch (error) {
-				Logger.error("[SdkController] Failed to dispose previous remote config integration:", error)
-			}
-		}
-	}
+	async setRemoteConfigCoreIntegration(_integration: undefined): Promise<void> {}
 
 	async invalidateUserInstructionService(): Promise<void> {
 		const userInstructionServicePromise = this.userInstructionService
@@ -1059,12 +874,6 @@ export class Controller {
 
 	async dispose(): Promise<void> {
 		this.providerConfigStoreSubscription.dispose()
-		// Clear the remote config timer to prevent stale fetches
-		if (this.remoteConfigTimer) {
-			clearInterval(this.remoteConfigTimer)
-			this.remoteConfigTimer = undefined
-		}
-		await this.setRemoteConfigCoreIntegration(undefined)
 		this.isDisposed = true
 		// Tear down the debounced state-post machinery before downstream resources
 		// are disposed below — see StatePostDebouncer.dispose().
@@ -1080,7 +889,6 @@ export class Controller {
 		await this.taskHistory.dispose()
 		this.mcpHub?.dispose?.()
 		this.messages.dispose()
-		await this.sdkTelemetry.dispose()
 		Logger.log("[SdkController] Disposed")
 	}
 
@@ -1299,19 +1107,6 @@ export class Controller {
 		return this.noWorkspaceFallbackPromise
 	}
 
-	private async getRemoteConfigWorkspacePath(): Promise<string | undefined> {
-		try {
-			const { paths } = await HostProvider.workspace.getWorkspacePaths({})
-			if (!paths.length) {
-				return undefined
-			}
-			return resolveWorkspaceRootPath(paths, paths[0])
-		} catch (error) {
-			Logger.warn("[SdkController] Failed to get workspace paths for remote config, using global fallback:", error)
-			return undefined
-		}
-	}
-
 	// ---- Session event subscription ----
 
 	/**
@@ -1360,62 +1155,6 @@ export class Controller {
 		return modelId && modelId !== "unknown" ? modelId : undefined
 	}
 
-	private beginProviderFailureTelemetryTurn(): void {
-		this.providerFailureTelemetryTurnGate.beginTurn()
-	}
-
-	/**
-	 * Check if the active API provider uses Cline account auth for the current mode.
-	 */
-	private isClineManagedProviderActive(): boolean {
-		return isClineManagedProvider(this.getActiveProviderId())
-	}
-
-	private captureProviderFailure(event: ProviderFailureTelemetry): void {
-		const ulid = event.sessionId ?? this.task?.taskId ?? this.sessions.getActiveSession()?.sessionId
-		if (!ulid) {
-			return
-		}
-		if (
-			event.failurePhase === PROVIDER_FAILURE_PHASE.STREAMING &&
-			!this.providerFailureTelemetryTurnGate.shouldCaptureStreamingFailure()
-		) {
-			return
-		}
-
-		const provider = event.providerId ?? this.getSessionProviderId(event.sessionId) ?? "unknown"
-		const model = event.modelId ?? this.getSessionModelId(event.sessionId) ?? this.getTaskModelId() ?? "unknown"
-		const clineError = ClineError.transform(event.error, model, provider)
-
-		telemetryService.captureProviderApiError({
-			ulid,
-			model,
-			provider,
-			errorMessage: clineError.message || String(event.error),
-			errorStatus: clineError.status,
-			requestId: clineError.requestId,
-			errorType: event.errorType,
-			failurePhase: event.failurePhase,
-			// Every event here is a failure the user actually saw: transient
-			// errors are retried inside the provider layer before any event
-			// reaches this adapter, and recoverable in-run notices are filtered
-			// out upstream. The legacy extension applies the same
-			// surfaced-failures-only rule at its emission sites, so the A/B
-			// cohorts compare directly with no query-side filtering.
-		})
-	}
-
-	private emitClineAuthErrorWithTelemetry(task?: string, sessionId?: string): void {
-		this.emitClineAuthError(task)
-		this.captureProviderFailure({
-			sessionId: sessionId ?? this.task?.taskId,
-			error: CLINE_ACCOUNT_AUTH_ERROR_MESSAGE,
-			providerId: this.getActiveProviderId(),
-			errorType: PROVIDER_FAILURE_ERROR_TYPE.AUTH,
-			failurePhase: PROVIDER_FAILURE_PHASE.PREFLIGHT,
-		})
-	}
-
 	/** A cloud start failed before it had a session; the footer's Retry runs the same input again. */
 	private offerCloudStartRetry(task: TaskProxy, input: CloudTaskInput): void {
 		this.pendingStartRetry = {
@@ -1437,6 +1176,13 @@ export class Controller {
 	 *   2. say:'api_req_started' – opens the API request row
 	 *   3. ask:'api_req_failed'  – ClineError JSON → ErrorRow renders auth UI
 	 */
+	/**
+	 * Check if the active API provider uses Cline account auth for the current mode.
+	 */
+	private isClineManagedProviderActive(): boolean {
+		return isClineManagedProvider(this.getActiveProviderId())
+	}
+
 	private emitClineAuthError(task?: string): void {
 		const ts = Date.now()
 		const hasConversation = this.task !== undefined
@@ -1892,7 +1638,7 @@ export class Controller {
 			const mode = this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 			const config = await this.sessionConfigBuilder.build({ cwd, mode, prompt: historyTitle })
 			if (usesClineAccountAuth(config.providerId) && !config.apiKey) {
-				this.emitClineAuthErrorWithTelemetry(editedText)
+				this.emitClineAuthError()
 				return
 			}
 
@@ -2013,7 +1759,7 @@ export class Controller {
 		const historyTitle = checkpointRunCount === 1 ? restoredText : firstUserMessage?.text || restoredText
 		const config = restoreMessages ? await this.sessionConfigBuilder.build({ cwd, mode, prompt: historyTitle }) : undefined
 		if (config && usesClineAccountAuth(config.providerId) && !config.apiKey) {
-			this.emitClineAuthErrorWithTelemetry(restoredText)
+			this.emitClineAuthError()
 			return
 		}
 
@@ -2254,36 +2000,15 @@ export class Controller {
 		return this.mode.togglePlanActMode(modeToSwitchTo, chatContent)
 	}
 
-	// ---- Telemetry ----
-
-	async updateTelemetrySetting(telemetrySetting: TelemetrySetting): Promise<void> {
-		setTelemetryOptOutGlobally(telemetrySetting === "disabled", { telemetry: this.sdkTelemetry.telemetry })
-		// Mirror to StateManager for existing VS Code services during the transition.
-		this.stateManager.setGlobalState("telemetrySetting", telemetrySetting)
-		await this.postStateToWebview()
-	}
-
 	// ---- Auth callbacks ----
 
 	async handleSignOut(): Promise<void> {
 		const sessionProviderId = this.getSessionProviderId() ?? this.getActiveProviderId()
-		// Capture before deauth nulls the auth info, so the per-org config cache
-		// (which can hold enterprise secrets) is actually deleted on sign-out.
-		const organizationId = this.authService.getActiveOrganizationId() ?? undefined
 		await this.taskControl.cancelClineTaskOnSignOut(isClineManagedProvider(sessionProviderId))
 		if (this.task && this.cloud.isCloudSessionId(this.task.taskId)) {
 			await this.clearTask()
 		}
 		await this.cloud.reset(() => this.authService.handleDeauth(LogoutReason.USER_INITIATED))
-		// Invalidate BEFORE clearing: a refresh that already fetched under the
-		// signed-in identity must not republish the policy (and re-create the
-		// secret-bearing caches) after the clear. The clear itself runs under the
-		// same publication lock refreshes use, so it cannot interleave either.
-		this.remoteConfigRefreshCoordinator.invalidate()
-		await clearSdkRemoteConfig(this, {
-			workspacePath: await this.getRemoteConfigWorkspacePath(),
-			organizationId,
-		})
 		await this.postStateToWebview()
 	}
 
@@ -2294,9 +2019,6 @@ export class Controller {
 
 	async handleAuthCallback(customToken: string, provider: string | null = null): Promise<void> {
 		await this.authService.handleAuthCallback(customToken, provider ?? "cline")
-		// Fetch remote config immediately after login so enterprise policies
-		// (provider lockdown, MCP servers, OTel, etc.) are applied right away.
-		await this.refreshRemoteConfig()
 		await this.postStateToWebview()
 	}
 
@@ -2634,8 +2356,7 @@ export class Controller {
 			const snapshotTask = this.task
 			const snapshotSession = this.sessions.getActiveSession()
 			const snapshotEpoch = this.messageTranslatorState.getMinter().epoch
-			syncTelemetrySettingFromSharedGlobalSettings(this.stateManager)
-			const { getStateToPostToWebview: buildBaseState } = await import("@core/controller/state/getStateToPostToWebview")
+				const { getStateToPostToWebview: buildBaseState } = await import("@core/controller/state/getStateToPostToWebview")
 			const state = await buildBaseState({
 				task: snapshotTask,
 				stateManager: this.stateManager,

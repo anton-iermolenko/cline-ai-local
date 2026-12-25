@@ -10,10 +10,8 @@ import type {
 	AgentModel,
 	AgentModelEvent,
 	AgentTool,
-	ITelemetryService,
 } from "@cline/shared";
 import { describe, expect, it, vi } from "vitest";
-import { version as clineCoreVersion } from "../../../package.json";
 import {
 	buildMessageModelInfo,
 	buildModelOptions,
@@ -193,22 +191,7 @@ describe("createAgentRuntimeConfig", () => {
 		);
 	});
 
-	it("maps telemetry identity fields from AgentConfig", () => {
-		const runtimeConfig = createAgentRuntimeConfig({
-			agentConfig: makeAgentConfig({
-				distinctId: "user-123",
-				extensionContext: {
-					client: { name: "cline-cli", version: "3.0.38" },
-				},
-			}),
-			agentId: "a",
-			model: nullModel,
-		});
-		expect(runtimeConfig.distinctId).toBe("user-123");
-		expect(runtimeConfig.clientName).toBe("cline-cli");
-		expect(runtimeConfig.clientVersion).toBe("3.0.38");
-		expect(runtimeConfig.clineCoreVersion).toBe(clineCoreVersion);
-	});
+;
 
 	it("falls back to AgentConfig.sessionId when the input has none", () => {
 		const runtimeConfig = createAgentRuntimeConfig({
@@ -261,49 +244,5 @@ describe("createAgentRuntimeConfig", () => {
 		expect(runtimeConfig.hooks).toBeUndefined();
 	});
 
-	it("passes through plugins/initialMessages/logger/telemetry", () => {
-		const logger = {
-			log: vi.fn(),
-			debug: vi.fn(),
-			info: vi.fn(),
-			warn: vi.fn(),
-			error: vi.fn(),
-		};
-		const telemetryCapture = vi.fn();
-		const telemetry = {
-			capture: telemetryCapture,
-			captureRequired: vi.fn(),
-			setDistinctId: vi.fn(),
-			setMetadata: vi.fn(),
-			updateMetadata: vi.fn(),
-			setCommonProperties: vi.fn(),
-			updateCommonProperties: vi.fn(),
-			isEnabled: () => true,
-			recordCounter: vi.fn(),
-			recordHistogram: vi.fn(),
-			recordGauge: vi.fn(),
-			flush: vi.fn(async () => undefined),
-			dispose: vi.fn(async () => undefined),
-		} as unknown as ITelemetryService;
-		const runtimeConfig = createAgentRuntimeConfig({
-			agentConfig: makeAgentConfig(),
-			agentId: "a",
-			model: nullModel,
-			logger,
-			telemetry,
-			plugins: [{ name: "p1" }],
-			initialMessages: [
-				{
-					id: "m1",
-					role: "user",
-					content: [{ type: "text", text: "hi" }],
-					createdAt: 1,
-				},
-			],
-		});
-		expect(runtimeConfig.logger).toBe(logger);
-		expect(runtimeConfig.telemetry).toBe(telemetry);
-		expect(runtimeConfig.plugins).toHaveLength(1);
-		expect(runtimeConfig.initialMessages).toHaveLength(1);
-	});
+;
 });

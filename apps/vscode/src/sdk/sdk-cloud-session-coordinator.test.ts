@@ -13,7 +13,7 @@ import {
 	type CloudSessionRecord,
 	type CreateCloudSessionInput,
 } from "@/services/cloud/CloudSessionsService"
-import { ClineError } from "@/services/error/ClineError"
+import { ClineError } from "@shared/ClineError"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { getButtonConfigFromState } from "../../webview-ui/src/components/chat/chat-view/shared/buttonConfig"
 import { CloudSessionHost } from "./cloud-session-host"

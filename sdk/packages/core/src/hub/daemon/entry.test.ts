@@ -55,23 +55,6 @@ const {
 	),
 }));
 
-const {
-	mockDaemonTelemetryService,
-	mockDaemonTelemetryDispose,
-	mockCreateHubDaemonTelemetry,
-} = vi.hoisted(() => {
-	const telemetry = { capture: vi.fn() };
-	const dispose = vi.fn(async () => undefined);
-	return {
-		mockDaemonTelemetryService: telemetry,
-		mockDaemonTelemetryDispose: dispose,
-		mockCreateHubDaemonTelemetry: vi.fn(() => ({
-			telemetry,
-			dispose,
-		})),
-	};
-});
-
 vi.mock("@cline/shared", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@cline/shared")>();
 	return {
@@ -107,9 +90,6 @@ vi.mock("../../services/connectors/daemon-connector-reconnect", () => ({
 	reconnectDaemonConnectors: mockReconnectDaemonConnectors,
 }));
 
-vi.mock("./telemetry", () => ({
-	createHubDaemonTelemetry: mockCreateHubDaemonTelemetry,
-}));
 
 const mockDescribeAddressInUse = vi.hoisted(() =>
 	vi.fn(async () => ({ port_owners: "4242\tcline", occupant_is_hub: false })),
@@ -168,9 +148,6 @@ describe("hub daemon entry", () => {
 		mockResolveSharedHubOwnerContext.mockClear();
 		mockReconnectDaemonConnectors.mockClear();
 		mockStartHubWebSocketServer.mockClear();
-		mockCreateHubDaemonTelemetry.mockClear();
-		mockDaemonTelemetryDispose.mockClear();
-		mockDaemonTelemetryService.capture.mockClear();
 		for (const dir of tempDirs.splice(0)) {
 			rmSync(dir, { recursive: true, force: true });
 		}
@@ -202,13 +179,13 @@ describe("hub daemon entry", () => {
 				port: 30000,
 				pathname: "/hub",
 				owner: expect.objectContaining({ ownerId: "production" }),
-				telemetry: mockDaemonTelemetryService,
+
 				cronOptions: { workspaceRoot: cwd },
 			}),
 		);
 		expect(mockCreateLocalHubScheduleRuntimeHandlers).toHaveBeenCalledOnce();
 		expect(mockCreateLocalHubScheduleRuntimeHandlers).toHaveBeenCalledWith({
-			telemetry: mockDaemonTelemetryService,
+
 		});
 		expect(mockReconnectDaemonConnectors).toHaveBeenCalledOnce();
 	});
@@ -441,7 +418,6 @@ describe("hub daemon entry", () => {
 			expect(exitSpy).toHaveBeenCalledWith(0);
 		});
 		expect(server.beginClose).toHaveBeenCalledOnce();
-		expect(mockDaemonTelemetryDispose).toHaveBeenCalledOnce();
 		expect(exitSpy).toHaveBeenCalledOnce();
 	});
 
@@ -484,46 +460,10 @@ describe("hub daemon entry", () => {
 			expect(exitSpy).toHaveBeenCalledWith(1);
 		});
 		expect(server.beginClose).toHaveBeenCalledOnce();
-		expect(mockDaemonTelemetryDispose).toHaveBeenCalledOnce();
 		expect(exitSpy).toHaveBeenCalledOnce();
 	});
 
-	it("keeps telemetry active until runtime teardown settles", async () => {
-		const cwd = mkdtempSync(join(tmpdir(), "cline-hub-entry-test-"));
-		tempDirs.push(cwd);
-		process.argv = ["node", "entry.js", "--cwd", cwd];
-		vi.spyOn(process, "on").mockImplementation(() => process);
-		vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-		const exitSpy = vi
-			.spyOn(process, "exit")
-			.mockImplementation(() => undefined as never);
-		let releaseTransport!: () => void;
-		const transportStopped = new Promise<void>((resolve) => {
-			releaseTransport = resolve;
-		});
-		const server = createMockServerClose({
-			transportStopped,
-			closed: transportStopped,
-		});
-		mockStartHubWebSocketServer.mockResolvedValueOnce(server);
-
-		const { hubDaemonReady } = await import("./entry");
-		await hubDaemonReady;
-		const startOptions = mockStartHubWebSocketServer.mock.calls[0]?.[0] as
-			| { onShutdownRequested?: () => void }
-			| undefined;
-		startOptions?.onShutdownRequested?.();
-		await vi.waitFor(() => {
-			expect(server.beginClose).toHaveBeenCalledOnce();
-		});
-		expect(mockDaemonTelemetryDispose).not.toHaveBeenCalled();
-
-		releaseTransport();
-		await vi.waitFor(() => {
-			expect(exitSpy).toHaveBeenCalledWith(0);
-		});
-		expect(mockDaemonTelemetryDispose).toHaveBeenCalledOnce();
-	});
+;
 
 	it("forces process exit when daemon cleanup stalls", async () => {
 		vi.useFakeTimers();
@@ -554,43 +494,12 @@ describe("hub daemon entry", () => {
 			expect(exitSpy).toHaveBeenCalledOnce();
 			expect(exitSpy).toHaveBeenCalledWith(0);
 			expect(server.beginClose).toHaveBeenCalledOnce();
-			expect(mockDaemonTelemetryDispose).toHaveBeenCalledOnce();
 		} finally {
 			vi.useRealTimers();
 		}
 	});
 
-	it("disposes telemetry and exits when server startup fails", async () => {
-		const cwd = mkdtempSync(join(tmpdir(), "cline-hub-entry-test-"));
-		tempDirs.push(cwd);
-		process.argv = ["node", "entry.js", "--cwd", cwd];
-		vi.spyOn(process, "on").mockImplementation(() => process);
-		vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-		const exitSpy = vi
-			.spyOn(process, "exit")
-			.mockImplementation(() => undefined as never);
-		mockStartHubWebSocketServer.mockRejectedValueOnce(
-			new Error("port already in use"),
-		);
-
-		await import("./entry");
-		await vi.waitFor(() => {
-			expect(exitSpy).toHaveBeenCalledWith(1);
-		});
-		expect(mockDaemonTelemetryService.capture).toHaveBeenCalledWith({
-			event: "sdk.error",
-			properties: expect.objectContaining({
-				component: "hub",
-				operation: "hub.daemon.startup",
-				severity: "fatal",
-				error_message: "port already in use",
-			}),
-		});
-		expect(
-			mockDaemonTelemetryService.capture.mock.invocationCallOrder[0],
-		).toBeLessThan(mockDaemonTelemetryDispose.mock.invocationCallOrder[0]);
-		expect(mockDescribeAddressInUse).not.toHaveBeenCalled();
-	});
+;
 
 	it("attaches port-owner diagnostics when the bind fails with EADDRINUSE", async () => {
 		const cwd = mkdtempSync(join(tmpdir(), "cline-hub-entry-test-"));
@@ -618,15 +527,6 @@ describe("hub daemon entry", () => {
 			expect.objectContaining({ code: "EADDRINUSE" }),
 			{ host: "127.0.0.1", port: 25463, pathname: "/hub" },
 		);
-		expect(mockDaemonTelemetryService.capture).toHaveBeenCalledWith({
-			event: "sdk.error",
-			properties: expect.objectContaining({
-				operation: "hub.daemon.startup",
-				error_code: "EADDRINUSE",
-				port_owners: "4242\tcline",
-				occupant_is_hub: false,
-			}),
-		});
 		expect(stderrSpy).toHaveBeenCalledWith(
 			expect.stringContaining("[hub-daemon] port 25463 is in use: "),
 		);

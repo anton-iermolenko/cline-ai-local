@@ -21,7 +21,6 @@ import {
 	truncateCommandOutput,
 } from "@cline/core"
 import type { AgentTool } from "@cline/shared"
-import { TerminalUserInterventionAction, telemetryService } from "@services/telemetry"
 import { ClineTempManager } from "@services/temp"
 import * as fs from "fs"
 import { StateManager } from "@/core/storage/StateManager"
@@ -66,7 +65,7 @@ export interface VscodeRunCommandsToolOptions {
 	cwd: string
 	/** Lazy factory for the VscodeTerminalManager. Called once on first foreground use. */
 	getTerminalManager: () => VscodeTerminalManager
-	/** Timeout passed to the SDK shell tool wrapper and timeout telemetry. */
+	/** Timeout passed to the SDK shell tool wrapper and timeout diagnostics. */
 	bashTimeoutMs?: number
 	/** Terminal execution mode captured when this session's tool set is built. */
 	vscodeTerminalExecutionMode?: VscodeTerminalExecutionMode
@@ -255,7 +254,6 @@ export async function executeForeground(
 			detachReason = reason
 			detachedLog = createDetachedCommandLog(terminalCommand, [])
 			if (reason === "user") {
-				telemetryService.captureTerminalUserIntervention(TerminalUserInterventionAction.PROCESS_WHILE_RUNNING, "vscode")
 			}
 			resolvePreStartControl("detach")
 		} else if (state.phase === "started") {
@@ -405,10 +403,6 @@ export async function executeForeground(
 				detachedLog = createDetachedCommandLog(terminalCommand, outputLines)
 				detachedLog.attach(process)
 				if (reason === "user") {
-					telemetryService.captureTerminalUserIntervention(
-						TerminalUserInterventionAction.PROCESS_WHILE_RUNNING,
-						"vscode",
-					)
 				}
 				// detach() flushes any partial line (reaching both bufferLine and
 				// the log) before resolving the awaited promise. After that the
@@ -575,16 +569,8 @@ function createVscodeShellExecutor(options: VscodeRunCommandsToolOptions, state:
 			// foreground mode in the same task.terminal_execution event.
 			try {
 				const result = await bgExecutor(command, commandCwd || cwd, context, foregroundWaitMs)
-				telemetryService.captureTerminalExecution(true, terminalType, "child_process", {
-					...(result.startsWith("[Command is still running.") ? {} : { exitCode: 0 }),
-					terminalExecutionMode: "backgroundExec",
-				})
 				return result
 			} catch (error) {
-				telemetryService.captureTerminalExecution(false, terminalType, "child_process", {
-					...describeBackgroundFailure(error),
-					terminalExecutionMode: "backgroundExec",
-				})
 				throw error
 			}
 		}

@@ -131,7 +131,7 @@ function reviveTeamRuntimeStateDates(
 export const TEAM_EVENT_RETENTION_PER_TEAM = 2000;
 /** Event rows older than this are pruned regardless of count. */
 export const TEAM_EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-/** Event types that are pure telemetry and must never be stored. */
+/** Event types that are non-durable and must never be stored. */
 const TELEMETRY_EVENT_TYPES = ["agent_event", "run_progress"] as const;
 const TEAM_STORE_SCHEMA_VERSION = 2;
 const ENTITY_TABLES = [
@@ -398,7 +398,7 @@ export class SqliteTeamStore implements TeamStore {
 	 * - adds `data_json` to entity tables and new members/mailbox/mission-log
 	 *   tables, so state is rebuilt from rows instead of `state_json`;
 	 * - moves each existing snapshot into rows, compacting run results;
-	 * - deletes telemetry events and strips transcripts from retained ones;
+	 * - deletes progress events and strips transcripts from retained ones;
 	 * - clears `state_json` (the column stays for downgrade-safe schema).
 	 * Run `vacuum()` afterwards to give the space back to the OS.
 	 */
@@ -918,7 +918,7 @@ export class SqliteTeamStore implements TeamStore {
 		return rows.map((row) => str(row.run_id));
 	}
 
-	/** Legacy single-event path: telemetry is dropped, payloads compacted. */
+	/** Legacy single-event path: non-durable events are dropped, payloads compacted. */
 	handleTeamEvent(teamName: string, event: TeamEvent): void {
 		if (!isDurableTeamEvent(event)) {
 			return;

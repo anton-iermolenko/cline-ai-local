@@ -1,6 +1,5 @@
 import { AgentRuntimeAbortError } from "@cline/agents";
 import {
-	captureSdkError,
 	ensureLoopbackProxyBypass,
 	initVcr,
 	resolveClineBuildEnv,
@@ -32,7 +31,6 @@ import {
 	createHubDaemonShutdownCoordinator,
 	HUB_DAEMON_SHUTDOWN_DEADLINE_MS,
 } from "./shutdown-coordinator";
-import { createHubDaemonTelemetry } from "./telemetry";
 
 initVcr(process.env.CLINE_VCR);
 
@@ -171,7 +169,6 @@ async function main(): Promise<void> {
 		pathname: options.pathname,
 	});
 
-	const daemonTelemetry = createHubDaemonTelemetry();
 	const formatError = (error: unknown): string =>
 		error instanceof Error ? error.stack || error.message : String(error);
 	let shutdownCoordinator:
@@ -280,9 +277,9 @@ async function main(): Promise<void> {
 				resolveClineBuildEnv() === "production"
 					? resolveProductionHubOwnerContext()
 					: resolveSharedHubOwnerContext(),
-			telemetry: daemonTelemetry.telemetry,
+
 			runtimeHandlers: createLocalHubScheduleRuntimeHandlers({
-				telemetry: daemonTelemetry.telemetry,
+
 			}),
 			cronOptions: { workspaceRoot: options.cwd },
 		});
@@ -300,18 +297,7 @@ async function main(): Promise<void> {
 					`[hub-daemon] port ${endpoint.port} is in use: ${JSON.stringify(context)}\n`,
 				);
 			}
-			captureSdkError(daemonTelemetry.telemetry, {
-				component: "hub",
-				operation: "hub.daemon.startup",
-				error,
-				handled: false,
-				severity: "fatal",
-				context,
-			});
 		}
-		// Flush before the top-level catch exits so failed daemon starts are
-		// still visible in telemetry instead of dying silently.
-		await daemonTelemetry.dispose().catch(() => undefined);
 		throw error;
 	}
 
@@ -341,14 +327,9 @@ async function main(): Promise<void> {
 			} finally {
 				setActiveConnectorSupervisor(undefined);
 			}
-			// Listener and runtime shutdown begin together, but telemetry stays
-			// available until runtime/session disposal has settled. The listener's
-			// close callback may still hang under Bun; the coordinator watchdog
-			// bounds that final await.
 			const closing = server.beginClose();
 			await Promise.allSettled([closing.transportStopped]);
 			try {
-				await daemonTelemetry.dispose();
 			} catch (error) {
 				errors.push(error);
 			}

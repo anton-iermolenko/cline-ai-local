@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
 	copyFile,
-	mkdir,
 	mkdtemp,
 	readFile,
 	rm,

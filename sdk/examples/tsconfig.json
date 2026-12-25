@@ -42,9 +42,6 @@
 				"../packages/core/src/*",
 				"../packages/core/src/*/index.ts"
 			],
-			"@cline/core/telemetry": [
-				"../packages/core/src/services/telemetry/index.ts"
-			],
 			"@cline/llms": ["../packages/llms/src/index.ts"],
 			"@cline/shared": ["../packages/shared/src/index.ts"],
 			"@cline/shared/storage": ["../packages/shared/src/storage/index.ts"],

@@ -144,17 +144,17 @@ export async function dispatchTeamEventToBackend(
 	}
 }
 
-/** Minimum gap between `team_progress` emits driven by telemetry events. */
-export const TEAM_PROGRESS_TELEMETRY_THROTTLE_MS = 1000;
+/** Minimum gap between `team_progress` emits driven by diagnostics events. */
+export const TEAM_PROGRESS_THROTTLE_MS = 1000;
 
-interface TelemetryProgressThrottle {
+interface TeamProgressThrottle {
 	last: number;
 	timer?: ReturnType<typeof setTimeout>;
 	pending?: () => void;
 }
-const telemetryProgressThrottle = new WeakMap<
+const teamProgressThrottle = new WeakMap<
 	object,
-	TelemetryProgressThrottle
+	TeamProgressThrottle
 >();
 
 export function emitTeamProgress(
@@ -171,20 +171,20 @@ export function emitTeamProgress(
 	// it copies the whole team state, so throttle those to ~1/s per team. The
 	// latest throttled event is sent at the end of the window so its activity
 	// message is not lost.
-	let throttle = telemetryProgressThrottle.get(teamRuntime);
+	let throttle = teamProgressThrottle.get(teamRuntime);
 	if (!throttle) {
 		throttle = { last: 0 };
-		telemetryProgressThrottle.set(teamRuntime, throttle);
+		teamProgressThrottle.set(teamRuntime, throttle);
 	}
 	if (isDurableTeamEvent(event)) {
-		// A newer durable event supersedes any queued telemetry progress; sending
+		// A newer durable event supersedes any queued diagnostics progress; sending
 		// it afterwards would make e.g. a completed run look active again.
 		throttle.pending = undefined;
 		send();
 		return;
 	}
 	const ts = now();
-	const wait = TEAM_PROGRESS_TELEMETRY_THROTTLE_MS - (ts - throttle.last);
+	const wait = TEAM_PROGRESS_THROTTLE_MS - (ts - throttle.last);
 	if (wait <= 0) {
 		throttle.last = ts;
 		throttle.pending = undefined;

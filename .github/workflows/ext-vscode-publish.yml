@@ -209,19 +209,6 @@ jobs:
             # telemetry is silently dead (asserted below).
             - name: Build and package VSIX
               working-directory: apps/vscode
-              env:
-                  CLINE_ENVIRONMENT: production
-                  TELEMETRY_SERVICE_API_KEY: ${{ secrets.TELEMETRY_SERVICE_API_KEY }}
-                  ERROR_SERVICE_API_KEY: ${{ secrets.ERROR_SERVICE_API_KEY }}
-                  # OpenTelemetry production defaults (can be overridden at runtime)
-                  OTEL_TELEMETRY_ENABLED: ${{ secrets.OTEL_TELEMETRY_ENABLED }}
-                  OTEL_LOGS_EXPORTER: otlp
-                  OTEL_METRICS_EXPORTER: otlp
-                  OTEL_TRACES_EXPORTER: otlp
-                  CLINE_TRACE_RECORD_CONTENT: "true"
-                  OTEL_EXPORTER_OTLP_PROTOCOL: ${{ secrets.OTEL_EXPORTER_OTLP_PROTOCOL }}
-                  OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.OTEL_EXPORTER_OTLP_ENDPOINT }}
-                  OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
               run: |
                   npm install -g @vscode/vsce
 
@@ -241,17 +228,10 @@ jobs:
                   # reported artifact before widening it.
                   vsce package --no-dependencies --allow-package-secrets sendgrid --out "cline-${{ github.event.inputs.version }}.vsix"
 
-            # Publish uploads this file as-is, so check the bytes that will
-            # ship rather than the source tree: identity + version of the
-            # packaged manifest, and that the build actually inlined its env.
-            # apps/vscode/esbuild.mjs only defines each of these when the
-            # variable is non-empty, so a missing/blank secret leaves the
-            # `process.env.X` literal in the bundle and that piece of telemetry
-            # is silently dead in the shipped extension. The list mirrors the
-            # env block of the build step above (variables the workflow does
-            # not supply, e.g. OTEL_METRIC_EXPORT_INTERVAL, legitimately remain
-            # runtime lookups and are not checked).
-            - name: Assert packaged identity and inlined env
+            # Publish uploads this file as-is, so check the bytes that will ship
+            # rather than the source tree: identity + version of the packaged
+            # manifest.
+            - name: Assert packaged identity
               working-directory: apps/vscode
               env:
                   EXPECTED_VERSION: ${{ github.event.inputs.version }}
@@ -266,21 +246,7 @@ jobs:
                     assert.equal(pkg.version, process.env.EXPECTED_VERSION, `unexpected version ${pkg.version}`);
                     console.log(`identity ok: ${pkg.publisher}.${pkg.name}@${pkg.version}`);
                   '
-                  unzip -p "$VSIX" extension/dist/extension.js > /tmp/packaged-extension.js
-                  MISSING=""
-                  for VAR in CLINE_ENVIRONMENT TELEMETRY_SERVICE_API_KEY ERROR_SERVICE_API_KEY \
-                             OTEL_TELEMETRY_ENABLED OTEL_LOGS_EXPORTER OTEL_METRICS_EXPORTER OTEL_TRACES_EXPORTER \
-                             CLINE_TRACE_RECORD_CONTENT OTEL_EXPORTER_OTLP_PROTOCOL OTEL_EXPORTER_OTLP_ENDPOINT OTEL_EXPORTER_OTLP_HEADERS; do
-                    if grep -q "process\.env\.$VAR\b" /tmp/packaged-extension.js; then
-                      MISSING="$MISSING $VAR"
-                    fi
-                  done
-                  if [[ -n "$MISSING" ]]; then
-                    echo "Error: dist/extension.js still references process.env literals for:$MISSING"
-                    echo "The build ran without those values (missing/empty secret?) — the shipped extension would have that telemetry disabled."
-                    exit 1
-                  fi
-                  echo "env inlining ok: no build-time process.env literals left in dist/extension.js"
+
 
             - name: Upload VSIX artifact
               uses: actions/upload-artifact@v4

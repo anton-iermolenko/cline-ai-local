@@ -1,7 +1,7 @@
 import { CLOUD_CREATION_UNCONFIRMED_ERROR_CODE } from "@shared/cloud/cloud-sessions"
 import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
-import { ClineError } from "../../../../../../src/services/error/ClineError"
+import { ClineError } from "../../../../../../src/shared/ClineError"
 import {
 	BUTTON_CONFIGS,
 	buttonsForPhase,

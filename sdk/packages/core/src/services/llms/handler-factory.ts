@@ -12,7 +12,6 @@ import type {
 	AgentModel,
 	BasicLogger,
 	GatewayModelDefinition,
-	ITelemetryService,
 	ModelInfo,
 } from "@cline/shared";
 import {
@@ -246,7 +245,6 @@ export function resolveConnectionProviderConfig(
 export function createAgentModelFromConfig(
 	config: AgentConfig,
 	logger: BasicLogger | undefined,
-	telemetry?: ITelemetryService,
 ): AgentModel {
 	const normalizedProviderConfig: ProviderConfig = {
 		...resolveConnectionProviderConfig(config),
@@ -299,8 +297,7 @@ export function createAgentModelFromConfig(
 			},
 		],
 		logger,
-		telemetry:
-			telemetry ?? config.telemetry ?? config.extensionContext?.telemetry,
+
 	});
 
 	// The gateway starts with builtin providers only. Custom providers (Add

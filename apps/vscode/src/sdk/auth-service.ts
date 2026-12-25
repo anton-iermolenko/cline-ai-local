@@ -8,7 +8,7 @@
 // disk — it's fetched from the Cline API on startup and cached in memory.
 // This matches the CLI's pattern (see apps/cli/src/runtime/interactive-welcome.ts).
 
-import type { ITelemetryService, OAuthCredentials, ProviderSettings } from "@cline/core"
+import type { OAuthCredentials, ProviderSettings } from "@cline/core"
 import {
 	createOAuthClientCallbacks,
 	getProviderAuthStorageId,
@@ -32,10 +32,7 @@ import { StateManager } from "@/core/storage/StateManager"
 import { HostProvider } from "@/hosts/host-provider"
 import { openAiCodexOAuthManager } from "@/integrations/openai-codex/oauth"
 import { LogoutReason } from "@/services/auth/types"
-import { BannerService } from "@/services/banner/BannerService"
 import { buildBasicClineHeaders } from "@/services/EnvUtils"
-import { featureFlagsService } from "@/services/feature-flags"
-import { telemetryService } from "@/services/telemetry"
 import { CLINE_API_ENDPOINT } from "@/shared/cline/api"
 import { fetch, getAxiosSettings } from "@/shared/net"
 import { Logger } from "@/shared/services/Logger"
@@ -246,7 +243,6 @@ export class AuthService {
 	private _activeAuthStatusUpdateHandlers = new Set<StreamingResponseHandler<AuthState>>()
 	private _handlerToController = new Map<StreamingResponseHandler<AuthState>, Controller>()
 	private _refreshPromise: Promise<string | undefined> | null = null
-	private _telemetry?: ITelemetryService
 
 	private constructor() {}
 
@@ -254,21 +250,9 @@ export class AuthService {
 	 * Gets the singleton instance of AuthService.
 	 * On first call with a controller, initializes BannerService.
 	 */
-	public static getInstance(controller?: Controller, telemetry?: ITelemetryService): AuthService {
+	public static getInstance(_controller?: Controller): AuthService {
 		if (!AuthService.instance) {
 			AuthService.instance = new AuthService()
-		}
-		if (telemetry) {
-			AuthService.instance._telemetry = telemetry
-		}
-		// Initialize BannerService on first call with a controller
-		// (mirrors classic AuthService behavior)
-		if (controller) {
-			try {
-				BannerService.initialize(controller)
-			} catch {
-				// BannerService may already be initialized — that's fine
-			}
 		}
 		return AuthService.instance
 	}
@@ -353,7 +337,7 @@ export class AuthService {
 
 		return getValidClineCredentials(
 			this.toOAuthCredentials(authInfo),
-			{ apiBaseUrl: ClineEnv.config().apiBaseUrl, telemetry: this._telemetry },
+			{ apiBaseUrl: ClineEnv.config().apiBaseUrl, },
 			{ forceRefresh: options?.forceRefresh },
 		)
 	}
@@ -624,10 +608,6 @@ export class AuthService {
 				// Push auth state update
 				await this.sendAuthStatusUpdate()
 
-				// Notify BannerService of auth change (mirrors classic AuthService)
-				BannerService.onAuthUpdate(authInfo.userInfo?.id || null).catch((error) => {
-					Logger.error("[SdkAuthService] Banner update failed after login", error)
-				})
 			} catch (error) {
 				rejectAuthMessage(error)
 				Logger.error("[SdkAuthService] Cline OAuth login failed:", error)
@@ -855,16 +835,11 @@ export class AuthService {
 	 */
 	async handleDeauth(reason: LogoutReason = LogoutReason.UNKNOWN): Promise<void> {
 		try {
-			telemetryService.captureAuthLoggedOut("cline", reason)
 			this._clineAuthInfo = null
 			this._authenticated = false
 			clearClineCredentials()
 			await this.sendAuthStatusUpdate()
 
-			// Notify BannerService of auth change (mirrors classic AuthService)
-			BannerService.onAuthUpdate(null).catch((error) => {
-				Logger.error("[SdkAuthService] Banner update failed after logout", error)
-			})
 		} catch (error) {
 			Logger.error("[SdkAuthService] Error signing out:", error)
 			throw error
@@ -1064,16 +1039,11 @@ export class AuthService {
 
 			await this.sendAuthStatusUpdate()
 
-			// Notify BannerService of auth change (mirrors classic AuthService)
-			BannerService.onAuthUpdate(this._clineAuthInfo?.userInfo?.id || null).catch((error) => {
-				Logger.error("[SdkAuthService] Banner update failed after restore", error)
-			})
 		} catch (error) {
 			// Unexpected failure outside the credential refresh (reading or
 			// writing providers.json, pushing auth state, …). Transient refresh
 			// failures are handled above and never reach this reason.
 			Logger.error("[SdkAuthService] Error restoring auth token:", error)
-			telemetryService.captureAuthLoggedOut("cline", LogoutReason.RESTORE_ERROR)
 			this._authenticated = false
 			this._clineAuthInfo = null
 		}
@@ -1136,14 +1106,6 @@ export class AuthService {
 
 		await Promise.all(streamSends)
 
-		// Poll feature flags immediately for the current auth context so cache-only
-		// consumers (for example BannerService) see the latest remote config.
-		const authInfo = this._clineAuthInfo
-		if (authInfo?.userInfo) {
-			await telemetryService.identifyAccount(authInfo.userInfo)
-		}
-		const userId = authInfo?.userInfo?.id || null
-		await featureFlagsService.poll(userId)
 		for (const controller of uniqueControllers) {
 			controller.invalidateProviderListings()
 		}

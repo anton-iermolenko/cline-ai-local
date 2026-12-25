@@ -43,7 +43,7 @@ interface BundleModule {
 	/**
 	 * Exported by both bundles' entrypoints (see rollout-metadata.ts on each
 	 * branch): captures the AUTHORITATIVE `extension.rollout.bundle_activated`
-	 * event through the bundle's own variant-attributed telemetry pipeline.
+	 * event through the bundle's own variant-attributed diagnostics pipeline.
 	 * Optional so the loader keeps working against a bundle built before the
 	 * export existed.
 	 */
@@ -73,7 +73,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		context.extension.packageJSON?.version ?? "unknown";
 	const prefix = idPrefix(context.extension.packageJSON?.name);
 
-	// Launch-cadence telemetry: how stale the previous activation is bounds how
+	// Launch-cadence diagnostics: how stale the previous activation is bounds how
 	// fast a percentage change can actually reach users' windows.
 	const lastActivationAt = context.globalState.get<number>(
 		LAST_ACTIVATION_STATE_KEY,
@@ -134,7 +134,7 @@ async function activateBundle(
 		if (refreshAssignmentOnSuccess) {
 			void refreshCohort(context).catch(() => {});
 		}
-		// Authoritative activation event, captured by the bundle's own telemetry
+		// Authoritative activation event, captured by the bundle's own diagnostics
 		// (built with CLINE_ROLLOUT_VARIANT). On fallback this runs in the legacy
 		// bundle — next's pipeline is the thing that just crashed.
 		if (typeof module.reportRolloutActivation === "function") {
@@ -160,7 +160,7 @@ async function activateBundle(
 	} catch (error) {
 		if (bundle === "legacy") {
 			// Nothing left to fall back to; let VS Code surface the failure. When
-			// this was already the crash fallback, no bundle telemetry pipeline is
+			// this was already the crash fallback, no bundle diagnostics pipeline is
 			// alive — the loader's direct event is the only record.
 			void reportLoaderDecision(context, "legacy", {
 				...meta,

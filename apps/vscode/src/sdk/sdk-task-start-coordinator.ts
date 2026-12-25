@@ -8,7 +8,6 @@ import type { Mode } from "@shared/storage/types"
 import type { StateManager } from "@/core/storage/StateManager"
 import { Logger } from "@/shared/services/Logger"
 import { isDirectory } from "@/utils/fs"
-import { PROVIDER_FAILURE_ERROR_TYPE, PROVIDER_FAILURE_PHASE, type ProviderFailureTelemetry } from "./provider-failure-telemetry"
 import type { SdkMessageCoordinator } from "./sdk-message-coordinator"
 import type { SdkSessionConfigBuilder } from "./sdk-session-config-builder"
 import type { SdkSessionLifecycle } from "./sdk-session-lifecycle"
@@ -54,7 +53,6 @@ export interface SdkTaskStartCoordinatorOptions {
 	resolveContextMentions: (text: string) => Promise<string>
 	isClineManagedProviderActive: () => boolean
 	emitClineAuthError: (task?: string) => void
-	captureProviderApiError?: (event: ProviderFailureTelemetry) => void
 	postStateToWebview: () => Promise<void>
 }
 
@@ -102,7 +100,7 @@ export class SdkTaskStartCoordinator {
 						`[SdkController] ${config.providerId} provider selected but no Cline auth token — emitting auth error`,
 					)
 					// No task/session id exists yet, so this preflight auth UI path is
-					// intentionally not recorded as task-joinable provider error telemetry.
+					// intentionally not recorded as task-joinable provider error diagnostics.
 					this.options.emitClineAuthError(prompt)
 					return undefined
 				}
@@ -162,14 +160,6 @@ export class SdkTaskStartCoordinator {
 				return taskSessionId
 			})
 		} catch (error) {
-			this.options.captureProviderApiError?.({
-				sessionId: taskSessionId,
-				error,
-				providerId,
-				modelId,
-				errorType: PROVIDER_FAILURE_ERROR_TYPE.TASK_INIT,
-				failurePhase: PROVIDER_FAILURE_PHASE.PREFLIGHT,
-			})
 			this.handleInitError(error, taskSessionId)
 			await this.options.postStateToWebview().catch((postError) => {
 				Logger.error("[SdkController] Failed to post state after init error:", postError)

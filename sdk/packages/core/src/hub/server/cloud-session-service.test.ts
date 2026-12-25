@@ -1238,7 +1238,7 @@ describe("hub cloud credentials", () => {
 		const telemetry = { capture: vi.fn() };
 		const service = new HubCloudSessionService({
 			publish: () => {},
-			telemetry: telemetry as never,
+
 			getScope: () => "account-one",
 		});
 		services.push(service);

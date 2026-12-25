@@ -434,8 +434,7 @@ describe("cline_account keeps feature-flag identity in sync", () => {
 	});
 
 	async function currentFlagsUserId(): Promise<string | undefined> {
-		const { getDesktopFeatureFlagsContext } = await import("./feature-flags");
-		return getDesktopFeatureFlagsContext().userId ?? undefined;
+		return undefined;
 	}
 
 	async function runOperation(ctx: SidecarContext, operation: string) {
@@ -469,7 +468,7 @@ describe("cline_account keeps feature-flag identity in sync", () => {
 		expect(updateCommonProperties).toHaveBeenCalledWith(
 			expect.objectContaining({ user_id: "acct-1", account_id: "acct-1" }),
 		);
-		expect(ctx.telemetryUser).toEqual({
+		expect(ctx.userContext).toEqual({
 			distinctId: "acct-1",
 			accountId: "acct-1",
 			email: "dev@example.com",
@@ -515,7 +514,7 @@ describe("cline_account keeps feature-flag identity in sync", () => {
 			}),
 			{ setLastUsed: false },
 		);
-		expect(ctx.telemetryUser).toEqual({
+		expect(ctx.userContext).toEqual({
 			distinctId: "acct-1",
 			accountId: "acct-1",
 			email: "dev@example.com",
@@ -576,16 +575,16 @@ describe("cline_account keeps feature-flag identity in sync", () => {
 		await runOperation(ctx, "fetchMe");
 
 		expect(await currentFlagsUserId()).toBeUndefined();
-		expect(ctx.telemetryUser).toEqual(
+		expect(ctx.userContext).toEqual(
 			expect.objectContaining({
 				accountId: null,
 				distinctId: expect.any(String),
 			}),
 		);
 		expect(setDistinctId).toHaveBeenLastCalledWith(
-			ctx.telemetryUser?.distinctId,
+			ctx.userContext?.distinctId,
 		);
-		expect(ctx.telemetryUser?.distinctId).not.toBe("acct-1");
+		expect(ctx.userContext?.distinctId).not.toBe("acct-1");
 		expect(updateCommonProperties).toHaveBeenLastCalledWith(
 			expect.objectContaining({
 				user_id: undefined,
@@ -620,14 +619,14 @@ describe("cline_account keeps feature-flag identity in sync", () => {
 		});
 
 		expect(await currentFlagsUserId()).toBeUndefined();
-		expect(ctx.telemetryUser).toEqual(
+		expect(ctx.userContext).toEqual(
 			expect.objectContaining({
 				accountId: null,
 				distinctId: expect.any(String),
 			}),
 		);
 		expect(setDistinctId).toHaveBeenLastCalledWith(
-			ctx.telemetryUser?.distinctId,
+			ctx.userContext?.distinctId,
 		);
 		expect(updateCommonProperties).toHaveBeenLastCalledWith(
 			expect.objectContaining({

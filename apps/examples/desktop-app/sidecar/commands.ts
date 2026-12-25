@@ -36,7 +36,6 @@ import {
 	addLocalProvider,
 	ClineAccountService,
 	type ClineAccountUser,
-	clearAccountTelemetryIdentity,
 	createConfiguredStreamingTranscriptionSession,
 	createUserInstructionConfigService,
 	ensureCustomProvidersLoaded,
@@ -46,19 +45,16 @@ import {
 	getLocalProviderModels,
 	getLocalTranscriptionModels,
 	getProviderAuthHandler,
-	identifyAccount,
 	isModelToolEnabledGlobally,
 	listHookConfigFiles,
 	listLocalProviders,
 	normalizeOAuthProvider,
 	ProviderSettingsManager,
 	parseMcpServerRegistration,
-	persistClineAccountTelemetryIdentity,
 	probeMcpServerConnection,
 	RemoteEnvironmentService,
 	readGlobalSettings,
 	readSessionCheckpointHistory,
-	resolveClineAccountTelemetryIdentity,
 	resolveMcpServerRegistration,
 	resolveSessionBackend,
 	resolveAgentConfigSearchPaths as resolveSharedAgentConfigSearchPaths,
@@ -71,7 +67,6 @@ import {
 	saveVoiceInputSettings,
 	setAutoUpdateEnabledGlobally,
 	setMcpServerDisabled,
-	setTelemetryOptOutGlobally,
 	transcribeConfiguredVoiceInput,
 	updateLocalProvider,
 	updateMcpSettingsFileSync,
@@ -93,7 +88,7 @@ import { resolveClineDir, resolveMcpSettingsPath } from "@cline/shared/storage";
 import packageJson from "../package.json";
 import { CLINE_ACCOUNT_NOT_AUTHENTICATED_RESULT } from "../webview/lib/cline-account-state";
 import { MAX_RECORDED_AUDIO_BYTES } from "../webview/lib/voice-input-limits";
-import { resolveDesktopTelemetryUser } from "./client-context";
+import { resolveDesktopUserContext } from "./client-context";
 import { resolveFreshClineAuthToken } from "./cline-auth";
 import {
 	getCloudSessionManager,
@@ -131,7 +126,6 @@ import {
 } from "./context";
 import { writeDiagnosticsReport } from "./diagnostics";
 import {
-	identifyDesktopFeatureFlagsAccount,
 	isCloudAgentsEnabled,
 	refreshDesktopFeatureFlags,
 } from "./feature-flags";
@@ -182,7 +176,6 @@ import {
 	readProjectFile,
 } from "./project-files";
 import { getPullRequestStatus } from "./pull-request";
-import { capturePullRequestEvent } from "./pull-request-telemetry";
 import { resolveDesktopRemoteHelper } from "./remote-helper";
 import {
 	getSessionChanges,
@@ -552,27 +545,22 @@ function removePathIfExists(
 
 function syncAccountContextFromResult(
 	ctx: SidecarContext,
-	manager: ProviderSettingsManager,
+	_manager: ProviderSettingsManager,
 	operation: string,
 	result: unknown,
 ): void {
 	if (operation === "fetchMe") {
 		const user = result as ClineAccountUser | undefined;
 		if (user?.id) {
-			const identity = resolveClineAccountTelemetryIdentity(user);
-			ctx.telemetryUser = resolveDesktopTelemetryUser({
-				accountId: identity.id,
-				email: identity.email,
-				organizationId: identity.organizationId,
-			});
-			identifyAccount(ctx.telemetry, identity);
-			persistClineAccountTelemetryIdentity(manager, identity);
-			void identifyDesktopFeatureFlagsAccount(
-				{ id: user.id, email: user.email },
-				{ logger: ctx.logger, telemetry: ctx.telemetry },
+			const activeOrganization = user.organizations?.find(
+				(organization) => organization.active,
 			);
+			ctx.userContext = resolveDesktopUserContext({
+				accountId: user.id,
+				email: user.email,
+				organizationId: activeOrganization?.organizationId,
+			});
 		}
-		return;
 	}
 }
 
@@ -586,31 +574,14 @@ function syncAccountContextFromSettings(
 		syncSignedOutAccountContext(ctx);
 		return;
 	}
-	ctx.telemetryUser = resolveDesktopTelemetryUser({
+	ctx.userContext = resolveDesktopUserContext({
 		accountId,
 		organizationId: auth.organizationId,
 	});
-	identifyAccount(ctx.telemetry, {
-		id: accountId,
-		provider: "cline",
-		organizationId: auth.organizationId,
-		organizationName: auth.organizationName,
-		memberId: auth.memberId,
-	});
-	void identifyDesktopFeatureFlagsAccount(
-		{ id: accountId },
-		{ logger: ctx.logger, telemetry: ctx.telemetry },
-	);
 }
 
 function syncSignedOutAccountContext(ctx: SidecarContext): void {
-	const telemetryUser = resolveDesktopTelemetryUser();
-	ctx.telemetryUser = telemetryUser;
-	clearAccountTelemetryIdentity(ctx.telemetry, telemetryUser.distinctId);
-	void identifyDesktopFeatureFlagsAccount(
-		{},
-		{ logger: ctx.logger, telemetry: ctx.telemetry },
-	);
+	ctx.userContext = resolveDesktopUserContext();
 }
 
 function mergePersistedSessionRecord(
@@ -2348,17 +2319,7 @@ export async function handleCommand(
 		};
 	}
 	if (command === "get_feature_flags") {
-		const snapshot = await refreshDesktopFeatureFlags({
-			logger: ctx.logger,
-			telemetry: ctx.telemetry,
-		});
-		return {
-			...snapshot,
-			cloudAgents: isCloudAgentsEnabled({
-				logger: ctx.logger,
-				telemetry: ctx.telemetry,
-			}),
-		};
+		return { flags: {}, cloudAgents: false };
 	}
 	if (command === "list_cloud_models") {
 		return await getCloudSessionManager(ctx).listModels();
@@ -2939,7 +2900,7 @@ export async function handleCommand(
 		// Signed out is an expected state, not a command failure: resolve the
 		// token up front and return a typed result the webview can act on
 		// instead of letting the account service throw a generic error that
-		// would be captured as error telemetry and shown raw to the user.
+		// would otherwise surface as a raw error to the user.
 		const authToken = await resolveFreshClineAuthToken(manager, ctx);
 		if (!authToken) {
 			// Backstop for credentials that go away without a settings write —
@@ -3020,7 +2981,6 @@ export async function handleCommand(
 				return await getComposioStatus({
 					refresh: args?.refresh === true,
 					logger: ctx.logger,
-					telemetry: ctx.telemetry,
 				});
 			case "listToolkits":
 				return await listComposioToolkits(ctx.logger);
@@ -3398,13 +3358,6 @@ export async function handleCommand(
 	if (command === "get_global_settings") {
 		return readGlobalSettings();
 	}
-	if (command === "set_telemetry_opt_out") {
-		if (typeof args?.telemetry_opt_out !== "boolean") {
-			throw new Error("telemetry_opt_out must be a boolean");
-		}
-		setTelemetryOptOutGlobally(args.telemetry_opt_out);
-		return readGlobalSettings();
-	}
 	if (command === "set_auto_update_enabled") {
 		if (typeof args?.auto_update_enabled !== "boolean") {
 			throw new Error("auto_update_enabled must be a boolean");
@@ -3654,10 +3607,6 @@ export async function handleCommand(
 	}
 
 	// ── Git operations ─────────────────────────────────────────────────
-	if (command === "capture_pull_request_event") {
-		capturePullRequestEvent(ctx.telemetry, args);
-		return null;
-	}
 	if (command === "get_pull_request_status") {
 		return await getPullRequestStatus(
 			typeof args?.cwd === "string" && args.cwd.trim()

@@ -1025,7 +1025,7 @@ function remoteHubEnsureCommand(
 		command: "env",
 		args: [
 			"CLINE_NO_AUTO_UPDATE=1",
-			// The remote daemon's telemetry records who started it; the staged
+			// The remote daemon's diagnostics records who started it; the staged
 			// CLI would otherwise report itself.
 			`${CLINE_HUB_LAUNCHER_CLIENT_ENV}=${launcher?.name?.trim() || "cline"}`,
 			...(launcher?.version?.trim()

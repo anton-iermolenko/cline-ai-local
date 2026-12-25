@@ -1,16 +1,9 @@
-import * as os from "node:os";
 import {
-	type ConfiguredTelemetryHandle,
-	createConfiguredTelemetryHandle,
 	createLocalHubScheduleRuntimeHandlers,
 	ensureHubWebSocketServer,
 	resolveSharedHubOwnerContext,
 } from "@cline/core/hub";
-import {
-	createClineTelemetryServiceConfig,
-	createClineTelemetryServiceMetadata,
-	type TelemetryMetadata,
-} from "@cline/shared";
+import type { TelemetryMetadata } from "./telemetry";
 
 type DetachedHubDaemonConfig = {
 	workspaceRoot: string;
@@ -47,36 +40,12 @@ function parseConfig(argv: string[]): DetachedHubDaemonConfig {
  * to `createConfiguredTelemetryHandle` so the daemon and the in-process
  * extension share one canonical lifecycle implementation.
  */
-function createDaemonTelemetry(
-	metadata: Partial<TelemetryMetadata> | undefined,
-): ConfiguredTelemetryHandle | undefined {
-	if (!metadata || Object.keys(metadata).length === 0) {
-		return undefined;
-	}
-	const config = createClineTelemetryServiceConfig({
-		metadata: createClineTelemetryServiceMetadata({
-			extension_version: metadata.extension_version,
-			cline_type: metadata.cline_type,
-			platform: metadata.platform,
-			platform_version: metadata.platform_version,
-			os_type: metadata.os_type ?? os.platform(),
-			os_version: metadata.os_version ?? os.version(),
-			is_remote_workspace: metadata.is_remote_workspace,
-		}),
-	});
-	return createConfiguredTelemetryHandle(config);
-}
-
 async function main(): Promise<void> {
-	const config = parseConfig(process.argv);
-	const telemetryHandle = createDaemonTelemetry(config.telemetryMetadata);
+	parseConfig(process.argv);
 
 	const ensured = await ensureHubWebSocketServer({
 		owner: resolveSharedHubOwnerContext(),
-		runtimeHandlers: createLocalHubScheduleRuntimeHandlers({
-			telemetry: telemetryHandle?.telemetry,
-		}),
-		telemetry: telemetryHandle?.telemetry,
+		runtimeHandlers: createLocalHubScheduleRuntimeHandlers({}),
 	});
 
 	let closing = false;
@@ -86,10 +55,6 @@ async function main(): Promise<void> {
 		try {
 			await ensured.server?.close();
 		} finally {
-			if (telemetryHandle) {
-				await telemetryHandle.flush();
-				await telemetryHandle.dispose();
-			}
 			process.exit(0);
 		}
 	};

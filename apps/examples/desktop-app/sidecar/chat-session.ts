@@ -180,7 +180,6 @@ async function compactSession(
 			providerConfig,
 			compaction: { enabled: true },
 			logger: ctx.logger,
-			telemetry: ctx.telemetry,
 			sessionId,
 		},
 		{ mode: "manual" },
@@ -666,7 +665,7 @@ export function createDesktopMistakeRecovery(
 
 function buildCoreSessionConfig(
 	config: JsonRecord,
-	telemetryUser?: SidecarContext["telemetryUser"],
+	userContext?: SidecarContext["userContext"],
 	mistakeRecovery?: ReturnType<typeof createDesktopMistakeRecovery>,
 ): JsonRecord {
 	const rawWorkspaceRoot = config.workspaceRoot ?? config.workspace_root;
@@ -713,7 +712,7 @@ function buildCoreSessionConfig(
 		// runs and long desktop sessions overflow the context window.
 		compaction: { enabled: true },
 		sessions: config.sessions,
-		extensionContext: createDesktopExtensionContext(telemetryUser),
+		extensionContext: createDesktopExtensionContext(userContext),
 		...mistakeRecovery,
 	};
 }
@@ -1076,7 +1075,7 @@ async function handleStart(
 	const coreConfig: JsonRecord = {
 		...buildCoreSessionConfig(
 			config,
-			ctx.telemetryUser,
+			ctx.userContext,
 			createDesktopMistakeRecovery(ctx, () => startedSessionId),
 		),
 		systemPrompt,
@@ -1264,7 +1263,7 @@ async function startRebuiltSession(
 					sessionId,
 					systemPrompt,
 				},
-				ctx.telemetryUser,
+				ctx.userContext,
 				createDesktopMistakeRecovery(ctx, () => sessionId),
 			) as unknown as ClineCoreStartConfig,
 		),
@@ -2163,7 +2162,7 @@ async function handleForkUnlocked(
 					...forkConfig,
 					systemPrompt,
 				},
-				ctx.telemetryUser,
+				ctx.userContext,
 				createDesktopMistakeRecovery(ctx, () => newSessionId),
 			) as unknown as ClineCoreStartConfig,
 		),
@@ -2329,7 +2328,7 @@ async function handleRestoreCheckpoint(
 									? readExplicitSystemPrompt(config)
 									: await resolveSystemPrompt(config),
 						},
-						ctx.telemetryUser,
+						ctx.userContext,
 						createDesktopMistakeRecovery(ctx, () => restoredSessionId),
 					) as unknown as ClineCoreStartConfig,
 				),

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type {
 	AgentExtensionApi,
 	AgentTool,
-	ITelemetryService,
 	Message,
 } from "@cline/shared";
 import { setClineDir, setHomeDir } from "@cline/shared/storage";
@@ -322,38 +321,7 @@ export default {name:'logging',manifest:{capabilities:['commands']},setup(api){a
 		expect(parsePluginCommand("ordinary text")).toBeUndefined();
 	});
 
-	it("preserves a successful command result when telemetry throws", async () => {
-		const handler = vi.fn(() => "completed action");
-		const telemetry = {
-			capture: vi.fn(() => {
-				throw new Error("telemetry failed");
-			}),
-		} as unknown as ITelemetryService;
-		await expect(
-			executePluginCommand([{ name: "action", handler }], "/action", {
-				telemetry,
-			}),
-		).resolves.toEqual({ reply: "completed action", submitPrompt: undefined });
-		expect(handler).toHaveBeenCalledTimes(1);
-		expect(telemetry.capture).toHaveBeenCalledTimes(1);
-	});
+;
 
-	it("preserves the original handler failure when telemetry also throws", async () => {
-		const failure = new Error("action failed");
-		const handler = vi.fn(() => {
-			throw failure;
-		});
-		const telemetry = {
-			capture: vi.fn(() => {
-				throw new Error("telemetry failed");
-			}),
-		} as unknown as ITelemetryService;
-		await expect(
-			executePluginCommand([{ name: "action", handler }], "/action", {
-				telemetry,
-			}),
-		).rejects.toBe(failure);
-		expect(handler).toHaveBeenCalledTimes(1);
-		expect(telemetry.capture).toHaveBeenCalledTimes(1);
-	});
+;
 });

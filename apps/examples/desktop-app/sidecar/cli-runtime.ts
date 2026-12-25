@@ -101,8 +101,7 @@ export async function ensureHubWithDesktopCli(
 		["hub", "ensure", "--json", "--cwd", workspaceRoot],
 		{
 			cwd: workspaceRoot,
-			// The CLI spawns the daemon, so stamp the desktop as its launcher
-			// here or the hub's telemetry would say the CLI started it.
+			// The CLI spawns the daemon, so stamp the desktop as its launcher.
 			env: withHubLauncherIdentity(
 				{ ...(options.env ?? process.env), CLINE_NO_AUTO_UPDATE: "1" },
 				{

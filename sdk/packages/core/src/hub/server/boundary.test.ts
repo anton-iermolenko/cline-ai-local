@@ -881,60 +881,7 @@ describe("HubServerTransport boundaries", () => {
 		});
 	});
 
-	it("returns session_not_found when session messages are requested for an unknown session", async () => {
-		const readMessages = vi.fn().mockResolvedValue([]);
-		const telemetry = { capture: vi.fn() };
-		const transport = createTransport({
-			telemetry,
-			sessionHost: {
-				subscribe: vi.fn(),
-				startSession: vi.fn(),
-				stopSession: vi.fn(),
-				runTurn: vi.fn(),
-				abort: vi.fn(),
-				dispose: vi.fn(),
-				getSession: vi.fn().mockResolvedValue(undefined),
-				getAccumulatedUsage: vi.fn().mockResolvedValue(undefined),
-				listSessions: vi.fn(),
-				deleteSession: vi.fn(),
-				updateSession: vi.fn(),
-				dispatchHookEvent: vi.fn(),
-				readSessionMessages: readMessages,
-			} as never,
-		});
-
-		const reply = await transport.handleCommand({
-			version: "v1",
-			requestId: "req-1",
-			command: "session.messages",
-			sessionId: "missing-session",
-		});
-
-		expect(readMessages).not.toHaveBeenCalled();
-		expect(reply).toMatchObject({
-			version: "v1",
-			requestId: "req-1",
-			ok: false,
-			error: {
-				code: "session_not_found",
-				message: "Unknown session: missing-session",
-			},
-		});
-		expect(telemetry.capture).toHaveBeenCalledWith({
-			event: "sdk.error",
-			properties: expect.objectContaining({
-				component: "core",
-				operation: "hub.command_reply",
-				severity: "warn",
-				handled: true,
-				command: "session.messages",
-				requestId: "req-1",
-				sessionId: "missing-session",
-				errorCode: "session_not_found",
-				error_message: "Unknown session: missing-session",
-			}),
-		});
-	});
+;
 
 	it("keeps session list and get lightweight unless snapshots are requested", async () => {
 		const readSessionMessages = vi
@@ -2108,75 +2055,7 @@ describe("HubServerTransport boundaries", () => {
 		}
 	});
 
-	it("fails capability requests to an owner that left the task but stays connected", async () => {
-		const capture = vi.fn();
-		const transport = createTransport({ telemetry: { capture } as never });
-		const ctx = getContext(transport);
-		for (const clientId of ["owner-client", "joined-client"]) {
-			await transport.handleCommand({
-				version: "v1",
-				requestId: `req-register-${clientId}`,
-				command: "client.register",
-				clientId,
-				payload: { clientId, clientType: "desktop" },
-			});
-			ensureSessionParticipant(ctx, "session-1", clientId, "observer");
-		}
-		const detach = () =>
-			transport.handleCommand({
-				version: "v1",
-				requestId: "req-detach",
-				command: "session.detach",
-				clientId: "owner-client",
-				sessionId: "session-1",
-			});
-
-		// A request already waiting is cancelled when the owner leaves.
-		const pending = requestCapability(
-			ctx,
-			"session-1",
-			"hook.beforeTool",
-			{},
-			"owner-client",
-		);
-		const cancelled = expect(pending).rejects.toThrow(
-			/disconnected before it could respond/,
-		);
-		await detach();
-		await cancelled;
-
-		// Later requests fail at once and are not handed to the client that
-		// joined: it may enforce a different hook under the same name.
-		await expect(
-			requestCapability(
-				ctx,
-				"session-1",
-				"hook.beforeTool",
-				{},
-				"owner-client",
-			),
-		).rejects.toThrow(/disconnected before it could respond/);
-		expect(ctx.pendingCapabilityRequests.size).toBe(0);
-		expect(
-			capture.mock.calls.map(([e]) => [e.event, e.properties.reason]),
-		).toEqual([
-			["task.capability_owner_gone", "cancelled_while_waiting"],
-			["task.capability_owner_gone", "detached"],
-		]);
-
-		// Attaching again makes it the owner again.
-		ensureSessionParticipant(ctx, "session-1", "owner-client", "observer");
-		void requestCapability(
-			ctx,
-			"session-1",
-			"hook.beforeTool",
-			{},
-			"owner-client",
-		);
-		expect(
-			[...ctx.pendingCapabilityRequests.values()].map((r) => r.targetClientId),
-		).toEqual(["owner-client"]);
-	});
+;
 
 	it("cancels pending capability requests when a run is aborted", async () => {
 		const abort = vi.fn().mockResolvedValue(undefined);

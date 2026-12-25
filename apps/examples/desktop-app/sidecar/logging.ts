@@ -153,7 +153,7 @@ function createFallbackDestination(): DestinationStream {
 
 /*
 	The adapter intentionally owns the destination lifecycle. Pino receives a
-	synchronous stream so telemetry and fatal-process logs can be flushed before
+	synchronous stream so fatal-process logs can be flushed before
 	the sidecar exits.
 */
 function createPinoLogger(

@@ -1,14 +1,12 @@
 import * as os from "node:os";
-import { resolveCoreDistinctId } from "@cline/core";
 import type {
 	ClientContext,
 	ExtensionContext,
-	TelemetryMetadata,
 	UserContext,
 } from "@cline/shared";
 import { version } from "../package.json";
 
-/** Shared identity for request headers, Hub attribution, and telemetry. */
+/** Shared identity for request headers and Hub attribution. */
 export const DESKTOP_CLIENT_CONTEXT = {
 	name: "cline-desktop",
 	version,
@@ -17,16 +15,7 @@ export const DESKTOP_CLIENT_CONTEXT = {
 	isMultiRoot: false,
 } as const satisfies ClientContext;
 
-export const DESKTOP_TELEMETRY_METADATA = {
-	extension_version: version,
-	cline_type: "desktop",
-	platform: DESKTOP_CLIENT_CONTEXT.platform,
-	platform_version: DESKTOP_CLIENT_CONTEXT.platformVersion,
-	os_type: os.platform(),
-	os_version: os.version(),
-} satisfies TelemetryMetadata;
-
-export function resolveDesktopTelemetryUser(input?: {
+export function resolveDesktopUserContext(input?: {
 	accountId?: string;
 	email?: string;
 	organizationId?: string;
@@ -40,7 +29,7 @@ export function resolveDesktopTelemetryUser(input?: {
 				organizationId: input?.organizationId,
 			}
 		: {
-				distinctId: resolveCoreDistinctId(),
+				distinctId: "local",
 				accountId: null,
 			};
 }

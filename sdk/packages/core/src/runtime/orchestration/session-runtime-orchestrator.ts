@@ -39,7 +39,6 @@ import {
 	type BasicLogger,
 	type ContributionRegistry,
 	createContributionRegistry,
-	type ITelemetryService,
 	isLikelyAuthError,
 	type LegacyAgentUsage,
 	type LoopDetectionConfig,
@@ -57,12 +56,6 @@ import {
 	createAgentModelFromConfig,
 	resolveKnownModelsFromConfig,
 } from "../../services/llms/handler-factory";
-import {
-	captureAuthRunRetry,
-	captureMistakeLimitReached,
-	captureSessionErrorRecorded,
-} from "../../services/telemetry/core-events";
-import { RunHealthObserver } from "../../services/telemetry/run-health";
 import { toPersistedToolResultContent } from "../../session/persisted-tool-result-content";
 import {
 	DEFAULT_MAX_TOOL_RESULT_CHARS,
@@ -303,7 +296,6 @@ export type SessionEventListener = (event: AgentEvent) => void;
 /** Subset of host-side deps needed by the session orchestrator. */
 export interface SessionRuntimeOrchestratorDeps {
 	readonly logger?: BasicLogger;
-	readonly telemetry?: ITelemetryService;
 	/**
 	 * Test hook: override the `AgentRuntime` factory. Production
 	 * callers leave this undefined and get the real `createAgentRuntime`.
@@ -330,11 +322,6 @@ export class SessionRuntime {
 	private readonly agentId: string;
 	private readonly parentAgentId?: string;
 	private readonly logger?: BasicLogger;
-	// §3.4.4 telemetry parity. Currently consumed by the MistakeTracker's
-	// `onLimitTelemetry` hook (task.mistake_limit_reached); most other
-	// runtime telemetry is emitted host-side from the agent event stream
-	// (services/agent-events.ts).
-	readonly telemetry?: ITelemetryService;
 	private readonly conversation: ConversationStore;
 	private readonly toolResultCache: ToolResultCache;
 	private cacheableToolNames = new Set<string>();
@@ -435,7 +422,6 @@ export class SessionRuntime {
 		this.agentId = `agent_${randomUUID()}`;
 		this.parentAgentId = config.parentAgentId;
 		this.logger = deps.logger ?? config.logger;
-		this.telemetry = deps.telemetry ?? config.telemetry;
 		this.createAgentRuntimeImpl =
 			deps.createAgentRuntimeImpl ?? createAgentRuntime;
 
@@ -467,7 +453,7 @@ export class SessionRuntime {
 				workspaceInfo: config.extensionContext?.workspace,
 				automation: config.extensionContext?.automation,
 				logger: config.extensionContext?.logger ?? this.logger,
-				telemetry: config.extensionContext?.telemetry ?? this.telemetry,
+
 			},
 		});
 		// Resolve + validate eagerly so `getExtensionRegistry()` is
@@ -483,22 +469,6 @@ export class SessionRuntime {
 		this.mistakeTracker = new MistakeTracker({
 			maxConsecutiveMistakes: maxMistakes,
 			onLimitReached: config.onConsecutiveMistakeLimitReached,
-			onLimitTelemetry: (context) => {
-				// Read connection fields from `this.config` at fire time so a
-				// mid-session `updateConnection` is reflected in the event.
-				captureMistakeLimitReached(this.telemetry, {
-					ulid: this.config.sessionId ?? this.conversation.getConversationId(),
-					model: this.config.modelId,
-					provider: this.config.providerId,
-					reason: context.reason,
-					consecutiveMistakes: context.consecutiveMistakes,
-					maxConsecutiveMistakes: context.maxConsecutiveMistakes,
-					agentId: this.agentId,
-					conversationId: this.conversation.getConversationId(),
-					parentAgentId: this.parentAgentId,
-					isSubagent: Boolean(this.parentAgentId),
-				});
-			},
 			emit: (event) => this.emitLegacyEvent(event),
 			log: (level, message, metadata) =>
 				leveledLog(this.logger, level, message, metadata),
@@ -839,7 +809,7 @@ export class SessionRuntime {
 
 	private recordTerminalError(
 		message: string,
-		source: "result" | "thrown",
+		_source: "result" | "thrown",
 	): void {
 		this.conversation.appendMessage({
 			id: `error_${crypto.randomUUID()}`,
@@ -864,14 +834,8 @@ export class SessionRuntime {
 		// Count terminal visible failures without collecting provider error text,
 		// prompts, credentials, or transcript content.
 		try {
-			captureSessionErrorRecorded(this.telemetry, {
-				sessionId: this.config.sessionId,
-				provider: this.config.providerId,
-				model: this.config.modelId,
-				source,
-			});
 		} catch {
-			// Telemetry must not prevent the transcript from being returned/saved.
+			// Diagnostics must not prevent the transcript from being returned/saved.
 		}
 	}
 
@@ -900,9 +864,6 @@ export class SessionRuntime {
 			return result;
 		}
 		const retryResult = await this.executeRunInternal({ isContinue: true });
-		captureAuthRunRetry(this.telemetry, this.config.providerId, {
-			recovered: retryResult.finishReason !== "error",
-		});
 		return retryResult;
 	}
 
@@ -971,7 +932,6 @@ export class SessionRuntime {
 		const agentModel = createAgentModelFromConfig(
 			this.config,
 			this.logger,
-			this.telemetry,
 		);
 		// Merge extension-contributed tools with the config-declared
 		// tools for this turn. Extensions register tools via
@@ -1026,14 +986,6 @@ export class SessionRuntime {
 				.filter((tool) => tool.resultPolicy === "cache-oversized")
 				.map((tool) => tool.name.toLowerCase()),
 		);
-		const runHealth =
-			this.telemetry &&
-			new RunHealthObserver(this.telemetry, {
-				sessionId: this.config.sessionId,
-				isSubagent: Boolean(this.parentAgentId),
-				providerId: this.config.providerId,
-				modelId: this.config.modelId,
-			});
 		const runtimeConfig = createAgentRuntimeConfig({
 			agentConfig: this.config,
 			sessionId: this.config.sessionId,
@@ -1042,10 +994,6 @@ export class SessionRuntime {
 			parentAgentId: this.parentAgentId,
 			model: agentModel,
 			logger: this.logger,
-			telemetry: this.telemetry,
-			runEndTelemetryProperties: runHealth
-				? () => runHealth.endProperties()
-				: undefined,
 			tools,
 			toolContextMetadata: {
 				modelSupportsImages: modelSupportsImageInput(modelInfo ?? {}),
@@ -1071,7 +1019,6 @@ export class SessionRuntime {
 			if (event.type === "run-started" && this.abortRequested) {
 				runtime.abort(this.abortReason);
 			}
-			runHealth?.observe(event);
 			this.handleRuntimeEvent(event);
 		});
 		if (this.config.abortSignal) {
@@ -1102,7 +1049,6 @@ export class SessionRuntime {
 			thrownError = error instanceof Error ? error : new Error(String(error));
 		} finally {
 			unsubscribe();
-			runHealth?.dispose();
 			this.config.abortSignal?.removeEventListener(
 				"abort",
 				this.handleExternalAbort,

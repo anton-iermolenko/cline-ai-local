@@ -11,7 +11,7 @@ import type { TeamEvent } from "./multi-agent";
  * Team events fall into two classes:
  * - **durable**: they mutate team state that must survive a restart
  *   (tasks, mailbox, mission log, run lifecycle, outcomes, membership).
- * - **telemetry**: high-frequency liveness signals (streamed agent chunks,
+ * - **diagnostics**: high-frequency liveness signals (streamed agent chunks,
  *   run heartbeats/activity). These are forwarded to live UIs only and are
  *   never written to disk.
  *
@@ -26,7 +26,7 @@ export function isDurableTeamEvent(event: TeamEvent): boolean {
 		case TeamMessageType.RunProgress:
 			// A scheduled retry re-queues the run and bumps `retryCount` but only
 			// reports it as progress; that transition must reach disk so recovery
-			// does not grant an extra attempt. Plain heartbeats stay telemetry.
+			// does not grant an extra attempt. Plain heartbeats stay diagnostics.
 			return isRetryScheduledProgress(event);
 		case TeamMessageType.TaskStart:
 		case TeamMessageType.TaskEnd:

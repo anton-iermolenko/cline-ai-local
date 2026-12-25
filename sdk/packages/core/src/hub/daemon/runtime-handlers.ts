@@ -3,7 +3,6 @@ import type {
 	ChatRunTurnRequest,
 	ChatStartSessionRequest,
 	ChatTurnResult,
-	ITelemetryService,
 } from "@cline/shared";
 import type {
 	HubScheduleRuntimeHandlers,
@@ -70,7 +69,6 @@ export interface CreateLocalHubScheduleRuntimeHandlersOptions
 	 */
 	fetch?: typeof fetch;
 	connectorsRequest?: ConnectorsRequest;
-	telemetry?: ITelemetryService;
 }
 
 export function createLocalHubScheduleRuntimeHandlers(
@@ -86,7 +84,7 @@ export function createLocalHubScheduleRuntimeHandlers(
 		},
 		fetch: options.fetch,
 		connectorsRequest: options.connectorsRequest,
-		telemetry: options.telemetry,
+
 	});
 
 	return {

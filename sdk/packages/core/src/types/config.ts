@@ -9,7 +9,6 @@ import type {
 	ConsecutiveMistakeLimitDecision,
 	ExtensionContext,
 	HookErrorMode,
-	ITelemetryService,
 	MessageWithMetadata,
 	RequestInputTokenCount,
 	SessionExecutionConfig,
@@ -290,7 +289,6 @@ export interface CoreSessionConfig
 	hooks?: AgentHooks;
 	hookErrorMode?: HookErrorMode;
 	logger?: BasicLogger;
-	telemetry?: ITelemetryService;
 	extensionContext?: ExtensionContext;
 	extraTools?: AgentTool[];
 	/** Require a successful terminal tool before the agent stops. */

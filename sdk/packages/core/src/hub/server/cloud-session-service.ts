@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
-import type { BasicLogger, ITelemetryService } from "@cline/shared";
+import type { BasicLogger } from "@cline/shared";
 import {
 	createMediaBudgetState,
 	getClineEnvironmentConfig,
@@ -29,7 +29,6 @@ import {
 	verifyPublishedHandoffGit,
 } from "../../services/cloud-handoff/git-preparation";
 import { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
-import { captureAuthRefreshSoftFailure } from "../../services/telemetry/core-events";
 
 const id = z.string().trim().min(1);
 const optionalString = z.string().nullish();
@@ -172,7 +171,6 @@ export interface HubCloudSessionServiceOptions {
 		version: { serviceId: string; revision: number; scopeGeneration: number },
 	) => void;
 	logger?: BasicLogger;
-	telemetry?: ITelemetryService;
 	/** Test/embedding seams; the daemon uses persisted account credentials. */
 	getScope?: () => string | undefined;
 	createController?: () => CloudSessionController;
@@ -227,7 +225,7 @@ export class HubCloudSessionService {
 	constructor(private readonly options: HubCloudSessionServiceOptions) {
 		this.tokenManager = new RuntimeOAuthTokenManager({
 			providerSettingsManager: this.settings,
-			telemetry: options.telemetry,
+
 			onCredentialsRefreshed: (previous, next) => {
 				const scope = this.scope;
 				// A refresh rotates credentials without changing this controller's account.
@@ -367,11 +365,6 @@ export class HubCloudSessionService {
 			if (!token && refreshError) {
 				this.options.logger?.error?.("Cloud account token refresh failed", {
 					error: refreshError,
-				});
-				captureAuthRefreshSoftFailure(this.options.telemetry, "cline", {
-					errorName:
-						refreshError instanceof Error ? refreshError.name : "Error",
-					errorCode: "hub_cloud_refresh_failed_no_fallback_token",
 				});
 			}
 			if (!this.isCurrentScope(scope)) throw new Error("Cline account changed");

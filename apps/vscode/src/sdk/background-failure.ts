@@ -1,6 +1,6 @@
 import { CommandExitError, CommandSpawnError, CommandTerminationError } from "@cline/core"
 
-/** Telemetry dimensions for one failed background (`child_process`) execution. */
+/** Diagnostics dimensions for one failed background (`child_process`) execution. */
 export interface BackgroundFailureDimensions {
 	/** The process ran and exited non-zero. */
 	exitCode?: number

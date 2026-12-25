@@ -5,7 +5,6 @@ import type {
 	AgentTool,
 	BasicLogger,
 	HookErrorMode,
-	ITelemetryService,
 	ToolApprovalRequest,
 	ToolApprovalResult,
 } from "@cline/shared";
@@ -44,16 +43,15 @@ export interface DelegatedAgentRuntimeConfig
 	hooks?: AgentHooks;
 	extensions?: AgentExtension[];
 	logger?: BasicLogger;
-	telemetry?: ITelemetryService;
 	workspaceMetadata?: string;
 	/**
 	 * Stable end-user identity inherited from the parent session so
-	 * delegated-agent telemetry (Langfuse `userId`) groups with the user.
+	 * delegated-agent diagnostics (Langfuse `userId`) groups with the user.
 	 */
 	distinctId?: string;
 	/**
 	 * Root core session id inherited from the parent session so
-	 * delegated-agent telemetry (Langfuse `sessionId`) groups with it.
+	 * delegated-agent diagnostics (Langfuse `sessionId`) groups with it.
 	 */
 	sessionId?: string;
 }

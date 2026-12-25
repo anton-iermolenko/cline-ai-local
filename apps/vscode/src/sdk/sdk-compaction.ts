@@ -32,9 +32,9 @@ export interface CompactSessionMessagesInput {
 	/** Provider/model/compaction config for the active session. */
 	config: Pick<
 		CoreSessionConfig,
-		"providerConfig" | "providerId" | "modelId" | "knownModels" | "compaction" | "logger" | "telemetry" | "systemPrompt"
+		"providerConfig" | "providerId" | "modelId" | "knownModels" | "compaction" | "logger" | "systemPrompt"
 	>
-	/** The active session id (used for telemetry keying). */
+	/** The active session id (used for diagnostics keying). */
 	sessionId: string
 	tools?: unknown[]
 	/** The conversation transcript to compact (SDK message shape). */
@@ -88,10 +88,7 @@ export async function compactSessionMessages(input: CompactSessionMessagesInput)
 				enabled: true,
 			},
 			logger: input.config.logger,
-			// Forward telemetry + sessionId so manual compactions emit
-			// `task.compaction_executed` / `task.compaction_skipped` events,
-			// matching the CLI and auto-compaction.
-			telemetry: input.config.telemetry,
+
 			sessionId: input.sessionId,
 		},
 		{

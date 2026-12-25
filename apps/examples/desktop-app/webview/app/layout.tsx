@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { DesktopErrorTelemetry } from "@/components/desktop-error-telemetry";
 import { NativeShell } from "@/components/native-shell";
 import { Toaster } from "@/components/ui/toaster";
 import { APP_FONT_SIZE_BOOTSTRAP_SCRIPT } from "@/lib/app-font-size";
@@ -55,7 +54,6 @@ export default function RootLayout({
 				/>
 			</head>
 			<body className="h-full min-h-screen font-sans antialiased">
-				<DesktopErrorTelemetry />
 				<NativeShell />
 				{children}
 				<Toaster />

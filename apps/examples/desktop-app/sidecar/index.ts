@@ -1,7 +1,6 @@
 import { homedir } from "node:os";
 import {
 	checkManagedHubBuildMismatch,
-	createClineTelemetryServiceConfig,
 	ensureLoginShellPath,
 	readGlobalSettings,
 	setHomeDirIfUnset,
@@ -9,8 +8,6 @@ import {
 	watchManagedHubBuildMismatch,
 } from "@cline/core";
 import {
-	buildTelemetrySelfcheckReport,
-	captureSdkError,
 	disableCurrentDirectoryExecutableSearch,
 	ensureLoopbackProxyBypass,
 	setClineClientIdentity,
@@ -120,12 +117,6 @@ async function main(desktopCliPath?: string) {
 		(status) => broadcastEvent(ctx, "hub_status", status),
 		(error) => {
 			observability.logger.error?.("Local Hub startup failed", { error });
-			captureSdkError(observability.telemetry, {
-				component: "desktop",
-				operation: "sidecar.hub_startup",
-				error,
-				handled: true,
-			});
 		},
 	);
 
@@ -165,13 +156,6 @@ async function main(desktopCliPath?: string) {
 		observability.logger.error?.("Desktop sidecar process error", {
 			kind,
 			error,
-		});
-		captureSdkError(observability.telemetry, {
-			component: "desktop",
-			operation: `sidecar.${kind}`,
-			error,
-			handled: false,
-			severity: "fatal",
 		});
 		void shutdown(`code_sidecar_${kind}`).finally(() => process.exit(1));
 	};
@@ -254,27 +238,7 @@ async function main(desktopCliPath?: string) {
 	}
 }
 
-/**
- * Prints whether the telemetry configuration that was inlined at build time
- * (see scripts/telemetry-define-args.ts) actually made it into this bundle,
- * then exits. CI runs this against the packaged backend and fails the
- * publish when a release-grade build reports `"enabled":false` or an
- * unusable OTLP endpoint, so a regression in the build-time inlining can
- * never ship silently again.
- */
-function runTelemetrySelfcheck(): void {
-	const report = buildTelemetrySelfcheckReport(
-		createClineTelemetryServiceConfig(),
-	);
-	process.stdout.write(`${JSON.stringify(report)}\n`);
-}
-
 async function runEntrypoint(): Promise<void> {
-	// The selfcheck only inspects build-time config and must not start anything.
-	if (process.argv.includes("--telemetry-selfcheck")) {
-		runTelemetrySelfcheck();
-		return;
-	}
 	const { cliPath } = adoptDesktopCliRuntime();
 	setClineClientIdentity(DESKTOP_CLIENT_CONTEXT);
 
@@ -288,13 +252,6 @@ runEntrypoint().catch(async (error) => {
 	const message = error instanceof Error ? error.message : String(error);
 	activeObservability?.logger.error?.("Desktop sidecar process failed", {
 		error,
-	});
-	captureSdkError(activeObservability?.telemetry, {
-		component: "desktop",
-		operation: "sidecar.startup",
-		error,
-		handled: false,
-		severity: "fatal",
 	});
 	await activeObservability?.dispose();
 	process.stderr.write(`${message}\n`);

@@ -18,12 +18,6 @@ import {
 import { localModelProfileConfig } from "../../services/providers/local-inference-discovery";
 import type { ProviderSettingsManager } from "../../services/storage/provider-settings-manager";
 import {
-	captureCompactionBudgetEmergency,
-	captureCompactionExecuted,
-	captureCompactionSkipped,
-	type TelemetryCompactionStrategy,
-} from "../../services/telemetry/core-events";
-import {
 	createSessionCompactionState,
 	projectSessionCompactionState,
 	type SessionCompactionState,
@@ -244,14 +238,14 @@ function translateRequestBudgetToMessages(
  * Build the `prepareTurn` callback used by the agent runtime to compact the
  * transcript before each model request.
  *
- * Telemetry: emits `task.compaction_executed` on a successful compaction and
+ * Diagnostics: emits `task.compaction_executed` on a successful compaction and
  * `task.compaction_skipped` when the configured strategy returns `undefined`.
- * Telemetry is keyed by `config.sessionId` (falling back to the per-turn
+ * Diagnostics is keyed by `config.sessionId` (falling back to the per-turn
  * `conversationId`) and tagged with `provider` / `modelId`.
  *
  * Known gap: compactions performed via plugin `registerMessageBuilder()` or
  * via the `beforeModel` runtime hook bypass this wrapper entirely, so they
- * do not emit compaction telemetry. If we want coverage there too, the
+ * do not emit compaction diagnostics. If we want coverage there too, the
  * plugin/hook pipelines must be instrumented separately.
  */
 export function createContextCompactionPrepareTurn(
@@ -265,7 +259,6 @@ export function createContextCompactionPrepareTurn(
 		| "headers"
 		| "compaction"
 		| "logger"
-		| "telemetry"
 		| "sessionId"
 	>,
 	options: ContextCompactionPrepareTurnOptions = {},
@@ -313,7 +306,7 @@ export function createContextCompactionPrepareTurn(
 	const strategy = userCompaction?.strategy ?? "agentic";
 	const runBuiltinStrategy = BUILTIN_COMPACTION_STRATEGIES[strategy];
 	const mode = options.mode ?? "auto";
-	const telemetryStrategy: TelemetryCompactionStrategy = userCompaction?.compact
+	const strategyLabel: "basic" | "agentic" | "custom" = userCompaction?.compact
 		? "custom"
 		: strategy;
 
@@ -701,7 +694,6 @@ export function createContextCompactionPrepareTurn(
 		});
 
 		const beforeMessageCount = context.messages.length;
-		const startedAt = Date.now();
 
 		const connection = {
 			...resolveConnectionProviderConfig(config),
@@ -755,7 +747,7 @@ export function createContextCompactionPrepareTurn(
 			estimateMessageTokens,
 			logger: config.logger,
 		};
-		let executedStrategy = telemetryStrategy;
+		let executedStrategy = strategyLabel;
 		let result: CoreCompactionResult | undefined;
 		if (effectiveMode === "overflow_recovery") {
 			// The provider already rejected the request, so recovery must end
@@ -1158,18 +1150,6 @@ export function createContextCompactionPrepareTurn(
 		}
 
 		context.abortSignal.throwIfAborted();
-		const durationMs = Date.now() - startedAt;
-		// Telemetry identity: surface the agent/conversation passed into the
-		// prepareTurn so multi-agent runs can attribute compactions correctly.
-		// `sessionId` is the host-owned session id (ulid). We fall back to the
-		// conversation id when no sessionId is supplied (e.g. ad-hoc callers).
-		const telemetryUlid = config.sessionId ?? context.conversationId;
-		const telemetryIdentity = {
-			agentId: context.agentId,
-			conversationId: context.conversationId,
-			parentAgentId: context.parentAgentId ?? undefined,
-		};
-
 		if (result?.messages) {
 			const afterMessageTokens = result.messages.reduce(
 				(total: number, message) => total + estimateMessageTokens(message),
@@ -1234,42 +1214,10 @@ export function createContextCompactionPrepareTurn(
 				messagesAfter: result.messages.length,
 				maxInputTokens,
 			});
-			captureCompactionExecuted(config.telemetry, {
-				ulid: telemetryUlid,
-				strategy: executedStrategy,
-				mode: effectiveMode,
-				messagesBefore: beforeMessageCount,
-				messagesAfter: result.messages.length,
-				messagesRemoved: beforeMessageCount - result.messages.length,
-				tokensBefore: requestInputTokens,
-				tokensAfter: afterRequestTokens,
-				tokensSaved: requestInputTokens - afterRequestTokens,
-				triggerTokens: requestTriggerTokens,
-				maxInputTokens,
-				thresholdRatio: requestTriggerTokens / maxInputTokens,
-				durationMs,
-				// Matches the field name used by other TASK telemetry helpers
-				// (e.g. captureTaskCompleted, captureToolUsage).
-				provider: config.providerId,
-				modelId: config.modelId,
-				...telemetryIdentity,
-			});
 			if (
 				result.budget &&
 				(result.budget.actionCount > 0 || result.budget.warningCount > 0)
 			) {
-				captureCompactionBudgetEmergency(config.telemetry, {
-					ulid: telemetryUlid,
-					strategy: executedStrategy,
-					mode: effectiveMode,
-					policyIntent: result.budget.policyIntent,
-					actionCount: result.budget.actionCount,
-					warningCount: result.budget.warningCount,
-					liveTailHandling: result.budget.liveTailHandling,
-					provider: config.providerId,
-					modelId: config.modelId,
-					...telemetryIdentity,
-				});
 				context.emitStatusNotice?.("compaction-budget-adjusted", {
 					kind: "compaction_budget_emergency",
 					reason: "compaction_budget_emergency",
@@ -1286,20 +1234,6 @@ export function createContextCompactionPrepareTurn(
 				phase: "skipped",
 				iteration: context.iteration,
 				maxInputTokens,
-			});
-			captureCompactionSkipped(config.telemetry, {
-				ulid: telemetryUlid,
-				strategy: executedStrategy,
-				mode: effectiveMode,
-				reason: "no_result",
-				tokensBefore: requestInputTokens,
-				triggerTokens: requestTriggerTokens,
-				maxInputTokens,
-				thresholdRatio: requestTriggerTokens / maxInputTokens,
-				durationMs,
-				provider: config.providerId,
-				modelId: config.modelId,
-				...telemetryIdentity,
 			});
 		}
 

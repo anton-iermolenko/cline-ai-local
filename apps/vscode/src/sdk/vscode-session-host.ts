@@ -15,12 +15,10 @@ import {
 	type CoreSessionEvent,
 	type EditorExecutor,
 	type HookEventPayload,
-	type ITelemetryService,
 	type PendingPromptMutationResult,
 	type PendingPromptsDeleteInput,
 	type PendingPromptsListInput,
 	type PendingPromptsUpdateInput,
-	type PreparedRemoteConfigCoreIntegration,
 	type RestoreInput,
 	type RestoreResult,
 	type SendSessionInput,
@@ -37,10 +35,8 @@ import {
 import { RUNTIME_CONFIG_EXTENSION_KINDS, type ToolApprovalRequest, type ToolApprovalResult, type ToolPolicy } from "@cline/shared"
 import { StateManager } from "@/core/storage/StateManager"
 import type { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
-import { getDistinctId } from "@/services/logging/distinctId"
 import type { McpHub } from "@/services/mcp/McpHub"
 import { Logger } from "@/shared/services/Logger"
-import { type VscodeGitTelemetry, VscodeGitTelemetryManager } from "./git-telemetry"
 import type { SdkForegroundCommandCoordinator } from "./sdk-foreground-command-coordinator"
 import type { SdkSessionHost } from "./session-host"
 import { createVscodeExtraTools } from "./vscode-runtime-builder"
@@ -77,12 +73,9 @@ export interface VscodeSessionHostOptions {
 	readFileExecutor?: ToolExecutors["readFile"]
 	/** Per-tool approval policies derived from the user's auto-approval settings. */
 	toolPolicies?: Record<string, ToolPolicy>
-	/** Shared SDK telemetry service owned by SdkController. */
-	telemetry?: ITelemetryService
 	/** Resolves once the applicable remote config is ready for a new SDK session. */
 	beforeStartSession?: () => Promise<void>
 	/** Returns the latest prepared remote-config integration, if remote config is active. */
-	getRemoteConfigIntegration?: () => PreparedRemoteConfigCoreIntegration | undefined
 	/**
 	 * Lazy factory for the VscodeTerminalManager.
 	 * When provided, the SDK's built-in `run_commands` is suppressed and replaced
@@ -97,7 +90,6 @@ export class VscodeSessionHost implements SdkSessionHost {
 	readonly runtimeAddress: string | undefined
 	private readonly inner: ClineCore
 	private readonly prepareStartSessionInput: (input: ClineCoreStartInput) => Promise<ClineCoreStartInput>
-	private readonly gitTelemetry: VscodeGitTelemetryManager
 
 	private constructor(
 		inner: ClineCore,
@@ -107,7 +99,6 @@ export class VscodeSessionHost implements SdkSessionHost {
 		this.inner = inner
 		this.runtimeAddress = inner.runtimeAddress
 		this.prepareStartSessionInput = prepareStartSessionInput
-		this.gitTelemetry = new VscodeGitTelemetryManager(options.telemetry)
 	}
 	updateSessionModel?(sessionId: string, modelId: string): Promise<void> {
 		return this.inner.updateSessionModel(sessionId, modelId)
@@ -144,12 +135,7 @@ export class VscodeSessionHost implements SdkSessionHost {
 		// Both start and checkpoint restore use the same input preparation.
 		const prepareStartSessionInput = async (input: ClineCoreStartInput): Promise<ClineCoreStartInput> => {
 			await options.beforeStartSession?.()
-			// Read only after the readiness gate: it may have atomically replaced
-			// the integration that must be captured by this session.
-			const remoteConfigIntegration = options.getRemoteConfigIntegration?.()
-			const inputWithRemoteConfig = remoteConfigIntegration
-				? await remoteConfigIntegration.applyToStartSessionInput(input)
-				: input
+			const inputWithRemoteConfig = input
 			const requestedTerminalExecutionMode = StateManager.get().getGlobalStateKey("vscodeTerminalExecutionMode")
 			const extraTools = await createVscodeExtraTools(options.mcpHub, {
 				cwd: inputWithRemoteConfig.config.cwd,
@@ -159,7 +145,7 @@ export class VscodeSessionHost implements SdkSessionHost {
 			})
 			const config: ClineCoreStartInput["config"] = {
 				...inputWithRemoteConfig.config,
-				telemetry: inputWithRemoteConfig.config.telemetry ?? options.telemetry,
+
 				extraTools: [...(inputWithRemoteConfig.config.extraTools ?? []), ...extraTools],
 			}
 			return {
@@ -189,8 +175,7 @@ export class VscodeSessionHost implements SdkSessionHost {
 				toolExecutors: Object.keys(toolExecutors).length > 0 ? toolExecutors : undefined,
 			},
 			toolPolicies: options.toolPolicies,
-			telemetry: options.telemetry,
-			distinctId: getDistinctId() || undefined,
+
 		})
 
 		Logger.log("[VscodeSessionHost] Initialized with ClineCore + VSCode extra tools")
@@ -204,15 +189,7 @@ export class VscodeSessionHost implements SdkSessionHost {
 	async start(input: ClineCoreStartInput): Promise<StartSessionResult>
 	async start(input: StartSessionInput | ClineCoreStartInput): Promise<StartSessionResult> {
 		const prepared = await this.prepareStartSessionInput(toClineCoreStartInput(input))
-		const observer = this.gitTelemetry.init(prepared)
-		try {
-			const result = await this.inner.start(prepared)
-			this.gitTelemetry.start(result.sessionId, observer)
-			return result
-		} catch (error) {
-			observer?.dispose()
-			throw error
-		}
+		return await this.inner.start(prepared)
 	}
 
 	async send(input: SendSessionInput) {
@@ -250,12 +227,10 @@ export class VscodeSessionHost implements SdkSessionHost {
 	}
 
 	async stop(sessionId: string): Promise<void> {
-		this.gitTelemetry.stop(sessionId)
 		return this.inner.stop(sessionId)
 	}
 
 	async dispose(reason?: string): Promise<void> {
-		this.gitTelemetry.dispose()
 		return this.inner.dispose(reason)
 	}
 
@@ -293,21 +268,11 @@ export class VscodeSessionHost implements SdkSessionHost {
 
 	async restore(input: RestoreInput): Promise<RestoreResult> {
 		// Apply the same preparation to checkpoint-restore replacement sessions.
-		let observer: VscodeGitTelemetry | undefined
 		if (input.start) {
 			const start = await this.prepareStartSessionInput(toClineCoreStartInput(input.start))
-			observer = this.gitTelemetry.init(start)
 			input = { ...input, start }
 		}
-		try {
-			const result = await this.inner.restore(input)
-			if (result.startResult && result.sessionId) this.gitTelemetry.start(result.sessionId, observer)
-			else observer?.dispose()
-			return result
-		} catch (error) {
-			observer?.dispose()
-			throw error
-		}
+		return await this.inner.restore(input)
 	}
 
 	async compareCheckpoint(input: CompareCheckpointInput): Promise<CompareCheckpointResult> {

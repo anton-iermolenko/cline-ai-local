@@ -5,12 +5,10 @@ import {
 	type AgentTool,
 	CONFIGURABLE_MODEL_TOOL_NAMES,
 	type ConfigurableModelToolName,
-	type ITelemetryService,
 	type ModelToolSettings,
 } from "@cline/shared";
 import { resolveGlobalSettingsPath } from "@cline/shared/storage";
 import { z } from "zod";
-import { captureTelemetryOptOut } from "./telemetry/core-events";
 
 type AgentExtension = NonNullable<AgentConfig["extensions"]>[number];
 type AgentExtensionApi = Parameters<NonNullable<AgentExtension["setup"]>>[0];
@@ -60,7 +58,6 @@ export type GlobalPlanActMode = z.infer<typeof GlobalPlanActModeSchema>;
 
 export const GlobalSettingsSchema = z
 	.object({
-		telemetryOptOut: z.boolean().default(false).catch(false),
 		autoUpdateEnabled: z.boolean().default(true).catch(true),
 		localOnlyProviders: z.boolean().optional().catch(undefined),
 		compactionStrategy: GlobalCompactionStrategySchema.optional(),
@@ -117,7 +114,6 @@ export const GlobalSettingsSchema = z
 	.strip()
 	.transform((settings) => {
 		const normalized: {
-			telemetryOptOut: boolean;
 			autoUpdateEnabled: boolean;
 			localOnlyProviders?: boolean;
 			compactionStrategy?: GlobalCompactionStrategy;
@@ -141,7 +137,6 @@ export const GlobalSettingsSchema = z
 			disabledAgentPlugins?: string[];
 		} = {
 			autoUpdateEnabled: settings.autoUpdateEnabled,
-			telemetryOptOut: settings.telemetryOptOut,
 		};
 		if (settings.localOnlyProviders !== undefined) {
 			normalized.localOnlyProviders = settings.localOnlyProviders;
@@ -186,7 +181,6 @@ export const GlobalSettingsSchema = z
 export type GlobalSettings = z.infer<typeof GlobalSettingsSchema>;
 
 export interface WriteGlobalSettingsOptions {
-	telemetry?: ITelemetryService;
 }
 
 function defaultGlobalSettings(): GlobalSettings {
@@ -284,43 +278,16 @@ export function readGlobalSettings(): GlobalSettings {
 
 export function writeGlobalSettings(
 	settings: z.input<typeof GlobalSettingsSchema>,
-	options: WriteGlobalSettingsOptions = {},
+	_options: WriteGlobalSettingsOptions = {},
 ): void {
 	const filePath = resolveGlobalSettingsPath();
-	const previous = readGlobalSettings();
 	mkdirSync(dirname(filePath), { recursive: true });
 	const normalized = GlobalSettingsSchema.parse(settings);
-	if (
-		previous.localOnlyProviders === false &&
-		normalized.localOnlyProviders === false &&
-		!previous.telemetryOptOut &&
-		normalized.telemetryOptOut
-	) {
-		captureTelemetryOptOut(options.telemetry);
-	}
 	writeFileSync(filePath, `${JSON.stringify(normalized, null, 2)}\n`, "utf8");
 	invalidateSettingsCache();
 }
 
-export function isTelemetryOptedOutGlobally(): boolean {
-	return (
-		isLocalOnlyProvidersEnabledGlobally() ||
-		readGlobalSettings().telemetryOptOut
-	);
-}
 
-export function setTelemetryOptOutGlobally(
-	telemetryOptOut: boolean,
-	options: WriteGlobalSettingsOptions = {},
-): void {
-	writeGlobalSettings(
-		{
-			...readGlobalSettings(),
-			telemetryOptOut,
-		},
-		options,
-	);
-}
 
 export function isAutoUpdateEnabledGlobally(): boolean {
 	return readGlobalSettings().autoUpdateEnabled;
@@ -328,14 +295,14 @@ export function isAutoUpdateEnabledGlobally(): boolean {
 
 export function setAutoUpdateEnabledGlobally(
 	autoUpdateEnabled: boolean,
-	options: WriteGlobalSettingsOptions = {},
+	_options: WriteGlobalSettingsOptions = {},
 ): void {
 	writeGlobalSettings(
 		{
 			...readGlobalSettings(),
 			autoUpdateEnabled,
 		},
-		options,
+		_options,
 	);
 }
 

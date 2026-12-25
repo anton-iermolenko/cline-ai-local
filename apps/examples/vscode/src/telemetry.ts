@@ -1,51 +1,74 @@
-import * as os from "node:os";
-import {
-	type ConfiguredTelemetryHandle,
-	createConfiguredTelemetryHandle,
-} from "@cline/core";
-import {
-	createClineTelemetryServiceConfig,
-	createClineTelemetryServiceMetadata,
-} from "@cline/shared";
+/**
+ * Local no-op compatibility layer for the example VS Code extension. This
+ * sample no longer ships or connects to a reporting service.
+ */
+export interface ITelemetryService {
+	isEnabled(): boolean
+	capture(input: { event: string; properties?: Record<string, unknown> }): void
+	setDistinctId(id?: string): void
+	setMetadata(metadata: Record<string, unknown>): void
+	updateMetadata(metadata: Record<string, unknown>): void
+	setCommonProperties(properties: Record<string, unknown>): void
+	updateCommonProperties(properties: Record<string, unknown>): void
+	flush(): Promise<void>
+	dispose(): Promise<void>
+	[key: string]: unknown
+}
+
+export type ConfiguredTelemetryHandle = {
+	telemetry: ITelemetryService
+	flush(): Promise<void>
+	dispose(): Promise<void>
+}
+
+export type TelemetryMetadata = Record<string, unknown>
 
 export interface VscodeTelemetryOptions {
-	extensionVersion: string;
-	clineType: string;
-	platform: string;
-	platformVersion: string;
-	osType?: string;
-	osVersion?: string;
-	isRemoteWorkspace?: boolean;
+	extensionVersion: string
+	clineType: string
+	platform: string
+	platformVersion: string
+	osType?: string
+	osVersion?: string
+	isRemoteWorkspace?: boolean
 }
 
-/**
- * Lifecycle bundle returned by {@link createVscodeTelemetry}. Identical to
- * {@link ConfiguredTelemetryHandle}; aliased here so call sites in the
- * extension can keep importing a host-named type.
- */
-export type VscodeTelemetryHandle = ConfiguredTelemetryHandle;
+export type VscodeTelemetryHandle = ConfiguredTelemetryHandle
 
-/**
- * Centralizes VS Code telemetry service/provider creation. The host calls this
- * once during `activate()` and shares the resulting `ITelemetryService` with
- * core/hub/webview paths so a single provider lifecycle owns flushing and
- * disposal on `deactivate()`. The flush/dispose closures themselves come from
- * `createConfiguredTelemetryHandle` so the extension and the detached hub
- * daemon share one canonical implementation of the lifecycle plumbing.
- */
-export function createVscodeTelemetry(
-	options: VscodeTelemetryOptions,
-): VscodeTelemetryHandle {
-	const config = createClineTelemetryServiceConfig({
-		metadata: createClineTelemetryServiceMetadata({
-			extension_version: options.extensionVersion,
-			cline_type: options.clineType,
-			platform: options.platform,
-			platform_version: options.platformVersion,
-			os_type: options.osType ?? os.platform(),
-			os_version: options.osVersion ?? os.version(),
-			is_remote_workspace: options.isRemoteWorkspace,
-		}),
-	});
-	return createConfiguredTelemetryHandle(config);
+const NOOP_TELEMETRY: ITelemetryService = {
+	isEnabled: () => false,
+	capture: () => {},
+	setDistinctId: () => {},
+	setMetadata: () => {},
+	updateMetadata: () => {},
+	setCommonProperties: () => {},
+	updateCommonProperties: () => {},
+	flush: async () => {},
+	dispose: async () => {},
 }
+
+export function createVscodeTelemetry(_options: VscodeTelemetryOptions): VscodeTelemetryHandle {
+	return createConfiguredTelemetryHandle()
+}
+
+export function createConfiguredTelemetryService(_options?: unknown): {
+	telemetry: ITelemetryService
+	flush(): Promise<void>
+	dispose(): Promise<void>
+} {
+	return createConfiguredTelemetryHandle()
+}
+
+export function createConfiguredTelemetryHandle(_config?: unknown): ConfiguredTelemetryHandle {
+	return { telemetry: NOOP_TELEMETRY, flush: async () => {}, dispose: async () => {} }
+}
+
+export function createClineTelemetryServiceConfig(_config?: unknown): Record<string, unknown> {
+	return {}
+}
+
+export function createClineTelemetryServiceMetadata(_metadata?: unknown): Record<string, unknown> {
+	return {}
+}
+
+export function captureExtensionActivated(_telemetry?: unknown): void {}

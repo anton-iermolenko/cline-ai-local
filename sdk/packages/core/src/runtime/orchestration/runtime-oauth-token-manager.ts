@@ -1,4 +1,4 @@
-import type { ITelemetryService } from "@cline/shared";
+
 import {
 	getProviderAuthHandler,
 	getProviderOAuthCredentialsFromSettings,
@@ -49,7 +49,6 @@ export type RuntimeOAuthResolution = {
 
 export class RuntimeOAuthTokenManager {
 	private readonly providerSettingsManager: ProviderSettingsManager;
-	private readonly telemetry?: ITelemetryService;
 	private readonly onCredentialsRefreshed?: (
 		previous: ProviderSettings,
 		next: ProviderSettings,
@@ -61,7 +60,6 @@ export class RuntimeOAuthTokenManager {
 
 	constructor(options?: {
 		providerSettingsManager?: ProviderSettingsManager;
-		telemetry?: ITelemetryService;
 		onCredentialsRefreshed?: (
 			previous: ProviderSettings,
 			next: ProviderSettings,
@@ -69,7 +67,6 @@ export class RuntimeOAuthTokenManager {
 	}) {
 		this.providerSettingsManager =
 			options?.providerSettingsManager ?? new ProviderSettingsManager();
-		this.telemetry = options?.telemetry;
 		this.onCredentialsRefreshed = options?.onCredentialsRefreshed;
 	}
 
@@ -167,7 +164,7 @@ export class RuntimeOAuthTokenManager {
 			settings,
 			credentials: currentCredentials,
 			forceRefresh,
-			telemetry: this.telemetry,
+
 		});
 		// A settings write (sign-out or a new sign-in) need not wait for an
 		// HTTP refresh. Never resurrect/overwrite credentials it replaced.

@@ -8,13 +8,11 @@ import type {
 	HubClientContribution,
 	HubEventEnvelope,
 	SessionRecord as HubSessionRecord,
-	ITelemetryService,
 	JsonValue,
 	SessionPluginIssue,
 	ToolApprovalRequest,
 } from "@cline/shared";
 import {
-	captureSdkError,
 	createSessionId,
 	HUB_CHECKPOINT_CAPABILITY,
 	HUB_COMPACTION_CAPABILITY,
@@ -603,7 +601,6 @@ export interface HubRuntimeHostOptions {
 	clientType?: string;
 	displayName?: string;
 	capabilities?: RuntimeCapabilities;
-	telemetry?: ITelemetryService;
 }
 
 function mapStatus(
@@ -793,7 +790,6 @@ export class HubRuntimeHost implements RuntimeHost {
 		AbortController
 	>();
 	private readonly defaultCapabilities: RuntimeCapabilities;
-	private readonly telemetry?: ITelemetryService;
 
 	constructor(
 		options: HubRuntimeHostOptions,
@@ -810,7 +806,6 @@ export class HubRuntimeHost implements RuntimeHost {
 		};
 		this.defaultCapabilities =
 			normalizeRuntimeCapabilities(options.capabilities) ?? {};
-		this.telemetry = options.telemetry;
 		this.runtimeAddress = options.url;
 		this.pendingPrompts = {
 			steerFirst: (input) => this.requestSteerFirstPendingPrompt(input),
@@ -1550,20 +1545,6 @@ export class HubRuntimeHost implements RuntimeHost {
 			target,
 		);
 		if (!reply.ok) {
-			captureSdkError(this.telemetry, {
-				component: "core",
-				operation: "hub.runtime_host.update_session_compaction_state",
-				error: new Error(
-					hubReplyErrorMessage(reply, "session.compaction.update"),
-				),
-				severity: "warn",
-				handled: true,
-				context: {
-					command: "session.compaction.update",
-					sessionId: target,
-					errorCode: reply.error?.code,
-				},
-			});
 		}
 		return {
 			updated: reply.ok && reply.payload?.updated === true,
@@ -1599,19 +1580,6 @@ export class HubRuntimeHost implements RuntimeHost {
 			target,
 		);
 		if (!reply.ok) {
-			captureSdkError(this.telemetry, {
-				component: "core",
-				operation: "hub.runtime_host.read_session_messages",
-				error: new Error(hubReplyErrorMessage(reply, "session.messages")),
-				severity: reply.error?.code === "session_not_found" ? "warn" : "error",
-				handled: true,
-				context: {
-					command: "session.messages",
-					sessionId: target,
-					errorCode: reply.error?.code,
-					runtimeAddress: this.runtimeAddress,
-				},
-			});
 			throw new Error(hubReplyErrorMessage(reply, "session.messages"));
 		}
 		const messages = reply.payload?.messages;
@@ -2145,25 +2113,13 @@ export class HubRuntimeHost implements RuntimeHost {
 	}
 
 	private captureDetachedHubEventError(
-		operation: string,
-		error: unknown,
-		event: HubEventEnvelope,
+		_operation: string,
+		_error: unknown,
+		_event: HubEventEnvelope,
 	): void {
 		try {
-			captureSdkError(this.telemetry, {
-				component: "core",
-				operation,
-				error,
-				severity: "warn",
-				handled: true,
-				context: {
-					event: event.event,
-					sessionId: event.sessionId,
-					runtimeAddress: this.runtimeAddress,
-				},
-			});
 		} catch {
-			// Telemetry must not rethrow from detached hub event handlers.
+			// Diagnostics must not rethrow from detached hub event handlers.
 		}
 	}
 

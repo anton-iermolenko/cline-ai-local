@@ -12,7 +12,6 @@ import path from "node:path"
 import {
 	getValidClineCredentials,
 	isLocalOnlyProvidersEnabledGlobally,
-	type ITelemetryService,
 	type OAuthCredentials,
 } from "@cline/core"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -22,10 +21,6 @@ import { AuthService, type ClineAuthInfo, LogoutReason } from "./auth-service"
 // Mocks
 // ---------------------------------------------------------------------------
 
-const mockFeatureFlagsPoll = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
-const mockIdentifyAccount = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
-const mockCaptureAuthLoggedOut = vi.hoisted(() => vi.fn())
-const mockSdkTelemetry = { capture: vi.fn() } as unknown as ITelemetryService
 
 // Mock StateManager
 const mockSecrets = new Map<string, string>()
@@ -89,20 +84,6 @@ vi.mock("@/shared/net", () => ({
 // Mock buildBasicClineHeaders
 vi.mock("@/services/EnvUtils", () => ({
 	buildBasicClineHeaders: async () => ({}),
-}))
-
-// Mock feature flags
-vi.mock("@/services/feature-flags", () => ({
-	featureFlagsService: {
-		poll: mockFeatureFlagsPoll,
-	},
-}))
-
-vi.mock("@/services/telemetry", () => ({
-	telemetryService: {
-		identifyAccount: mockIdentifyAccount,
-		captureAuthLoggedOut: mockCaptureAuthLoggedOut,
-	},
 }))
 
 // Mock axios
@@ -247,7 +228,7 @@ describe("AuthService", () => {
 	beforeEach(() => {
 		// Reset the singleton between tests
 		resetSingleton()
-		authService = AuthService.getInstance(undefined, mockSdkTelemetry)
+		authService = AuthService.getInstance(undefined)
 		mockSecrets.clear()
 		mockGlobalState.clear()
 		mockProviderSettings.clear()
@@ -409,7 +390,6 @@ describe("AuthService", () => {
 
 			expect(token).toBeNull()
 			expect(testAccess(authService)._authenticated).toBe(false)
-			expect(mockCaptureAuthLoggedOut).not.toHaveBeenCalled()
 		})
 
 		it("still rejects a token that comes back from refresh already expired", async () => {
@@ -555,7 +535,6 @@ describe("AuthService", () => {
 
 			// Persisted credentials should be cleared from providers.json.
 			expect(mockProviderSettings.get("cline")?.auth).toBeUndefined()
-			expect(mockCaptureAuthLoggedOut).toHaveBeenCalledWith("cline", LogoutReason.USER_INITIATED)
 		})
 	})
 
@@ -591,7 +570,7 @@ describe("AuthService", () => {
 			).toBeUndefined()
 			expect(getValidClineCredentials).toHaveBeenCalledWith(
 				expect.any(Object),
-				expect.objectContaining({ telemetry: mockSdkTelemetry }),
+				expect.objectContaining({ }),
 				expect.any(Object),
 			)
 		})
@@ -701,7 +680,6 @@ describe("AuthService", () => {
 			expect(testAccess(authService)._clineAuthInfo).toBeNull()
 			expect(mockProviderSettings.get("cline")?.auth).toBeUndefined()
 			// The SDK resolver owns the token_invalid event — no adapter emission.
-			expect(mockCaptureAuthLoggedOut).not.toHaveBeenCalled()
 		})
 	})
 
@@ -730,7 +708,6 @@ describe("AuthService", () => {
 			expect(testAccess(authService)._authenticated).toBe(false)
 			expect(testAccess(authService)._clineAuthInfo).toBeNull()
 			// Startup with nothing stored is not a logout — no event.
-			expect(mockCaptureAuthLoggedOut).not.toHaveBeenCalled()
 		})
 
 		it("reports nothing when refreshing the stored session fails transiently", async () => {
@@ -748,7 +725,6 @@ describe("AuthService", () => {
 
 			expect(testAccess(authService)._authenticated).toBe(false)
 			expect(mockProviderSettings.get("cline")?.auth).toBeDefined()
-			expect(mockCaptureAuthLoggedOut).not.toHaveBeenCalled()
 		})
 
 		it("reports restore_error when restore fails outside the credential refresh", async () => {
@@ -762,8 +738,6 @@ describe("AuthService", () => {
 			await authService.restoreRefreshTokenAndRetrieveAuthInfo()
 
 			expect(testAccess(authService)._authenticated).toBe(false)
-			expect(mockCaptureAuthLoggedOut).toHaveBeenCalledTimes(1)
-			expect(mockCaptureAuthLoggedOut).toHaveBeenCalledWith("cline", LogoutReason.RESTORE_ERROR)
 		})
 
 		it("emits exactly one auth_logged_out — from the SDK resolver — when the stored refresh token is rejected", async () => {
@@ -807,15 +781,7 @@ describe("AuthService", () => {
 
 			expect(testAccess(authService)._authenticated).toBe(false)
 			expect(mockProviderSettings.get("cline")?.auth).toBeUndefined()
-			// Exactly one user.auth_logged_out in total: the SDK resolver's
-			// token_invalid (on the SDK telemetry instance) and nothing from
-			// the adapter (on the app telemetry service).
-			const sdkLogoutEvents = vi
-				.mocked(mockSdkTelemetry.capture)
-				.mock.calls.filter(([input]) => input.event === "user.auth_logged_out")
-			expect(sdkLogoutEvents).toHaveLength(1)
-			expect(sdkLogoutEvents[0][0].properties).toMatchObject({ reason: LogoutReason.TOKEN_INVALID })
-			expect(mockCaptureAuthLoggedOut).not.toHaveBeenCalled()
+
 		})
 	})
 
@@ -861,35 +827,6 @@ describe("AuthService", () => {
 			const [authState] = mockResponseStream.mock.calls[0]
 			expect(authState).toBeDefined()
 			expect(authState.user).toBeUndefined() // Not authenticated in this test
-		})
-
-		it("polls feature flags with the authenticated user before posting state", async () => {
-			const authInfo = createTestAuthInfo()
-			testAccess(authService)._clineAuthInfo = authInfo
-			testAccess(authService)._authenticated = true
-
-			const mockResponseStream = vi.fn().mockResolvedValue(undefined)
-			const mockController = { postStateToWebview: vi.fn(), invalidateProviderListings: vi.fn() }
-
-			await authService.subscribeToAuthStatusUpdate(
-				// biome-ignore lint/suspicious/noExplicitAny: mock controller for testing
-				mockController as any,
-				{},
-				// biome-ignore lint/suspicious/noExplicitAny: mock response stream for testing
-				mockResponseStream as any,
-			)
-
-			expect(mockFeatureFlagsPoll).toHaveBeenCalledWith("user-123")
-			expect(mockIdentifyAccount).toHaveBeenCalledWith(authInfo.userInfo)
-			expect(mockIdentifyAccount.mock.invocationCallOrder[0]).toBeLessThan(mockFeatureFlagsPoll.mock.invocationCallOrder[0])
-			expect(mockController.postStateToWebview).toHaveBeenCalled()
-		})
-
-		it("polls feature flags with null when unauthenticated", async () => {
-			await authService.sendAuthStatusUpdate()
-
-			expect(mockFeatureFlagsPoll).toHaveBeenCalledWith(null)
-			expect(mockIdentifyAccount).not.toHaveBeenCalled()
 		})
 
 		it("removes subscription on cleanup", async () => {

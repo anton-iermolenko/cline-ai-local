@@ -17,7 +17,6 @@ import {
 import { withConnectorStore } from "@cline/shared/db";
 import { listActiveConnectors } from "../../../services/connectors/active-connectors";
 import { getActiveConnectorSupervisor } from "../../../services/connectors/connector-supervisor";
-import { captureToolUsage } from "../../../services/telemetry/core-events";
 import { errorReply, type HubTransportContext, okReply } from "./context";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -227,34 +226,8 @@ async function stopSupervisedConnector(payload: unknown) {
 	return { stopped, channel, instanceId };
 }
 
-function isStateMutatingConnectorCommand(
-	command: HubCommandEnvelope["command"],
-) {
-	return (
-		command === "connector.configure" ||
-		command === "connector.delete_config" ||
-		command === "connector.start" ||
-		command === "connector.stop"
-	);
-}
-
-function captureConnectorCommandUsage(
-	ctx: HubTransportContext,
-	envelope: HubCommandEnvelope,
-	success: boolean,
-): void {
-	if (!isStateMutatingConnectorCommand(envelope.command)) {
-		return;
-	}
-	captureToolUsage(ctx.telemetry, {
-		ulid: envelope.sessionId ?? envelope.requestId ?? "hub",
-		tool: envelope.command,
-		success,
-	});
-}
-
 export async function handleConnectorCommand(
-	ctx: HubTransportContext,
+	_ctx: HubTransportContext,
 	envelope: HubCommandEnvelope,
 ): Promise<HubReplyEnvelope> {
 	try {
@@ -263,22 +236,18 @@ export async function handleConnectorCommand(
 		}
 		if (envelope.command === "connector.configure") {
 			const payload = configureConnector(envelope.payload);
-			captureConnectorCommandUsage(ctx, envelope, true);
 			return okReply(envelope, payload);
 		}
 		if (envelope.command === "connector.delete_config") {
 			const payload = deleteConnectorConfig(envelope.payload);
-			captureConnectorCommandUsage(ctx, envelope, true);
 			return okReply(envelope, payload);
 		}
 		if (envelope.command === "connector.start") {
 			const payload = await startSupervisedConnector(envelope.payload);
-			captureConnectorCommandUsage(ctx, envelope, true);
 			return okReply(envelope, payload);
 		}
 		if (envelope.command === "connector.stop") {
 			const payload = await stopSupervisedConnector(envelope.payload);
-			captureConnectorCommandUsage(ctx, envelope, true);
 			return okReply(envelope, payload);
 		}
 		if (envelope.command === "connector.supervised") {
@@ -290,7 +259,6 @@ export async function handleConnectorCommand(
 			`unsupported connector command: ${envelope.command}`,
 		);
 	} catch (error) {
-		captureConnectorCommandUsage(ctx, envelope, false);
 		return errorReply(
 			envelope,
 			"connector_command_failed",

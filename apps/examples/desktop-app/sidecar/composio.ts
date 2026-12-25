@@ -7,11 +7,8 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-	isClineAccountFeatureEnabled,
-	resolveComposioConnectionStatePath,
-} from "@cline/core";
-import { type BasicLogger, FeatureFlag } from "@cline/shared";
+import { resolveComposioConnectionStatePath } from "@cline/core";
+import type { BasicLogger } from "@cline/shared";
 import { resolveClineDir } from "@cline/shared/storage";
 import {
 	COMPOSIO_RECOMMENDED_TOOLKITS,
@@ -26,7 +23,7 @@ import {
 	isComposioToolkitSlug,
 } from "../webview/lib/composio-types";
 import {
-	type ClineAuthTelemetryContext,
+	type ClineAuthContext,
 	getClineAccountId,
 } from "./cline-auth";
 import {
@@ -266,7 +263,7 @@ function pruneConfirmedCancelledAccount(
 async function revokeConnectedAccountQuietly(
 	scope: AccountScope,
 	accountId: string,
-	ctx?: ClineAuthTelemetryContext,
+	ctx?: ClineAuthContext,
 ): Promise<boolean> {
 	try {
 		await deleteConnection(accountId, { ...ctx, accountId: scope.accountId });
@@ -293,7 +290,7 @@ async function revokeConnectedAccountQuietly(
 function abandonPendingConnections(
 	scope: AccountScope,
 	state: StoredComposioState,
-	ctx?: ClineAuthTelemetryContext,
+	ctx?: ClineAuthContext,
 ): void {
 	for (const pending of scope.pendingConnections.values()) {
 		rememberCancelledAccountId(state, pending.connectedAccountId);
@@ -351,11 +348,11 @@ async function isConnectorsAvailable(
 	scope: AccountScope,
 	options?: {
 		forceRefresh?: boolean;
-		ctx?: ClineAuthTelemetryContext;
+		ctx?: ClineAuthContext;
 	},
 ): Promise<boolean> {
 	if (getClineAccountId() !== scope.accountId) return false;
-	if (!(await isClineAccountFeatureEnabled(FeatureFlag.CLINE_COMPOSIO_BETA))) {
+	if (scope.accountId !== "") {
 		scope.configuredCache = null;
 		scope.catalogCache = null;
 		return false;
@@ -474,15 +471,13 @@ function buildStatusResponse(
 export async function getComposioStatus(options?: {
 	refresh?: boolean;
 	logger?: BasicLogger;
-	telemetry?: ClineAuthTelemetryContext["telemetry"];
 }): Promise<ComposioStatusResponse> {
 	const scope = getAccountScope();
 	if (!scope) {
 		return { configured: false, integrations: [] };
 	}
-	const ctx: ClineAuthTelemetryContext = {
+	const ctx: ClineAuthContext = {
 		logger: options?.logger,
-		telemetry: options?.telemetry,
 	};
 	const configured = await isConnectorsAvailable(scope, {
 		forceRefresh: options?.refresh,
@@ -665,7 +660,7 @@ function toCatalogToolkit(
 
 async function ensureToolkitCatalog(
 	scope: AccountScope,
-	ctx: ClineAuthTelemetryContext,
+	ctx: ClineAuthContext,
 ): Promise<ComposioCatalogToolkit[]> {
 	if (
 		scope.catalogCache &&
@@ -701,7 +696,7 @@ export async function listComposioToolkits(
 	if (!scope) {
 		return { configured: false, toolkits: [] };
 	}
-	const ctx: ClineAuthTelemetryContext = { logger };
+	const ctx: ClineAuthContext = { logger };
 	if (!(await isConnectorsAvailable(scope, { ctx }))) {
 		return { configured: false, toolkits: [] };
 	}
@@ -736,7 +731,7 @@ export async function connectComposioToolkit(
 	// larger sequence and wins; a later reconnect receives a larger sequence
 	// of its own and survives, regardless of wall-clock resolution or changes.
 	const startedSequence = ++scope.operationSequence;
-	const ctx: ClineAuthTelemetryContext = { logger };
+	const ctx: ClineAuthContext = { logger };
 	if (!(await isConnectorsAvailable(scope, { ctx }))) {
 		throw new Error(
 			"Sign in to your Cline account to use connectors. If you are signed in, connectors may not be enabled for your account yet.",
@@ -964,7 +959,7 @@ export async function disconnectComposioToolkit(
 	// predates this marker; see FinalizeGuard.startedSequence). Whichever action
 	// started later wins, symmetrically.
 	scope.lastDisconnectSequence.set(toolkit, ++scope.operationSequence);
-	const ctx: ClineAuthTelemetryContext = { logger };
+	const ctx: ClineAuthContext = { logger };
 	const pending = scope.pendingConnections.get(toolkit);
 	scope.pendingConnections.delete(toolkit);
 	scope.lastConnectionErrors.delete(toolkit);
@@ -1078,7 +1073,7 @@ type FinalizeGuard = {
 async function abandonFinalizedConnection(
 	scope: AccountScope,
 	connectedAccountId: string,
-	ctx: ClineAuthTelemetryContext,
+	ctx: ClineAuthContext,
 ): Promise<void> {
 	updateComposioState(scope, (s) => {
 		rememberCancelledAccountId(s, connectedAccountId);
@@ -1110,7 +1105,7 @@ async function finalizeToolkitConnection(
 	toolkit: ComposioToolkitSlug,
 	connectedAccountId: string,
 	guard: FinalizeGuard,
-	ctx: ClineAuthTelemetryContext,
+	ctx: ClineAuthContext,
 ): Promise<boolean> {
 	if (getClineAccountId() !== scope.accountId) {
 		await abandonFinalizedConnection(scope, connectedAccountId, ctx);

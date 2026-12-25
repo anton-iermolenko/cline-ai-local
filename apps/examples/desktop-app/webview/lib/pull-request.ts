@@ -22,7 +22,7 @@ export type PullRequestStatus = {
 	} | null;
 };
 
-// Shared presentation and telemetry use the same status precedence.
+// Shared presentation and state use the same status precedence.
 export {
 	getAgentPullRequestMergeStatus as getMergeStatus,
 	summarizeAgentPullRequestChecks as summarizeChecks,

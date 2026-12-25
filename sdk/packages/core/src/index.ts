@@ -31,7 +31,7 @@ export type {
 	AddProviderActionRequest,
 	AgentConfig,
 	AgentEvent,
-	AgentExtension as AgentPlugin, // Public-facing alias for extensions
+	AgentExtension as AgentPlugin,
 	AgentExtensionCommand,
 	AgentExtensionCommand as AgentPluginCommand,
 	AgentExtensionCommandResult,
@@ -45,7 +45,6 @@ export type {
 	AutomationEventEnvelope,
 	BasicLogger,
 	BasicLogger as Logger,
-	CaptureSdkErrorInput,
 	ChatRunTurnRequest,
 	ChatRuntimeConfig,
 	ChatStartSessionArtifacts,
@@ -54,16 +53,10 @@ export type {
 	ClineAccountActionRequest,
 	ConnectorHookEvent,
 	ContentBlock,
-	FeatureFlagPayload,
-	FeatureFlagsAndPayloads,
-	FeatureFlagsContext,
-	FeatureFlagsSettings,
 	FileContent,
 	GetProviderModelsActionRequest,
 	HookSessionContext,
-	IFeatureFlagsProvider,
 	ImageContent,
-	ITelemetryService,
 	ListProvidersActionRequest,
 	Message,
 	MessageWithMetadata,
@@ -74,18 +67,10 @@ export type {
 	ProviderOAuthLoginResponse,
 	RuntimeLoggerConfig,
 	SaveProviderSettingsActionRequest,
-	SdkTelemetryErrorComponent,
-	SdkTelemetryErrorSeverity,
 	SessionLineage,
 	TEAM_LIFECYCLE_EVENT_TYPE,
 	TEAM_PROGRESS_EVENT_TYPE,
 	TeamProgressProjectionEvent,
-	TelemetryArray,
-	TelemetryMetadata,
-	TelemetryObject,
-	TelemetryPrimitive,
-	TelemetryProperties,
-	TelemetryValue,
 	TextContent,
 	ThinkingContent,
 	ToolApprovalRequest,
@@ -100,24 +85,15 @@ export type {
 } from "@cline/shared";
 export {
 	buildClineSystemPrompt as getClineDefaultSystemPrompt,
-	buildSdkErrorProperties,
 	ContributionRegistry,
-	captureSdkError,
-	createClineTelemetryServiceConfig,
-	createClineTelemetryServiceMetadata,
 	createContributionRegistry,
 	createTool,
 	emptyWorkspaceManifest,
-	FEATURE_FLAGS,
-	FeatureFlag,
-	FeatureFlagDefaultValue,
 	formatDisplayUserInput,
 	noopBasicLogger,
-	normalizeSdkError,
 	normalizeUserInput,
 	parseUserCommandEnvelope,
 	registerDisposable,
-	SDK_ERROR_TELEMETRY_EVENT,
 	stripUtf8Bom,
 } from "@cline/shared";
 export * from "@cline/shared/storage";
@@ -130,7 +106,6 @@ export {
 	type ClineAccountPaymentTransaction,
 	ClineAccountService,
 	type ClineAccountServiceOptions,
-	type ClineAccountTelemetryIdentity,
 	type ClineAccountUsageTransaction,
 	type ClineAccountUser,
 	type ClineOrganization,
@@ -139,9 +114,7 @@ export {
 	type FeaturebaseTokenResponse,
 	isClineAccountActionRequest,
 	type ProviderActionExecutor,
-	persistClineAccountTelemetryIdentity,
 	RpcClineAccountService,
-	resolveClineAccountTelemetryIdentity,
 	type UserCurrentPlan,
 	type UserRemoteConfigOrganization,
 	type UserRemoteConfigResponse,
@@ -475,16 +448,6 @@ export {
 	sdkDebug,
 	setSdkLogger,
 } from "./logging/early-logger";
-export {
-	buildRemoteConfigSessionBlobUploadMetadata,
-	createRemoteConfigSessionMessagesArtifactUploader,
-	type PreparedRemoteConfigCoreIntegration,
-	type PrepareRemoteConfigCoreIntegrationOptions,
-	prepareRemoteConfigCoreIntegration,
-	REMOTE_CONFIG_SESSION_BLOB_UPLOAD_METADATA_KEY,
-	readRemoteConfigSessionBlobUploadMetadata,
-	registerRemoteConfigSessionBlobUpload,
-} from "./remote-config/integration";
 export type { RuntimeCapabilities } from "./runtime/capabilities";
 export { normalizeRuntimeCapabilities } from "./runtime/capabilities";
 export type {
@@ -596,11 +559,6 @@ export {
 	STOP_SIGTERM_TIMEOUT_MS,
 	setActiveConnectorSupervisor,
 } from "./services/connectors/connector-supervisor";
-export {
-	FeatureFlagsService,
-	type FeatureFlagsServiceOptions,
-	NoOpFeatureFlagsProvider,
-} from "./services/feature-flags";
 export type {
 	GlobalCompactionMode,
 	GlobalCompactionStrategy,
@@ -617,7 +575,6 @@ export {
 	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
-	isTelemetryOptedOutGlobally,
 	isToolDisabledGlobally,
 	readCompactionModeGlobally,
 	readCompactionStrategyGlobally,
@@ -638,7 +595,6 @@ export {
 	setLocalOnlyProvidersEnabledGlobally,
 	setModelToolEnabledGlobally,
 	setPlanActModeGlobally,
-	setTelemetryOptOutGlobally,
 	setToolAutoApproveGlobally,
 	setTuiThemeGlobally,
 	toggleDisabledTool,
@@ -784,80 +740,6 @@ export {
 	type SqliteTeamStoreOptions,
 } from "./services/storage/team-store";
 export {
-	resolveCoreDeviceId,
-	resolveCoreDistinctId,
-} from "./services/telemetry";
-export type {
-	CaptureAgentUnexpectedReasoningTokensInput,
-	CaptureCompactionExecutedProperties,
-	CaptureCompactionSkippedProperties,
-	GitSnapshotProperties,
-	TelemetryAgentIdentityProperties,
-	TelemetryAgentKind,
-	TelemetryCompactionMode,
-	TelemetryCompactionStrategy,
-	WorkspaceInitErrorProperties,
-	WorkspaceInitializedProperties,
-	WorkspacePathResolvedProperties,
-} from "./services/telemetry/core-events";
-export {
-	CORE_TELEMETRY_EVENTS,
-	captureAgentCreated,
-	captureAgentTeamCreated,
-	captureAgentUnexpectedReasoningTokens,
-	captureAuthFailed,
-	captureAuthLoggedOut,
-	captureAuthRefreshSoftFailure,
-	captureAuthStarted,
-	captureAuthSucceeded,
-	captureCompactionExecuted,
-	captureCompactionSkipped,
-	captureConversationTurnEvent,
-	captureDiffEditFailure,
-	captureExtensionActivated,
-	captureGitSnapshot,
-	captureHookDiscovery,
-	captureMentionFailed,
-	captureMentionSearchResults,
-	captureMentionUsed,
-	captureMistakeLimitReached,
-	captureModeSwitch,
-	captureProviderApiError,
-	captureProviderConfigured,
-	captureSkillUsed,
-	captureSubagentExecution,
-	captureTaskCompleted,
-	captureTaskCreated,
-	captureTaskRestarted,
-	captureTokenUsage,
-	captureToolUsage,
-	captureWorkspaceInitError,
-	captureWorkspaceInitialized,
-	captureWorkspacePathResolved,
-	clearAccountTelemetryIdentity,
-	identifyAccount,
-} from "./services/telemetry/core-events";
-export type { ITelemetryAdapter } from "./services/telemetry/ITelemetryAdapter";
-export {
-	type ConfiguredTelemetryHandle,
-	type CreateOpenTelemetryTelemetryServiceOptions,
-	createConfiguredTelemetryHandle,
-	createConfiguredTelemetryService,
-	createOpenTelemetryTelemetryService,
-	OpenTelemetryProvider,
-	type OpenTelemetryProviderOptions,
-} from "./services/telemetry/OpenTelemetryProvider";
-export {
-	type ClientTelemetryContext,
-	createClientScopedTelemetryService,
-	createScopedTelemetryService,
-	resolveClientTelemetryProperties,
-} from "./services/telemetry/scoped-telemetry";
-export {
-	TelemetryLoggerSink,
-	type TelemetryLoggerSinkOptions,
-} from "./services/telemetry/TelemetryLoggerSink";
-export {
 	accumulateUsageTotals,
 	createInitialAccumulatedUsage,
 	getCurrentContextSize,
@@ -981,9 +863,6 @@ export {
 } from "./types/chat-schema";
 export type { SessionMessagesArtifactUploader } from "./types/session";
 export { CORE_BUILD_VERSION } from "./version";
-export async function loadOpenTelemetryAdapter() {
-	return import("./services/telemetry/index.js");
-}
 export { Agent, createAgentRuntime } from "@cline/agents";
 export type { ConnectorsRequest } from "./extensions/composio/composio-meta-tools";
 export { resolveComposioConnectionStatePath } from "./extensions/composio/composio-tools-extension";
@@ -1102,7 +981,6 @@ export {
 	createJobWaitCapability,
 	waitForJobStatus,
 } from "./runtime/safety/job-wait";
-export { isClineAccountFeatureEnabled } from "./services/feature-flags/cline-account-feature-flags";
 export {
 	applyClineFeaturedModels,
 	type ClineRecommendedModel,
@@ -1195,10 +1073,6 @@ export {
 	refreshLocalModelDefaults,
 } from "./services/providers/local-inference-discovery";
 export { SKILLS_CLI_PACKAGE, SKILLS_CLI_VERSION } from "./services/skills-cli";
-export {
-	TelemetryService,
-	type TelemetryServiceOptions,
-} from "./services/telemetry/TelemetryService";
 export {
 	createSessionCompactionState,
 	deriveSessionCompactionState,

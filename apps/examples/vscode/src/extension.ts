@@ -4,12 +4,8 @@ import {
 	type BasicLogger,
 	buildWorkspaceMetadata,
 	ClineCore,
-	captureExtensionActivated,
-	createConfiguredTelemetryService,
 	createLocalHubScheduleRuntimeHandlers,
 	ensureHubWebSocketServer,
-	getUserRunSpan,
-	type ITelemetryService,
 	Llms,
 	NodeHubClient,
 	type ProviderModel,
@@ -25,8 +21,6 @@ import {
 import {
 	type AgentTool,
 	buildClineSystemPrompt,
-	createClineTelemetryServiceConfig,
-	createClineTelemetryServiceMetadata,
 	formatDisplayUserInput,
 	isGeneratedMedia,
 	type MessageWithMetadata,
@@ -35,7 +29,11 @@ import {
 import * as vscode from "vscode";
 import { displayName, version } from "../package.json";
 import { createVsCodeRuntimeCapabilities } from "./runtime-capabilities";
-import { createVscodeTelemetry } from "./telemetry";
+import {
+	captureExtensionActivated,
+	createVscodeTelemetry,
+	type ITelemetryService,
+} from "./telemetry";
 import type {
 	WebviewChatMessage,
 	WebviewInboundMessage,
@@ -412,7 +410,7 @@ export function mapPersistedMessagesToWebviewMessages(
 			NonNullable<WebviewChatMessage["toolEvents"]>[number]
 		>();
 		const currentToolBlockIndexes = new Map<string, number>();
-		const userRunSpan = getUserRunSpan(message);
+		const userRunSpan = message.role === "user" ? 1 : 0;
 		userRunCount += userRunSpan;
 
 		const parts = Array.isArray(message.content)
@@ -639,7 +637,6 @@ class CoreChatWebviewController implements vscode.Disposable {
 	private readonly logger: BasicLogger;
 	private readonly disposables: vscode.Disposable[] = [];
 	private readonly providerSettingsManager = new ProviderSettingsManager();
-	private readonly telemetry: ITelemetryService;
 	private host: ClineCore | undefined;
 	private hubClient: NodeHubClient | undefined;
 	private stopHostSubscription: (() => void) | undefined;
@@ -656,7 +653,7 @@ class CoreChatWebviewController implements vscode.Disposable {
 		private readonly extensionUri: vscode.Uri,
 		outputChannel: vscode.OutputChannel,
 		onDidDispose?: vscode.Event<void>,
-		sharedTelemetry?: ITelemetryService,
+		_sharedTelemetry?: ITelemetryService,
 	) {
 		this.logger = createOutputChannelLogger(outputChannel);
 		this.disposables.push(
@@ -666,24 +663,6 @@ class CoreChatWebviewController implements vscode.Disposable {
 		);
 		if (onDidDispose) {
 			this.disposables.push(onDidDispose(() => this.dispose()));
-		}
-
-		if (sharedTelemetry) {
-			this.telemetry = sharedTelemetry;
-		} else {
-			const { telemetry } = createConfiguredTelemetryService(
-				createClineTelemetryServiceConfig({
-					metadata: createClineTelemetryServiceMetadata({
-						extension_version: version,
-						cline_type: displayName,
-						platform: vscode.env.appName,
-						platform_version: vscode.version,
-						os_type: os.platform(),
-						os_version: os.version(),
-					}),
-				}),
-			);
-			this.telemetry = telemetry;
 		}
 
 		void this.initializeWebview();
@@ -1147,7 +1126,6 @@ class CoreChatWebviewController implements vscode.Disposable {
 				platform: os.platform(),
 			},
 			logger: this.logger,
-			telemetry: this.telemetry,
 		};
 	}
 
@@ -1427,7 +1405,6 @@ class CoreChatWebviewController implements vscode.Disposable {
 					workspaceRoot: defaults.workspaceRoot,
 					cwd: defaults.cwd,
 				},
-				telemetry: this.telemetry,
 			});
 			this.stopHostSubscription = this.host.subscribe(() => {});
 		}

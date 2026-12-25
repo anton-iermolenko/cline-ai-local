@@ -168,9 +168,6 @@ export const PromptUploadingSchema = z.object({
 	azureAccessSettings: S3AccessKeySettingsSchema.optional(),
 })
 
-export const EnterpriseTelemetrySchema = z.object({
-	promptUploading: PromptUploadingSchema.optional(),
-})
 
 export const RemoteConfigSchema = z.object({
 	// The version of the remote config settings, e.g. v1
@@ -180,8 +177,7 @@ export const RemoteConfigSchema = z.object({
 	// Provider specific settings
 	providerSettings: ProviderSettingsSchema.optional(),
 
-	// General settings not specific to any provider
-	telemetryEnabled: z.boolean().optional(),
+	// General settings
 	kanbanEnabled: z.boolean().optional(),
 
 	// MCP settings
@@ -200,27 +196,6 @@ export const RemoteConfigSchema = z.object({
 	// yoloModeEnabled, because we do not want to force YOLO enabled for the user.
 	yoloModeAllowed: z.boolean().optional(),
 
-	// OpenTelemetry configuration
-	openTelemetryEnabled: z.boolean().optional(),
-	openTelemetryMetricsExporter: z.string().optional(),
-	openTelemetryLogsExporter: z.string().optional(),
-	openTelemetryTracesExporter: z.string().optional(),
-	openTelemetryOtlpProtocol: z.string().optional(),
-	openTelemetryOtlpEndpoint: z.string().optional(),
-	openTelemetryOtlpHeaders: z.record(z.string(), z.string()).optional(),
-	openTelemetryOtlpMetricsProtocol: z.string().optional(),
-	openTelemetryOtlpMetricsEndpoint: z.string().optional(),
-	openTelemetryOtlpMetricsHeaders: z.record(z.string(), z.string()).optional(),
-	openTelemetryOtlpLogsProtocol: z.string().optional(),
-	openTelemetryOtlpLogsEndpoint: z.string().optional(),
-	openTelemetryOtlpLogsHeaders: z.record(z.string(), z.string()).optional(),
-	openTelemetryMetricExportInterval: z.number().optional(),
-	openTelemetryOtlpInsecure: z.boolean().optional(),
-	openTelemetryLogBatchSize: z.number().optional(),
-	openTelemetryLogBatchTimeout: z.number().optional(),
-	openTelemetryLogMaxQueueSize: z.number().optional(),
-
-	enterpriseTelemetry: EnterpriseTelemetrySchema.optional(),
 
 	// Rules & Workflows
 	globalRules: z.array(GlobalInstructionsFileSchema).optional(),
@@ -256,6 +231,4 @@ type AnthropicModel = z.infer<typeof AnthropicModelSchema>
 
 export type APIKeySettings = z.infer<typeof APIKeySchema>
 
-type EnterpriseTelemetry = z.infer<typeof EnterpriseTelemetrySchema>
-type PromptUploading = z.infer<typeof PromptUploadingSchema>
 export type S3AccessKeySettings = z.infer<typeof S3AccessKeySettingsSchema>

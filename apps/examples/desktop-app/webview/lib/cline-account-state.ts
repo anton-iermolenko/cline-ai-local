@@ -5,7 +5,7 @@
  * Typed result the `cline_account` sidecar command returns when no Cline
  * account credentials exist. Being signed out is an expected state, so it
  * travels as a structured response instead of a thrown error: it must not be
- * reported to error telemetry or rendered as a raw error string.
+ * rendered as a raw error string.
  */
 export const CLINE_ACCOUNT_NOT_AUTHENTICATED_CODE =
 	"ACCOUNT_NOT_AUTHENTICATED" as const;

@@ -47,11 +47,6 @@ import { Logger } from "@shared/services/Logger"
 import * as path from "path"
 import { isClineManagedProvider } from "@/shared/utils/cline"
 import { arePathsEqual, getDesktopDir } from "@/utils/path"
-import {
-	CLINE_FREE_PROMOTION_ENDED_ERROR_CODE,
-	isClineFreePromotionEndedMessage,
-	MODEL_NOT_FOUND_GUIDANCE,
-} from "../services/error/ClineError"
 import { MessageIdMinter } from "./message-id-minter"
 import { describeCredentialRejectedError, describeMissingCredentialError } from "./provider-credential-error"
 import { extractPersistedHookContextChips, isSyntheticSdkUserMessage, isSyntheticUserPrompt } from "./sdk-user-message-mapping"
@@ -61,6 +56,7 @@ import { isDeniedToolApprovalMistake, isKnownToolApprovalDenial } from "./tool-a
 // Translation result
 // ---------------------------------------------------------------------------
 
+import { CLINE_FREE_PROMOTION_ENDED_ERROR_CODE, ClineError, isClineFreePromotionEndedMessage, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
 /**
  * Result of translating a single SDK event into ClineMessages.
  * May produce zero or more messages.
@@ -2031,7 +2027,7 @@ function translateAgentEvent(event: AgentEvent, state: MessageTranslatorState): 
 			// plan→act toggle's auto-continue on a presented plan. The turn's
 			// outcome is decided by how it actually ends (done/error), so keep
 			// these out of the chat: any tool failure involved is already shown
-			// inline on its tool row, and provider-failure telemetry already
+			// inline on its tool row, and provider-failure diagnostics already
 			// ignores recoverable events for the same reason.
 			if (event.recoverable) {
 				Logger.warn(`[MessageTranslator] Recoverable agent error (run continues): ${event.error?.message ?? event.error}`)

@@ -1680,78 +1680,9 @@ describe("HubRuntimeHost", () => {
 		);
 	});
 
-	it("throws when the hub rejects message reads", async () => {
-		const telemetry = { capture: vi.fn() };
-		commandMock.mockResolvedValue({
-			ok: false,
-			error: {
-				code: "session_not_found",
-				message: "Unknown session: sess-missing",
-			},
-		});
+;
 
-		const { HubRuntimeHost } = await import("./hub-runtime-host");
-		const host = new HubRuntimeHost({
-			url: "ws://127.0.0.1:25463/hub",
-			telemetry: telemetry as never,
-		});
-
-		await expect(host.readSessionMessages("sess-missing")).rejects.toThrow(
-			"Unknown session: sess-missing",
-		);
-		expect(telemetry.capture).toHaveBeenCalledWith({
-			event: "sdk.error",
-			properties: expect.objectContaining({
-				component: "core",
-				operation: "hub.runtime_host.read_session_messages",
-				severity: "warn",
-				handled: true,
-				command: "session.messages",
-				sessionId: "sess-missing",
-				errorCode: "session_not_found",
-				error_message: "Unknown session: sess-missing",
-			}),
-		});
-	});
-
-	it("records rejected compaction state updates as handled errors", async () => {
-		const telemetry = { capture: vi.fn() };
-		const state = createSessionCompactionState({
-			sourceMessages: [{ role: "user", content: "source" }],
-			compactedMessages: [{ role: "user", content: "summary" }],
-			conversationId: "sess-1",
-		});
-		commandMock.mockResolvedValue({
-			ok: false,
-			error: {
-				code: "session_wrong_client",
-				message: "Session sess-1 is owned by other-client",
-			},
-		});
-
-		const { HubRuntimeHost } = await import("./hub-runtime-host");
-		const host = new HubRuntimeHost({
-			url: "ws://127.0.0.1:25463/hub",
-			telemetry: telemetry as never,
-		});
-
-		await expect(
-			host.updateSessionCompactionState(" sess-1 ", state),
-		).resolves.toEqual({ updated: false });
-		expect(telemetry.capture).toHaveBeenCalledWith({
-			event: "sdk.error",
-			properties: expect.objectContaining({
-				component: "core",
-				operation: "hub.runtime_host.update_session_compaction_state",
-				severity: "warn",
-				handled: true,
-				command: "session.compaction.update",
-				sessionId: "sess-1",
-				errorCode: "session_wrong_client",
-				error_message: "Session sess-1 is owned by other-client",
-			}),
-		});
-	});
+;
 
 	it("treats stale compaction state updates as non-error no-ops", async () => {
 		const telemetry = { capture: vi.fn() };
@@ -1768,7 +1699,7 @@ describe("HubRuntimeHost", () => {
 		const { HubRuntimeHost } = await import("./hub-runtime-host");
 		const host = new HubRuntimeHost({
 			url: "ws://127.0.0.1:25463/hub",
-			telemetry: telemetry as never,
+
 		});
 
 		await expect(

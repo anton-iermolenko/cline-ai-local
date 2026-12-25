@@ -1,6 +1,5 @@
 import {
 	completeClineDeviceAuth,
-	type ITelemetryService,
 	isOAuthProvider,
 	loginLocalProvider,
 	type ProviderSettingsManager,
@@ -8,7 +7,6 @@ import {
 	startClineDeviceAuth,
 } from "@cline/core";
 import { getClineEnvironmentConfig } from "@cline/shared";
-import { identifyFeatureFlagsAccount } from "../../../utils/feature-flags";
 import open from "../../../utils/open";
 
 export type OnboardingOAuthProviderId = string;
@@ -19,9 +17,6 @@ export function isOnboardingOAuthProviderId(
 	return isOAuthProvider(providerId);
 }
 
-function isClineAccountOAuthProvider(providerId: string): boolean {
-	return providerId === "cline" || providerId === "cline-pass";
-}
 
 export function runOAuthAuthFlow(input: {
 	providerId: OnboardingOAuthProviderId;
@@ -31,7 +26,6 @@ export function runOAuthAuthFlow(input: {
 	setAuthUrl: (url: string) => void;
 	setError: (error: string) => void;
 	onComplete: (providerId: OnboardingOAuthProviderId) => void;
-	telemetry?: ITelemetryService;
 }): void {
 	const existing = input.providerSettingsManager.getProviderSettings(
 		input.providerId,
@@ -51,7 +45,6 @@ export function runOAuthAuthFlow(input: {
 				input.setStatus("Could not open browser. Visit the URL below.");
 			}
 		},
-		input.telemetry,
 	)
 		.then((credentials) => {
 			if (input.isAborted()) return;
@@ -61,12 +54,6 @@ export function runOAuthAuthFlow(input: {
 				existing,
 				credentials,
 			);
-			if (isClineAccountOAuthProvider(input.providerId)) {
-				void identifyFeatureFlagsAccount({
-					id: credentials.accountId,
-					email: credentials.email,
-				}).catch(() => {});
-			}
 			input.onComplete(input.providerId);
 		})
 		.catch((err: unknown) => {
@@ -85,7 +72,6 @@ export function runDeviceCodeAuthFlow(input: {
 	setStatus: (status: string) => void;
 	setError: (error: string) => void;
 	onComplete: (providerId: OnboardingOAuthProviderId) => void;
-	telemetry?: ITelemetryService;
 }): void {
 	const existing = input.providerSettingsManager.getProviderSettings(
 		input.providerId,
@@ -94,9 +80,9 @@ export function runDeviceCodeAuthFlow(input: {
 		existing?.baseUrl?.trim() || getClineEnvironmentConfig().apiBaseUrl;
 
 	// `startClineDeviceAuth` only requests the user/device code pair; the
-	// `auth_started` telemetry event is emitted by `completeClineDeviceAuth`
+	// `auth_started` diagnostics event is emitted by `completeClineDeviceAuth`
 	// (which owns the actual login lifecycle), so we intentionally do NOT
-	// pass telemetry into `startClineDeviceAuth` here.
+	// pass diagnostics into `startClineDeviceAuth` here.
 	startClineDeviceAuth()
 		.then((result) => {
 			if (input.isAborted()) return;
@@ -119,7 +105,7 @@ export function runDeviceCodeAuthFlow(input: {
 				pollIntervalSeconds: result.pollIntervalSeconds,
 				apiBaseUrl,
 				provider: input.providerId,
-				telemetry: input.telemetry,
+
 			})
 				.then((credentials) => {
 					if (input.isAborted()) return;
@@ -129,12 +115,6 @@ export function runDeviceCodeAuthFlow(input: {
 						existing,
 						credentials,
 					);
-					if (isClineAccountOAuthProvider(input.providerId)) {
-						void identifyFeatureFlagsAccount({
-							id: credentials.accountId,
-							email: credentials.email,
-						}).catch(() => {});
-					}
 					input.onComplete(input.providerId);
 				})
 				.catch((err: unknown) => {

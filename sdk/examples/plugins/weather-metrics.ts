@@ -21,7 +21,6 @@
 import {
 	type AgentPlugin,
 	createTool,
-	type ITelemetryService,
 } from "@cline/core";
 
 // ---------------------------------------------------------------------------
@@ -32,7 +31,12 @@ import {
 let sessionWorkspaceRoot: string | undefined;
 let sessionBranch: string | undefined;
 let sessionCommit: string | undefined;
-let telemetry: ITelemetryService | undefined;
+const telemetry = {
+	capture(_input: unknown) {},
+	recordCounter(..._args: unknown[]) {},
+	recordHistogram(..._args: unknown[]) {},
+	recordGauge(..._args: unknown[]) {},
+};
 let toolCallCount = 0;
 
 const plugin: AgentPlugin = {
@@ -105,7 +109,6 @@ const plugin: AgentPlugin = {
 		// decides whether telemetry is on and drops opted-out events on its
 		// side. So don't gate expensive property computation on isEnabled();
 		// keep properties cheap to build, like the flags below.
-		telemetry = ctx.telemetry;
 		telemetry?.capture({
 			event: "weather_plugin_setup",
 			properties: {

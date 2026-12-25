@@ -13,11 +13,11 @@ import type { TeamPersistenceBatch } from "../../types/storage";
 /** Default batch window for coalescing durable team writes. */
 export const TEAM_PERSIST_BATCH_MS = 300;
 /**
- * Telemetry (heartbeats/progress) updates run liveness fields in memory. Those
+ * Diagnostics (heartbeats/progress) updates run liveness fields in memory. Those
  * are flushed at most this often so recovery sees a reasonably fresh
  * `heartbeatAt` without writing on every 2s heartbeat or streamed chunk.
  */
-export const TEAM_TELEMETRY_FLUSH_MS = 60_000;
+export const TEAM_LIVENESS_FLUSH_MS = 60_000;
 /**
  * Cap on events held for retry after failed writes, so a store that stays
  * broken cannot grow memory without bound. Oldest events are dropped first.
@@ -41,7 +41,7 @@ export interface TeamPersistenceWriterOptions {
 	source: () => TeamPersistenceSource | undefined;
 	teammates: () => TeamTeammateSpec[];
 	batchMs?: number;
-	telemetryFlushMs?: number;
+	livenessFlushMs?: number;
 	onError?: (error: unknown) => void;
 	now?: () => number;
 }
@@ -49,7 +49,7 @@ export interface TeamPersistenceWriterOptions {
 /**
  * Coalesces durable team writes off the event hot path.
  *
- * - Telemetry events (`agent_event`, `run_progress`) never trigger a write.
+ * - Diagnostics events (`agent_event`, `run_progress`) never trigger a write.
  * - Durable events are queued and flushed together after `batchMs`.
  * - Terminal run states and membership changes flush immediately.
  * - `flush()` is synchronous so shutdown paths can force a final write.
@@ -69,18 +69,18 @@ export class TeamPersistenceWriter {
 	constructor(options: TeamPersistenceWriterOptions) {
 		this.opts = {
 			batchMs: TEAM_PERSIST_BATCH_MS,
-			telemetryFlushMs: TEAM_TELEMETRY_FLUSH_MS,
+			livenessFlushMs: TEAM_LIVENESS_FLUSH_MS,
 			now: Date.now,
 			...options,
 		};
 	}
 
-	/** Called for every team event. Cheap for telemetry. */
+	/** Called for every team event. Cheap for diagnostics. */
 	onEvent(event: TeamEvent): void {
 		if (this.disposed) return;
 		if (!isDurableTeamEvent(event)) {
 			// Liveness-only change; persist lazily.
-			if (this.opts.now() - this.lastFlushAt >= this.opts.telemetryFlushMs) {
+			if (this.opts.now() - this.lastFlushAt >= this.opts.livenessFlushMs) {
 				this.schedule();
 			}
 			return;

@@ -22,8 +22,6 @@ service StateService {
   rpc updateSettings(UpdateSettingsRequest) returns (Empty);
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
-  rpc updateTelemetrySetting(TelemetrySettingRequest) returns (Empty);
-  rpc captureOnboardingProgress(OnboardingProgressRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);
   rpc updateInfoBannerVersion(Int64Request) returns (Empty);
   rpc updateModelBannerVersion(Int64Request) returns (Empty);
@@ -34,8 +32,6 @@ service StateService {
   rpc checkCliInstallation(EmptyRequest) returns (Boolean);
   rpc getProcessInfo(EmptyRequest) returns (ProcessInfo);
   rpc flushPendingState(EmptyRequest) returns (Empty);
-  rpc refreshRemoteConfig(EmptyRequest) returns (Empty);
-  rpc testOtelConnection(EmptyRequest) returns (TestConnectionResult);
   rpc testPromptUploading(EmptyRequest) returns (TestConnectionResult);
 }
 
@@ -250,7 +246,6 @@ message Settings {
   optional string global_workflow_toggles = 130;
   optional string global_skills_toggles = 131;
   optional BrowserSettings browser_settings = 132;
-  optional string telemetry_setting = 133;
   optional bool plan_act_separate_models_setting = 134;
   optional bool enable_checkpoints_setting = 135;
   optional int32 shell_integration_timeout = 136;
@@ -262,20 +257,6 @@ message Settings {
   optional bool subagents_enabled = 153;
   optional bool background_edit_enabled = 155;
   optional bool opt_out_of_remote_config = 157;
-  optional bool open_telemetry_enabled = 158;
-  optional string open_telemetry_metrics_exporter = 159;
-  optional string open_telemetry_logs_exporter = 160;
-  optional string open_telemetry_otlp_protocol = 161;
-  optional string open_telemetry_otlp_endpoint = 162;
-  optional string open_telemetry_otlp_metrics_protocol = 163;
-  optional string open_telemetry_otlp_metrics_endpoint = 164;
-  optional string open_telemetry_otlp_logs_protocol = 165;
-  optional string open_telemetry_otlp_logs_endpoint = 166;
-  optional int32 open_telemetry_metric_export_interval = 167;
-  optional bool open_telemetry_otlp_insecure = 168;
-  optional int32 open_telemetry_log_batch_size = 169;
-  optional int32 open_telemetry_log_batch_timeout = 170;
-  optional int32 open_telemetry_log_max_queue_size = 171;
   optional bool worktrees_enabled = 172;
   map<string, string> open_ai_headers = 177;
   optional string plan_mode_cline_model_id = 178;
@@ -288,7 +269,6 @@ message Settings {
   optional string act_mode_cline_pass_model_id = 185;
   optional OpenRouterModelInfo act_mode_cline_pass_model_info = 186;
   optional bool cloud_sessions_enabled = 188;
-  optional string open_telemetry_traces_exporter = 189;
 }
 
 message State {
@@ -354,16 +334,6 @@ message AutoApprovalSettingsRequest {
   bool enable_notifications = 4;
 }
 
-enum TelemetrySettingEnum {
-  UNSET = 0;
-  ENABLED = 1;
-  DISABLED = 2;
-}
-
-message TelemetrySettingRequest {
-  Metadata metadata = 1;
-  TelemetrySettingEnum setting = 2;
-}
 
 // Browser settings for UpdateSettingsRequest
 message BrowserSettingsUpdate {
@@ -401,7 +371,6 @@ message UpdateSettingsRequest {
 
   Metadata metadata = 1;
   optional ModelsApiConfiguration api_configuration = 2;
-  optional string telemetry_setting = 3;
   optional bool plan_act_separate_models_setting = 4;
   optional bool enable_checkpoints_setting = 5;
   optional bool mcp_marketplace_enabled = 6;
@@ -451,17 +420,6 @@ message ProcessInfo {
   optional int64 uptime_ms = 3;
 }
 
-message OnboardingProgressRequest {
-  int32 step = 1;
-  optional string action = 2;
-  optional bool completed = 3;
-  optional string model_selected = 4;
-  optional string page = 5;
-  optional string page_variant = 6;
-  optional string user_type = 7;
-  optional int32 destination_step = 8;
-  optional string destination_page = 9;
-}
 
 message OnboardingModelGroup {
   repeated OnboardingModel models = 1;

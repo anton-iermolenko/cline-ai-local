@@ -386,7 +386,6 @@ export async function startHubWebSocketServer(
 	const hubId = transport.getHubId();
 	const adapter = new BrowserWebSocketHubAdapter(
 		new NativeHubTransportAdapter(transport),
-		options.telemetry,
 		options.workspaceRoot,
 	);
 	const cleanup = new Set<() => void>();

@@ -1,11 +1,10 @@
 import {
-	captureAuthRefreshSoftFailure,
 	getProviderAuthHandler,
 	OAuthReauthRequiredError,
 	ProviderSettingsManager,
 	RuntimeOAuthTokenManager,
 } from "@cline/core";
-import type { BasicLogger, ITelemetryService } from "@cline/shared";
+import type { BasicLogger } from "@cline/shared";
 import { getClineEnvironmentConfig } from "@cline/shared";
 
 /**
@@ -16,9 +15,8 @@ import { getClineEnvironmentConfig } from "@cline/shared";
  */
 let clineOAuthTokenManager: RuntimeOAuthTokenManager | undefined;
 
-export type ClineAuthTelemetryContext = {
+export type ClineAuthContext = {
 	logger?: BasicLogger;
-	telemetry?: ITelemetryService;
 };
 
 /**
@@ -28,7 +26,7 @@ export type ClineAuthTelemetryContext = {
  */
 export async function resolveFreshClineAuthToken(
 	manager: ProviderSettingsManager,
-	ctx: ClineAuthTelemetryContext = {},
+	ctx: ClineAuthContext = {},
 ): Promise<string | undefined> {
 	let refreshError: Error | undefined;
 	try {
@@ -54,10 +52,6 @@ export async function resolveFreshClineAuthToken(
 	if (!persisted && refreshError) {
 		ctx.logger?.error?.("Cline auth token refresh failed with no fallback", {
 			error: refreshError,
-		});
-		captureAuthRefreshSoftFailure(ctx.telemetry, "cline", {
-			errorName: refreshError.name,
-			errorCode: "desktop_refresh_failed_no_fallback_token",
 		});
 	}
 	// A rejected refresh token means the persisted access token is dead too.
@@ -106,7 +100,7 @@ export type ConnectorsApiAuth = {
  * persisted fallback) — connector calls then fail closed.
  */
 export async function resolveConnectorsApiAuth(
-	ctx: ClineAuthTelemetryContext = {},
+	ctx: ClineAuthContext = {},
 ): Promise<ConnectorsApiAuth | undefined> {
 	const accountId = getClineAccountId();
 	if (!accountId) return undefined;

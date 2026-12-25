@@ -177,7 +177,7 @@ describe("Code sidecar runtime capabilities", () => {
 		expect(updateCapabilitiesMock).toHaveBeenCalledTimes(2);
 	});
 
-	it("wires the desktop logger and telemetry through the shared Hub client", async () => {
+	it("wires the desktop logger through the shared Hub client", async () => {
 		const { createSidecarContext, initializeSessionManager } = await import(
 			"./context"
 		);
@@ -186,10 +186,8 @@ describe("Code sidecar runtime capabilities", () => {
 			log: vi.fn(),
 			error: vi.fn(),
 		};
-		const telemetry = { capture: vi.fn() };
 		const ctx = createSidecarContext("/workspace/project", {
 			logger,
-			telemetry: telemetry as never,
 		});
 
 		await initializeSessionManager(ctx);
@@ -198,7 +196,6 @@ describe("Code sidecar runtime capabilities", () => {
 			expect.objectContaining({
 				clientName: "cline-code",
 				logger,
-				telemetry,
 			}),
 		);
 	});

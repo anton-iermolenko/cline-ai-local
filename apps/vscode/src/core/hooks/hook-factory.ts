@@ -3,7 +3,6 @@ import path from "path"
 import { Logger } from "@/shared/services/Logger"
 import { version as clineVersion } from "../../../package.json"
 import { getDistinctId } from "../../services/logging/distinctId"
-import { telemetryService } from "../../services/telemetry"
 import {
 	HookInput,
 	HookModelContext,
@@ -287,7 +286,7 @@ export type HookStreamCallback = (
  * - Parses JSON output from stdout, attempting to extract it even if mixed with debug output
  * - Truncates context modifications that exceed 50KB to prevent prompt overflow
  * - Handles both successful and failed executions gracefully
- * - Emits per-hook telemetry with source attribution (global or workspace)
+ * - Emits per-hook diagnostics with source attribution (global or workspace)
  *
  * Error handling:
  * - Treats hooks as "fail-open": only shouldContinue:false blocks tool execution
@@ -315,16 +314,8 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 		const startTime = performance.now()
 		const taskId = this.taskId // Local const for type narrowing in closures
 
-		// Capture telemetry at the start of individual hook execution
+		// Capture diagnostics at the start of individual hook execution
 		if (taskId) {
-			telemetryService.safeCapture(
-				() =>
-					telemetryService.captureHookExecution(taskId, this.hookName, "started", {
-						source: this.source,
-						toolName: this.toolName,
-					}),
-				"HookFactory.exec.started",
-			)
 		}
 
 		// Check if already aborted before starting
@@ -492,36 +483,10 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 					}
 				}
 
-				// Capture success/cancellation telemetry
+				// Capture success/cancellation diagnostics
 				if (taskId) {
 					if (parsedOutput.cancel) {
-						telemetryService.safeCapture(
-							() =>
-								telemetryService.captureHookExecution(taskId, this.hookName, "completed", {
-									source: this.source,
-									toolName: this.toolName,
-									durationMs,
-									exitCode: exitCode ?? EXIT_CODE_SIGINT,
-									cancelRequested: true,
-									contextModified: !!parsedOutput.contextModification,
-									contextSize: parsedOutput.contextModification?.length,
-								}),
-							"HookFactory.exec.completed.cancel",
-						)
 					} else {
-						telemetryService.safeCapture(
-							() =>
-								telemetryService.captureHookExecution(taskId, this.hookName, "completed", {
-									source: this.source,
-									toolName: this.toolName,
-									durationMs,
-									exitCode: exitCode ?? 0,
-									cancelRequested: false,
-									contextModified: !!parsedOutput.contextModification,
-									contextSize: parsedOutput.contextModification?.length,
-								}),
-							"HookFactory.exec.completed.success",
-						)
 					}
 				}
 
@@ -534,20 +499,8 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 				Logger.warn(`[Hook ${this.hookName}] Completed successfully but no JSON response found`)
 				const durationMs = performance.now() - startTime
 
-				// Capture success telemetry even without JSON
+				// Capture success diagnostics even without JSON
 				if (taskId) {
-					telemetryService.safeCapture(
-						() =>
-							telemetryService.captureHookExecution(taskId, this.hookName, "completed", {
-								source: this.source,
-								toolName: this.toolName,
-								durationMs,
-								exitCode: 0,
-								cancelRequested: false,
-								contextModified: false,
-							}),
-						"HookFactory.exec.completed.noJson",
-					)
 				}
 
 				return HookOutput.create({
@@ -561,42 +514,11 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 
 			// If it's already a HookExecutionError, re-throw it
 			if (HookExecutionError.isHookError(error)) {
-				// Capture failure telemetry based on error type
+				// Capture failure diagnostics based on error type
 				if (taskId) {
 					if (error.errorInfo.type === "cancellation") {
-						telemetryService.safeCapture(
-							() =>
-								telemetryService.captureHookExecution(taskId, this.hookName, "cancelled", {
-									source: this.source,
-									toolName: this.toolName,
-								}),
-							"HookFactory.exec.error.cancellation",
-						)
 					} else if (error.errorInfo.type === "timeout") {
-						telemetryService.safeCapture(
-							() =>
-								telemetryService.captureHookExecution(taskId, this.hookName, "failed", {
-									source: this.source,
-									toolName: this.toolName,
-									durationMs,
-									errorType: "timeout",
-									errorMessage: error.message,
-								}),
-							"HookFactory.exec.error.timeout",
-						)
 					} else {
-						telemetryService.safeCapture(
-							() =>
-								telemetryService.captureHookExecution(taskId, this.hookName, "failed", {
-									source: this.source,
-									toolName: this.toolName,
-									durationMs,
-									exitCode: error.errorInfo.exitCode ?? 1,
-									errorType: error.errorInfo.type as "execution" | "timeout" | "validation",
-									errorMessage: error.message,
-								}),
-							"HookFactory.exec.error.failed",
-						)
 					}
 				}
 				throw error
@@ -609,17 +531,6 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 			// Check for timeout
 			if (error instanceof Error && error.message.includes("timed out")) {
 				if (taskId) {
-					telemetryService.safeCapture(
-						() =>
-							telemetryService.captureHookExecution(taskId, this.hookName, "failed", {
-								source: this.source,
-								toolName: this.toolName,
-								durationMs,
-								errorType: "timeout",
-								errorMessage: error.message,
-							}),
-						"HookFactory.exec.catch.timeout",
-					)
 				}
 				throw HookExecutionError.timeout(this.scriptPath, HOOK_EXECUTION_TIMEOUT_MS, stderr, this.hookName)
 			}
@@ -627,32 +538,12 @@ class StdioHookRunner<Name extends HookName> extends HookRunner<Name> {
 			// Check for cancellation
 			if (error instanceof Error && error.message.includes("cancelled")) {
 				if (taskId) {
-					telemetryService.safeCapture(
-						() =>
-							telemetryService.captureHookExecution(taskId, this.hookName, "cancelled", {
-								source: this.source,
-								toolName: this.toolName,
-							}),
-						"HookFactory.exec.catch.cancelled",
-					)
 				}
 				throw HookExecutionError.cancellation(this.scriptPath, this.hookName)
 			}
 
 			// Generic execution error - include hook name
 			if (taskId) {
-				telemetryService.safeCapture(
-					() =>
-						telemetryService.captureHookExecution(taskId, this.hookName, "failed", {
-							source: this.source,
-							toolName: this.toolName,
-							durationMs,
-							exitCode: exitCode ?? 1,
-							errorType: "execution",
-							errorMessage: error instanceof Error ? error.message : String(error),
-						}),
-					"HookFactory.exec.catch.execution",
-				)
 			}
 			// A failure before the process produced any stderr (e.g. spawn never
 			// happened) would otherwise surface as a bare "exited with code 1";
@@ -815,8 +706,8 @@ export class HookFactory {
 	 * @param hookName The type of hook to create (e.g., "PreToolUse", "PostToolUse")
 	 * @param streamCallback Optional callback for real-time output streaming
 	 * @param abortSignal Optional signal to cancel hook execution
-	 * @param taskId Optional task ID for telemetry context
-	 * @param toolName Optional tool name for telemetry context
+	 * @param taskId Optional task ID for diagnostics context
+	 * @param toolName Optional tool name for diagnostics context
 	 * @returns A HookRunner that executes the hook(s), or NoOpRunner if none found
 	 */
 	async createWithStreaming<Name extends HookName>(
@@ -851,14 +742,10 @@ export class HookFactory {
 			hooksDirs.push(sessionDir)
 		}
 
-		// Capture hook discovery telemetry
+		// Capture hook discovery diagnostics
 		// Categorize scripts by location (global vs workspace)
 		const { globalCount, workspaceCount } = this.categorizeHookScripts(scripts, hooksDirs)
 		if (scripts.length > 0) {
-			telemetryService.safeCapture(
-				() => telemetryService.captureHookDiscovery(hookName, globalCount, workspaceCount),
-				"HookFactory.createWithStreaming.discovery",
-			)
 		}
 
 		// Create runners with source and cwd determination for each script

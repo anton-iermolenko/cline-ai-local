@@ -7,7 +7,6 @@
  */
 
 import { spawnSync } from "node:child_process";
-import type { TelemetryProperties } from "@cline/shared";
 import { createHubServerUrl, probeHubServer } from "../discovery";
 
 const LOOKUP_TIMEOUT_MS = 5_000;
@@ -66,12 +65,12 @@ function redactUserPaths(value: string): string {
 		.replace(/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s]+/g, "$1[redacted]");
 }
 
-/** Telemetry context for a `hub.daemon.startup` failure caused by `EADDRINUSE`. */
+/** Context for a `hub.daemon.startup` failure caused by `EADDRINUSE`. */
 export async function describeAddressInUse(
 	error: unknown,
 	endpoint: { host: string; port: number; pathname: string },
-): Promise<TelemetryProperties> {
-	const context: TelemetryProperties = {
+): Promise<Record<string, unknown>> {
+	const context: Record<string, unknown> = {
 		bind_port: endpoint.port,
 		instance_lock_held: (error as { hubInstanceLockHeld?: boolean })
 			.hubInstanceLockHeld,

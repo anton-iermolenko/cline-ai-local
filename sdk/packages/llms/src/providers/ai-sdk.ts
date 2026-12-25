@@ -19,7 +19,6 @@ import type {
 import {
 	type AiSdkFormatterMessage,
 	type AiSdkFormatterPart,
-	captureSdkError,
 	createMediaBudgetState,
 	formatMessagesForAiSdk,
 	GeneratedMediaSchema,
@@ -44,11 +43,6 @@ import {
 	wrapLanguageModel,
 } from "ai";
 import { nanoid } from "nanoid";
-import type { AiSdkTelemetryDecision } from "../services/langfuse-telemetry";
-import {
-	createStreamErrorTelemetry,
-	isTimeoutReason,
-} from "../services/stream-error-telemetry";
 import {
 	classifyProviderError,
 	isRetryableBeyondSdkRetries,
@@ -603,92 +597,21 @@ function wrapFetchForStickySession(
 	return sessionFetch;
 }
 
+/** Native AbortSignal timeouts are distinct from user cancellation. */
+function isTimeoutReason(reason: unknown): boolean {
+	return (
+		typeof reason === "object" &&
+		reason !== null &&
+		"name" in reason &&
+		(reason as { name?: unknown }).name === "TimeoutError"
+	);
+}
+
 function shouldIncludeReasoningHistory(
 	request: GatewayStreamRequest,
 	context: GatewayProviderContext,
 ): boolean {
 	return !isCerebrasProvider(request, context);
-}
-
-async function resolveGatewayAiSdkTelemetry(
-	providerId: string,
-	request: GatewayStreamRequest,
-): Promise<AiSdkTelemetryDecision> {
-	try {
-		const runtime = await import("../services/langfuse-telemetry");
-		return await runtime.resolveAiSdkTelemetry(
-			providerId,
-			resolveTraceSamplingKey(request),
-		);
-	} catch {
-		return { isEnabled: false };
-	}
-}
-
-/**
- * Whole-task sampling key: prefer the session/task id so every request in a
- * task gets the same sampling decision and traces stay complete.
- */
-function resolveTraceSamplingKey(
-	request: GatewayStreamRequest,
-): string | undefined {
-	const metadata =
-		request.metadata && typeof request.metadata === "object"
-			? (request.metadata as Record<string, unknown>)
-			: {};
-	for (const key of ["sessionId", "conversationId", "distinctId"]) {
-		const value = metadata[key];
-		if (typeof value === "string" && value.trim().length > 0) {
-			return value;
-		}
-	}
-	return undefined;
-}
-
-async function withAiSdkLangfuseTraceContext<T>(
-	enabled: boolean,
-	request: GatewayStreamRequest,
-	callback: () => T | Promise<T>,
-): Promise<T> {
-	const metadata =
-		request.metadata && typeof request.metadata === "object"
-			? request.metadata
-			: {};
-	const tags = Array.isArray(metadata.tags)
-		? metadata.tags.filter(
-				(value): value is string =>
-					typeof value === "string" && value.trim().length > 0,
-			)
-		: undefined;
-	const distinctId =
-		typeof metadata.distinctId === "string" ? metadata.distinctId : undefined;
-	const sessionId =
-		typeof metadata.sessionId === "string" ? metadata.sessionId : undefined;
-
-	if (!enabled) {
-		return await callback();
-	}
-
-	// Operator env tags/metadata are merged inside the runtime, which also
-	// skips propagation when nothing at all is set.
-	const runtime = await import("../services/langfuse-telemetry");
-	return await runtime.withLangfuseTraceAttributes(
-		true,
-		{
-			...(distinctId ? { userId: distinctId } : {}),
-			...(sessionId ? { sessionId } : {}),
-			...(tags?.length ? { tags } : {}),
-			metadata: {
-				...(typeof metadata.conversationId === "string"
-					? { conversationId: metadata.conversationId }
-					: {}),
-				...(typeof metadata.runId === "string"
-					? { runId: metadata.runId }
-					: {}),
-			},
-		},
-		callback,
-	);
 }
 
 function buildAiSdkRuntimeContext(
@@ -1364,7 +1287,7 @@ export function normalizeUsage(
 		// OpenAI's completion_tokens_details.reasoning_tokens), not additional
 		// to it. Strip them back out here so outputTokens reflects the actual
 		// non-reasoning output, with reasoningTokenCount tracked separately —
-		// otherwise every downstream consumer (session totals, telemetry,
+		// otherwise every downstream consumer (session totals, diagnostics,
 		// Harbor's n_output_tokens) double-books reasoning as both its own
 		// count and part of "output". Cost above is computed from the
 		// pre-subtraction outputTokens, since reasoning tokens are still
@@ -1485,12 +1408,6 @@ interface CapturedStreamError {
 	 * turn-level retry must not multiply those attempts.
 	 */
 	retryable: boolean;
-	/**
-	 * This layer already recorded `sdk.error` telemetry for the failure.
-	 * Forwarded as `errorReported` on the `finish` event so the agent loop
-	 * does not report the same failure a second time.
-	 */
-	reported?: boolean;
 	requestId?: string;
 	baseMessage: string;
 }
@@ -2051,7 +1968,6 @@ async function* emitAiSdkEvents(
 		error: streamError?.message,
 		errorClass: streamError?.errorClass,
 		errorRetryable: streamError?.retryable,
-		errorReported: streamError?.reported,
 	};
 }
 
@@ -2137,11 +2053,11 @@ async function createProviderModule(
  * middleware (empty responses + pre-content network interruptions).
  *
  * All-empty turns (no text, no reasoning, no tool call) are a cross-provider
- * phenomenon: production telemetry shows them on hosted backends (openrouter,
+ * phenomenon: production observability shows them on hosted backends (openrouter,
  * cline, generic OpenAI-compatible endpoints), not just local Ollama. An
  * empty assistant turn is a hard failure in the agent runtime ("Model
  * returned empty response"), so a single transient flake kills the task.
- * The same telemetry shows mid-stream network deaths (UND_ERR_SOCKET,
+ * The same observability shows mid-stream network deaths (UND_ERR_SOCKET,
  * body/headers timeouts, ECONNRESET) as the dominant network-class run
  * killer — the AI SDK's own retry covers only request initiation, so once a
  * stream has started nothing else retries. Retrying here — the one
@@ -2250,13 +2166,8 @@ function createAiSdkProvider(
 			const capturedError: { current: CapturedStreamError | undefined } = {
 				current: undefined,
 			};
-			let recordTraceError: ((error: unknown) => Promise<void>) | undefined;
-			let getAiSdkCallId: (() => string | undefined) | undefined;
 			let reportedError: CapturedStreamError | undefined;
-			const reportError = async (
-				captured: CapturedStreamError,
-				operation = "provider.stream",
-			) => {
+			const reportError = async (captured: CapturedStreamError) => {
 				if (reportedError === captured) return;
 				// Explicit user/steering cancellation is not a provider failure.
 				if (
@@ -2294,25 +2205,6 @@ function createAiSdkProvider(
 						severity: "error",
 					});
 				}
-				captured.reported = captureSdkError(context.telemetry, {
-					component: "llms",
-					operation,
-					error: captured.error,
-					errorMessage: captured.baseMessage,
-					severity: "error",
-					handled: true,
-					context: {
-						...correlation,
-						aiSdkCallId: getAiSdkCallId?.(),
-						errorPhase: captured.phase,
-						errorTurnRetryable: captured.retryable,
-						providerId: request.providerId,
-						modelId: request.modelId,
-						providerKind: kind,
-						requestId: captured.requestId,
-					},
-				});
-				await recordTraceError?.(captured.error);
 			};
 			try {
 				const provider = await createProviderModule(
@@ -2445,14 +2337,6 @@ function createAiSdkProvider(
 					yield { type: "finish", reason: "stop" };
 					return;
 				}
-				const streamTelemetry = createStreamErrorTelemetry(
-					request.inputTokenCountOnly
-						? { isEnabled: false }
-						: await resolveGatewayAiSdkTelemetry(config.providerId, request),
-				);
-				const aiSdkTelemetry = streamTelemetry.telemetry;
-				recordTraceError = streamTelemetry.recordError;
-				getAiSdkCallId = streamTelemetry.getCallId;
 				const externalToolExecutionDisabled =
 					providerDisablesExternalToolExecution(context);
 				const toolCallingDisabled =
@@ -2509,11 +2393,7 @@ function createAiSdkProvider(
 						...(portableReasoning ? { reasoning: portableReasoning } : {}),
 					},
 				});
-				stream = await withAiSdkLangfuseTraceContext(
-					aiSdkTelemetry.isEnabled,
-					request,
-					() =>
-						streamText({
+				stream = (await streamText({
 							model: withEmptyResponseRetry(
 								provider.operations.language(context.model.id),
 								request.inputTokenCountOnly
@@ -2529,28 +2409,7 @@ function createAiSdkProvider(
 								? 0
 								: MODEL_REQUEST_MAX_RETRIES,
 							experimental_repairToolCall: repairMalformedToolCall as never,
-							telemetry: {
-								...aiSdkTelemetry,
-								functionId: "cline-agent-turn",
-								includeRuntimeContext: {
-									distinctId: true,
-									userId: true,
-									sessionId: true,
-									clientName: true,
-									clientVersion: true,
-									clineCoreVersion: true,
-									tags: true,
-									conversationId: true,
-									runId: true,
-									agentId: true,
-									modelRequestId: true,
-									iteration: true,
-									providerId: true,
-									modelId: true,
-									resolvedModelId: true,
-								},
-							},
-							runtimeContext: buildAiSdkRuntimeContext(request, context),
+
 							providerOptions: providerOptions as never,
 							...(provider.executesModelTools && activeModelTools.length
 								? { stopWhen: stepCountIs(8) }
@@ -2564,7 +2423,6 @@ function createAiSdkProvider(
 							onError: ({ error: streamError }) => {
 								const captured = captureStreamError(streamError);
 								capturedError.current = captured;
-								streamTelemetry.captureError(streamError);
 							},
 							onAbort: async ({ reason }) => {
 								if (!isTimeoutReason(reason)) return;
@@ -2572,8 +2430,8 @@ function createAiSdkProvider(
 								capturedError.current = captured;
 								await reportError(captured);
 							},
-						}) as unknown as AiSdkStreamResult,
-				);
+					}
+				)) as unknown as AiSdkStreamResult;
 
 				// Suppress dangling promise rejections (finishReason, totalUsage, steps, etc.)
 				// BEFORE iterating. The AI SDK rejects these DelayedPromises inside the stream's
@@ -2604,14 +2462,13 @@ function createAiSdkProvider(
 				// NoOutputGeneratedError that the AI SDK throws when 0 steps are recorded.
 				const captured =
 					capturedError.current ?? captureStreamError(error, "request_start");
-				await reportError(captured, "provider.create_or_stream");
+				await reportError(captured);
 				yield {
 					type: "finish",
 					reason: "error",
 					error: captured.message,
 					errorClass: captured.errorClass,
 					errorRetryable: captured.retryable,
-					errorReported: captured.reported,
 				};
 			}
 		},

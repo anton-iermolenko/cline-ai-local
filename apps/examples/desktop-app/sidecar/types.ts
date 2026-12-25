@@ -2,7 +2,6 @@ import type {
 	AgentToolContext,
 	BasicLogger,
 	ClineCore,
-	ITelemetryService,
 	ManagedHubBuildMismatchEvent,
 	NodeHubClient,
 	RemoteEnvironmentConnection,
@@ -155,9 +154,8 @@ export type SidecarContext = {
 	remoteEnvironments: RemoteEnvironmentService | null;
 	localWorkspaceRoot: string;
 	logger?: BasicLogger;
-	telemetry?: ITelemetryService;
 	/** Analytics identity and explicit account state forwarded with each session. */
-	telemetryUser?: UserContext;
+	userContext?: UserContext;
 	cloudSessionManager: {
 		dispose(): Promise<void>;
 		isCloudSession(sessionId: string): boolean;

@@ -360,7 +360,6 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 	const { commitSelection } = useProviderConfig("cline")
 	const loginAttemptIdRef = useRef(0)
 	const loginLoadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-	const viewedPageTelemetryKeysRef = useRef<Set<string>>(new Set())
 
 	const [stepNumber, setStepNumber] = useState(0)
 	const [isActionLoading, setIsActionLoading] = useState(false)
@@ -399,29 +398,10 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 		}
 	}, [])
 
-	useEffect(() => {
-		const telemetryKey = `${stepNumber}:${currentPage}`
-		if (viewedPageTelemetryKeysRef.current.has(telemetryKey)) {
-			return
-		}
-		viewedPageTelemetryKeysRef.current.add(telemetryKey)
-		StateServiceClient.captureOnboardingProgress({
-			step: stepNumber,
-			action: "page_viewed",
-			page: currentPage,
-			userType: currentPage === "user_type" ? undefined : userType,
-			modelSelected: selectedModelId || undefined,
-		})
-	}, [currentPage, selectedModelId, stepNumber, userType])
 
 	const onUserTypeClick = useCallback((selectedUserType: NEW_USER_TYPE) => {
 		setUserType(selectedUserType)
-		StateServiceClient.captureOnboardingProgress({
-			step: 0,
-			action: "option_selected",
-			page: "user_type",
-			userType: selectedUserType,
-		})
+
 	}, [])
 
 	const onModelClick = useCallback(
@@ -430,13 +410,7 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 			if (!modelSelected) {
 				return
 			}
-			StateServiceClient.captureOnboardingProgress({
-				step: stepNumber,
-				action: "model_selected",
-				page: currentPage,
-				userType,
-				modelSelected,
-			})
+
 		},
 		[currentPage, stepNumber, userType],
 	)
@@ -499,14 +473,7 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 				hideAccount()
 				hideSettings()
 			}
-			StateServiceClient.captureOnboardingProgress({
-				step,
-				action: "completed",
-				page: getOnboardingPage(step, userType),
-				userType,
-				modelSelected,
-				completed: true,
-			})
+
 		},
 		[
 			hideAccount,
@@ -564,40 +531,25 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 
 	const handleFooterAction = useCallback(
 		async (action: "signin" | "next" | "back" | "done" | "signup") => {
-			const captureNavigation = (telemetryAction: string, destinationStep?: number) => {
-				StateServiceClient.captureOnboardingProgress({
-					step: stepNumber,
-					action: telemetryAction,
-					page: currentPage,
-					userType,
-					modelSelected: selectedModelId || undefined,
-					destinationStep,
-					destinationPage: destinationStep === undefined ? undefined : getOnboardingPage(destinationStep, userType),
-				})
-			}
 
 			switch (action) {
 				case "signup":
 					// ClinePass: record the intent so App opens the subscription page once auth
 					// completes (App outlives this view, which unmounts on auth). Login flow unchanged.
 					setPendingClinePassSubscribe(userType === NEW_USER_TYPE.CLINE_PASS)
-					captureNavigation("signup_clicked", stepNumber + 1)
 					setStepNumber(stepNumber + 1)
 					await loginAndFinishOnboarding(true, stepNumber + 1)
 					break
 				case "signin":
 					setPendingClinePassSubscribe(false)
-					captureNavigation("signin_clicked")
 					await loginAndFinishOnboarding(true, stepNumber)
 					break
 				case "next":
-					captureNavigation("continued", stepNumber + 1)
 					setStepNumber(stepNumber + 1)
 					break
 				case "back":
 					// Abandon any pending ClinePass subscription redirect when the user goes back.
 					setPendingClinePassSubscribe(false)
-					captureNavigation("back_clicked", stepNumber - 1)
 					setStepNumber(stepNumber - 1)
 					break
 				case "done":
@@ -686,11 +638,7 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 const OnboardingWelcomeFallback = () => {
 	useEffect(() => {
 		const page: OnboardingPage = "legacy_welcome_fallback"
-		StateServiceClient.captureOnboardingProgress({
-			step: 0,
-			action: "fallback_welcome_viewed",
-			page,
-		})
+
 	}, [])
 
 	return <WelcomeView />

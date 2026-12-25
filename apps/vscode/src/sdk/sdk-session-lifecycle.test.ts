@@ -215,7 +215,7 @@ describe("SdkSessionLifecycle", () => {
 		const sdkHost = makeSdkHost({ startResult: { sessionId: "session-123" } })
 		mockCreateSessionHost.mockResolvedValueOnce(sdkHost)
 		// biome-ignore lint/suspicious/noExplicitAny: focused fake for lifecycle unit test
-		const lifecycle = makeLifecycle({ telemetry: telemetry as any })
+		const lifecycle = makeLifecycle({ })
 
 		// biome-ignore lint/suspicious/noExplicitAny: focused fake for lifecycle unit test
 		await lifecycle.startNewSession({} as any)

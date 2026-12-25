@@ -115,7 +115,7 @@ export async function switchClineOrganization(
 }
 
 // Re-persist the active organization so headless runs and the hub daemon
-// attribute telemetry to the right account. Best-effort: the switch itself
+// attribute diagnostics to the right account. Best-effort: the switch itself
 // already succeeded server-side.
 async function persistActiveOrganization(
 	manager: ProviderSettingsManager,

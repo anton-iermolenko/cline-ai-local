@@ -1,6 +1,6 @@
 /**
  * Enum defining different reasons why a user might be logged out
- * Used for telemetry tracking to understand logout patterns
+ * Used for diagnostics tracking to understand logout patterns
  *
  * Single source for the user.auth_logged_out reason vocabulary — the SDK
  * auth service (src/sdk/auth-service.ts) re-exports this enum.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ClineError, ClineErrorType } from "../services/error/ClineError"
+import { ClineError, ClineErrorType } from "../shared/ClineError"
 import { reshapeErrorForWebview } from "./message-translator"
 
 // Once a free promotion ends the cline-free/ model is removed from the catalog

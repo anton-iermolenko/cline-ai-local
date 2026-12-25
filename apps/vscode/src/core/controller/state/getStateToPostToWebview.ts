@@ -9,10 +9,7 @@ import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import type { ExtensionState, Platform } from "@shared/ExtensionMessage"
 import { ClineEnv } from "@/config"
 import { ExtensionRegistryInfo, HostRegistryInfo } from "@/registry"
-import { BannerService } from "@/services/banner/BannerService"
-import { featureFlagsService } from "@/services/feature-flags"
 import { getDistinctId } from "@/services/logging/distinctId"
-import { getExtensionVariant } from "@/services/telemetry/rollout-metadata"
 import { getLatestAnnouncementId } from "@/utils/announcements"
 import { getClineOnboardingModels } from "../models/getClineOnboardingModels"
 
@@ -50,7 +47,6 @@ export async function getStateToPostToWebview(controller: {
 	const userInfo = stateManager.getGlobalStateKey("userInfo")
 	const mcpMarketplaceEnabled = stateManager.getGlobalStateKey("mcpMarketplaceEnabled")
 	const mcpDisplayMode = stateManager.getGlobalStateKey("mcpDisplayMode")
-	const telemetrySetting = stateManager.getGlobalSettingsKey("telemetrySetting")
 	const planActSeparateModelsSetting = stateManager.getGlobalSettingsKey("planActSeparateModelsSetting")
 	const enableCheckpointsSetting = stateManager.getGlobalSettingsKey("enableCheckpointsSetting")
 	const globalClineRulesToggles = stateManager.getGlobalStateKey("globalClineRulesToggles")
@@ -100,8 +96,8 @@ export async function getStateToPostToWebview(controller: {
 	const environment = clineConfig.environment
 	const hostPlatform = HostRegistryInfo.get()?.platform
 	const hostName = hostPlatform && hostPlatform !== "unknown" ? hostPlatform : undefined
-	const banners = BannerService.get().getActiveBanners() ?? []
-	const welcomeBanners = BannerService.get().getWelcomeBanners() ?? []
+	const banners: ExtensionState["banners"] = []
+	const welcomeBanners: ExtensionState["welcomeBanners"] = []
 
 	// Check OpenAI Codex authentication status
 	let openAiCodexIsAuthenticated = false
@@ -114,7 +110,7 @@ export async function getStateToPostToWebview(controller: {
 
 	return {
 		version,
-		extensionVariant: getExtensionVariant(),
+		extensionVariant: undefined,
 		apiConfiguration,
 		currentTaskItem,
 		clineMessages,
@@ -130,7 +126,6 @@ export async function getStateToPostToWebview(controller: {
 		userInfo,
 		mcpMarketplaceEnabled,
 		mcpDisplayMode,
-		telemetrySetting: isLocalOnlyProvidersEnabledGlobally() ? "disabled" : telemetrySetting,
 		planActSeparateModelsSetting,
 		enableCheckpointsSetting: enableCheckpointsSetting ?? true,
 		platform,
@@ -171,7 +166,7 @@ export async function getStateToPostToWebview(controller: {
 		},
 		worktreesEnabled: {
 			user: stateManager.getGlobalSettingsKey("worktreesEnabled"),
-			featureFlag: featureFlagsService.getWorktreesEnabled(),
+			featureFlag: false,
 		},
 		hooksEnabled: getHooksEnabledSafe(stateManager.getGlobalSettingsKey("hooksEnabled")),
 		lastDismissedInfoBannerVersion,

@@ -1,13 +1,12 @@
-import { isClineAccountFeatureEnabled } from "@cline/core";
-import { type BasicLogger, FeatureFlag } from "@cline/shared";
+import type { BasicLogger } from "@cline/shared";
 import type { ComposioToolkitSlug } from "../webview/lib/composio-types";
 import {
-	type ClineAuthTelemetryContext,
+	type ClineAuthContext,
 	getClineAccountId,
 	resolveConnectorsApiAuth,
 } from "./cline-auth";
 
-export type ConnectorsRequestContext = ClineAuthTelemetryContext & {
+export type ConnectorsRequestContext = ClineAuthContext & {
 	accountId?: string;
 };
 
@@ -93,10 +92,7 @@ async function requestConnectorsApi<T>(
 		);
 	}
 	// Revocation remains available for cleanup after beta access is removed.
-	if (
-		method !== "DELETE" &&
-		!(await isClineAccountFeatureEnabled(FeatureFlag.CLINE_COMPOSIO_BETA))
-	) {
+	if (method !== "DELETE") {
 		throw new ConnectorsApiError(
 			"Composio connectors are not enabled for this account.",
 			403,

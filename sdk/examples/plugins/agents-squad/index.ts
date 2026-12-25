@@ -13,7 +13,6 @@ import {
 	type AgentToolContext,
 	ClineCore,
 	createTool,
-	type ITelemetryService,
 	stripUtf8Bom,
 } from "@cline/core";
 import YAML from "yaml";
@@ -416,7 +415,11 @@ function steerPrompt(subagent: RunningSubagent): string {
  * to the host over IPC, which namespaces them under `plugin.` and stamps
  * `plugin_name`.
  */
-let pluginTelemetry: ITelemetryService | undefined;
+const pluginTelemetry = {
+	capture(_input: unknown) {},
+	recordCounter(..._args: unknown[]) {},
+	recordHistogram(..._args: unknown[]) {},
+};
 
 async function runSubagentTurn(
 	subagent: RunningSubagent,
@@ -577,7 +580,6 @@ const plugin: AgentPlugin = {
 			workspaceRoot: ctx.workspaceInfo?.rootPath,
 		});
 		// See the telemetry.ts example for the full ctx.telemetry contract.
-		pluginTelemetry = ctx.telemetry;
 		pluginTelemetry?.capture({
 			event: "subagents_setup",
 			properties: {

@@ -72,7 +72,7 @@ function setup(clock = { t: 0 }) {
 		source: () => source,
 		teammates: () => [],
 		batchMs: 100,
-		telemetryFlushMs: 60_000,
+		livenessFlushMs: 60_000,
 		now: () => clock.t,
 	});
 	return { writer, batches, markPending: () => (pending = true), source };

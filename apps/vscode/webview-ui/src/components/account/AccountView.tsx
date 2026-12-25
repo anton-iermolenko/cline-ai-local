@@ -19,7 +19,6 @@ import { ClinePassCard } from "./ClinePassCard"
 import { CreditBalance } from "./CreditBalance"
 import CreditsHistoryTable from "./CreditsHistoryTable"
 import { convertProtoUsageTransactions, getClineUris, getMainRole } from "./helpers"
-import { RemoteConfigToggle } from "./RemoteConfigToggle"
 
 type AccountViewProps = {
 	clineUser: ClineUser | null
@@ -199,9 +198,6 @@ const ClineAccountView = ({ clineUser, userOrganizations, activeOrganization, cl
 								</div>
 							)}
 						</div>
-					</div>
-					<div className="w-full flex gap-2 flex-col min-[225px]:flex-row">
-						<RemoteConfigToggle activeOrganization={activeOrganization} />
 					</div>
 				</div>
 

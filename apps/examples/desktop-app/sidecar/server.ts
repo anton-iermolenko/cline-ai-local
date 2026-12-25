@@ -1,5 +1,4 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { captureSdkError } from "@cline/shared";
 import type { DesktopTransportRequest } from "../webview/lib/desktop-transport";
 import { MAX_DESKTOP_TRANSPORT_PAYLOAD_BYTES } from "../webview/lib/voice-input-limits";
 import { handleCommand } from "./commands";
@@ -130,37 +129,18 @@ const EMPTY_MARKETPLACE_CATALOG = {
 	entries: [],
 };
 
-type DesktopClientErrorReport = {
-	operation?: unknown;
-	errorMessage?: unknown;
-	errorType?: unknown;
-	handled?: unknown;
-	command?: unknown;
-	timeoutMs?: unknown;
-	transportState?: unknown;
-	sourceUrl?: unknown;
-	lineno?: unknown;
-	colno?: unknown;
-	stack?: unknown;
-};
-
-// Bound for free-form attribution strings (source URLs, stack traces);
-// matches ERROR_REPORT_FIELD_LIMIT in webview/lib/desktop-client.ts.
-const ERROR_REPORT_FIELD_LIMIT = 500;
-
-function captureDesktopError(
+function logDesktopError(
 	ctx: SidecarContext,
 	operation: string,
 	error: unknown,
 	context?: Record<string, string | number | boolean>,
 	handled = true,
 ): void {
-	captureSdkError(ctx.telemetry, {
-		component: "desktop",
+	ctx.logger?.error?.("Desktop sidecar error", {
 		operation,
 		error,
 		handled,
-		context,
+		...context,
 	});
 }
 
@@ -251,7 +231,7 @@ export function createFetchHandler(
 			try {
 				return createJsonResponse(req, await fetchMarketplaceCatalog());
 			} catch (error) {
-				captureDesktopError(ctx, "marketplace.catalog", error);
+				logDesktopError(ctx, "marketplace.catalog", error);
 				return createJsonResponse(req, {
 					...EMPTY_MARKETPLACE_CATALOG,
 					error:
@@ -259,74 +239,6 @@ export function createFetchHandler(
 							? error.message
 							: "Failed to fetch marketplace catalog",
 				});
-			}
-		}
-
-		if (url.pathname === "/telemetry/error" && req.method === "POST") {
-			if (!isTrustedRequestOrigin(req)) {
-				return createJsonResponse(req, { ok: false }, 403);
-			}
-			try {
-				const report = (await req.json()) as DesktopClientErrorReport;
-				const operation =
-					typeof report.operation === "string" && report.operation.trim()
-						? report.operation.trim().slice(0, 100)
-						: "webview.unknown";
-				const error = Object.assign(
-					new Error(
-						typeof report.errorMessage === "string"
-							? report.errorMessage
-							: "Unknown desktop webview error",
-					),
-					{
-						name:
-							typeof report.errorType === "string"
-								? report.errorType.slice(0, 100)
-								: "Error",
-					},
-				);
-				const context: Record<string, string | number | boolean> = {};
-				if (typeof report.command === "string") {
-					context.command = report.command.slice(0, 100);
-				}
-				if (
-					typeof report.timeoutMs === "number" &&
-					Number.isFinite(report.timeoutMs)
-				) {
-					context.timeoutMs = report.timeoutMs;
-				}
-				if (typeof report.transportState === "string") {
-					context.transportState = report.transportState.slice(0, 30);
-				}
-				if (typeof report.sourceUrl === "string" && report.sourceUrl.trim()) {
-					context.sourceUrl = report.sourceUrl.slice(
-						0,
-						ERROR_REPORT_FIELD_LIMIT,
-					);
-				}
-				if (
-					typeof report.lineno === "number" &&
-					Number.isFinite(report.lineno)
-				) {
-					context.lineno = report.lineno;
-				}
-				if (typeof report.colno === "number" && Number.isFinite(report.colno)) {
-					context.colno = report.colno;
-				}
-				if (typeof report.stack === "string" && report.stack.trim()) {
-					context.stack = report.stack.slice(0, ERROR_REPORT_FIELD_LIMIT);
-				}
-				captureDesktopError(
-					ctx,
-					operation,
-					error,
-					context,
-					typeof report.handled === "boolean" ? report.handled : true,
-				);
-				return createJsonResponse(req, { ok: true }, 202);
-			} catch (error) {
-				captureDesktopError(ctx, "webview.error_report", error);
-				return createJsonResponse(req, { ok: false }, 400);
 			}
 		}
 
@@ -340,7 +252,7 @@ export function createFetchHandler(
 			queueMicrotask(() => {
 				void onShutdown?.("code_sidecar_shutdown_endpoint")
 					.catch((error) => {
-						captureDesktopError(ctx, "sidecar.shutdown", error);
+						logDesktopError(ctx, "sidecar.shutdown", error);
 						ctx.logger?.error?.("Desktop sidecar shutdown failed", { error });
 					})
 					.finally(() => process.exit(0));
@@ -395,7 +307,7 @@ export function createWebSocketHandler(ctx: SidecarContext) {
 				ws.send(jsonResponse(request.id, true, result));
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				captureDesktopError(ctx, "command.execute", error, {
+				logDesktopError(ctx, "command.execute", error, {
 					command: request.command,
 				});
 				ws.send(jsonResponse(request.id, false, undefined, message));

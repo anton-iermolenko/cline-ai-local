@@ -101,7 +101,6 @@ describe("BrowserWebSocketHubAdapter", () => {
 		const socket = createSocket();
 		new BrowserWebSocketHubAdapter(
 			transport,
-			undefined,
 			"/server-workspace",
 		).attach(socket);
 
@@ -187,7 +186,6 @@ describe("BrowserWebSocketHubAdapter", () => {
 		const socket = createSocket();
 		new BrowserWebSocketHubAdapter(
 			transport,
-			undefined,
 			"/server-workspace",
 		).attach(socket);
 
@@ -241,7 +239,6 @@ describe("BrowserWebSocketHubAdapter", () => {
 		const socket = createSocket();
 		new BrowserWebSocketHubAdapter(
 			transport,
-			undefined,
 			"/daemon-workspace",
 		).attach(socket, { allowRegisteredWorkspace: true });
 
@@ -304,7 +301,6 @@ describe("BrowserWebSocketHubAdapter", () => {
 		const socket = createSocket();
 		new BrowserWebSocketHubAdapter(
 			transport,
-			undefined,
 			"/server-workspace",
 		).attach(socket);
 

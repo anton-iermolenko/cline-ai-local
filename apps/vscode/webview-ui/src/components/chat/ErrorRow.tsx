@@ -11,8 +11,8 @@ import SpendLimitError from "@/components/chat/SpendLimitError"
 import { Button } from "@/components/ui/button"
 import { useClineAuth, useClineSignIn } from "@/context/ClineAuthContext"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { ClineError, ClineErrorType, MODEL_NOT_FOUND_GUIDANCE } from "../../../../src/services/error/ClineError"
 
+import { ClineError, ClineErrorType, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
 const _errorColor = "var(--vscode-errorForeground)"
 
 interface ErrorRowProps {

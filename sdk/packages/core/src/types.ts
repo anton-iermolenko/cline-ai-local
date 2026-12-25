@@ -1,18 +1,8 @@
 export type {
 	AgentRunResult,
 	AgentRunStatus,
-	FeatureFlag,
-	FeatureFlagPayload,
-	FeatureFlagsAndPayloads,
-	FeatureFlagsContext,
-	FeatureFlagsSettings,
-	IFeatureFlagsProvider,
 	WorkspaceInfo,
 	WorkspaceManifest,
-} from "@cline/shared";
-export {
-	FEATURE_FLAGS,
-	FeatureFlagDefaultValue,
 } from "@cline/shared";
 export { ClineCore } from "./ClineCore";
 export type {
@@ -131,11 +121,6 @@ export type {
 export { SubprocessSandbox } from "./runtime/tools/subprocess-sandbox";
 export type { WorkerSandboxOptions } from "./runtime/tools/worker-sandbox";
 export { WorkerSandbox } from "./runtime/tools/worker-sandbox";
-export {
-	FeatureFlagsService,
-	type FeatureFlagsServiceOptions,
-	NoOpFeatureFlagsProvider,
-} from "./services/feature-flags";
 export type {
 	GlobalCompactionMode,
 	GlobalCompactionStrategy,
@@ -152,7 +137,6 @@ export {
 	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
-	isTelemetryOptedOutGlobally,
 	isToolDisabledGlobally,
 	readCompactionModeGlobally,
 	readCompactionStrategyGlobally,
@@ -172,7 +156,6 @@ export {
 	setLocalOnlyProvidersEnabledGlobally,
 	setModelToolEnabledGlobally,
 	setPlanActModeGlobally,
-	setTelemetryOptOutGlobally,
 	setToolAutoApproveGlobally,
 	toggleDisabledTool,
 	writeGlobalSettings,
