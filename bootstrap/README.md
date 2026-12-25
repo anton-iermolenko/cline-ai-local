@@ -18,6 +18,11 @@ Checking out or building Cline does not install or activate anything here.
   are included. Authentication and runtime state live outside this repository.
 - [`notifications/`](notifications/): CLI completion/error and waiting-for-answer hooks, plus a Home
   Assistant webhook automation example. No YOLO support; YOLO skips CLI hooks.
+- [`goal-team-example/`](goal-team-example/README.md): a sanitized, complete
+  `/goal` team setup (goal file, role guides and headless runner) using a
+  simulated Funko Pop shop as the example project. No host names, private paths,
+  credentials or shared-service details; copy it into a project and edit the
+  goal for your own work.
 
 ## Install the rule supplements
 
