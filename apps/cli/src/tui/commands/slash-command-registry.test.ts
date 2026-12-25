@@ -29,13 +29,13 @@ describe("slash command registry", () => {
 	it("hides account controls in Local only mode and restores them when disabled", () => {
 		expect(
 			resolveSlashCommand(
-				buildSlashCommandRegistry({ localOnlyProviders: true }),
+				buildSlashCommandRegistry({}),
 				"account",
 			),
 		).toBeUndefined();
 		expect(
 			resolveSlashCommand(
-				buildSlashCommandRegistry({ localOnlyProviders: false }),
+				buildSlashCommandRegistry({}),
 				"account",
 			)?.visible,
 		).toBe(true);

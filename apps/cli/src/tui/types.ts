@@ -1,7 +1,6 @@
 import type {
 	AgentMode,
 	CheckpointEntry,
-	ClineSubscriptionPlan,
 	TeamEvent,
 } from "@cline/core";
 import type {
@@ -9,7 +8,6 @@ import type {
 	ToolApprovalRequest,
 	ToolApprovalResult,
 } from "@cline/shared";
-import type { CliMigrationNotice } from "../kanban-migration/notice";
 import type {
 	InteractiveAgentEvent,
 	PendingPromptSnapshot,
@@ -18,7 +16,6 @@ import type {
 import type { HistoryExportFormat } from "../session/history-export";
 import type { RepoStatus } from "../utils/repo-status";
 import type { CliCompactionMode, Config } from "../utils/types";
-import type { ClineAccountSnapshot } from "./cline-account";
 import type {
 	InteractiveConfigData,
 	InteractiveConfigItem,
@@ -152,8 +149,6 @@ export interface TuiProps {
 	config: Config;
 	startupTarget?: TuiStartupTarget;
 	initialPrompt?: string;
-	initialNotice?: CliMigrationNotice;
-	onInitialNoticeShown?: (notice: CliMigrationNotice) => void | Promise<void>;
 	initialMessages?: MessageWithMetadata[];
 	loadDeferredInitialMessages?: () => Promise<ResumedSessionResult>;
 	initialRepoStatus?: RepoStatus;
@@ -162,9 +157,6 @@ export interface TuiProps {
 	/** Notifies when additional commands may have changed (the active session changed). */
 	subscribeAdditionalSlashCommands?: (listener: () => void) => () => void;
 	loadWelcomeLine?: () => Promise<string | undefined>;
-	loadClineAccount: () => Promise<ClineAccountSnapshot>;
-	loadIndividualSubscriptionPlans?: () => Promise<ClineSubscriptionPlan[]>;
-	switchClineAccount: (organizationId?: string | null) => Promise<void>;
 	loadConfigData: (
 		options?: LoadInteractiveConfigDataOptions,
 	) => Promise<InteractiveConfigData>;
@@ -210,7 +202,6 @@ export interface TuiProps {
 	onModeChange: (mode: AgentMode) => Promise<void>;
 	onNewSession: () => Promise<void>;
 	onSessionRestart: () => Promise<void>;
-	onAccountChange: () => Promise<void>;
 	onResumeSession: (sessionId: string) => Promise<ResumedSessionResult>;
 	onExportHistorySession: (
 		sessionId: string,

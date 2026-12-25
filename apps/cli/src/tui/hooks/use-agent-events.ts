@@ -6,7 +6,6 @@ import type {
 	PendingPromptSnapshot,
 	PendingPromptSubmittedEvent,
 } from "../../runtime/session-events";
-import { formatCliErrorMessage } from "../../utils/cline-pass-errors";
 import { resolveNonCompactionStatusLabel } from "../../utils/events";
 import { materializeGeneratedMedia } from "../../utils/generated-media";
 import {
@@ -277,7 +276,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 						if (verbose) {
 							appendAgentEntry({
 								kind: "error",
-								text: formatCliErrorMessage(event.error, { modelId }),
+								text: String((event.error) instanceof Error ? (event.error).message : (event.error)),
 							});
 						}
 						break;
@@ -293,7 +292,7 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 					finalizeDanglingCompactionEntry("failed");
 					appendAgentEntry({
 						kind: "error",
-						text: formatCliErrorMessage(event.error, { modelId }),
+						text: String((event.error) instanceof Error ? (event.error).message : (event.error)),
 					});
 					break;
 				case "notice":

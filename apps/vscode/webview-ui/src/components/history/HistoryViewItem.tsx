@@ -1,4 +1,3 @@
-import { formatRepoLabel } from "@shared/cloud/cloud-sessions"
 import { HistoryItem } from "@shared/HistoryItem"
 import { StringRequest } from "@shared/proto/cline/common"
 import type { TaskItem } from "@shared/proto/cline/task"
@@ -15,7 +14,6 @@ import {
 	TrashIcon,
 } from "lucide-react"
 import { memo, useCallback, useMemo, useState } from "react"
-import { CloudStatusPill } from "@/components/cloud/CloudStatusPill"
 import { Button } from "@/components/ui/button"
 import { useUsageCostVisibility } from "@/hooks/useUsageCostVisibility"
 import { cn } from "@/lib/utils"
@@ -48,7 +46,7 @@ const HistoryViewItem = ({
 		[item.id, item.isFavorited, pendingFavoriteToggles],
 	)
 	// Cloud sessions are owned by Cline Cloud; favorites are a local-history concept.
-	const isCloud = item.executionTarget === "cloud"
+	const isCloud = false
 
 	const handleShowTaskWithId = useCallback((id: string) => {
 		TaskServiceClient.showTaskWithId(StringRequest.create({ value: id })).catch((error) =>
@@ -110,7 +108,6 @@ const HistoryViewItem = ({
 							Legacy
 						</span>
 					)}
-					{isCloud && <CloudStatusPill status={item.cloudStatus} />}
 					<div className="flex gap-2 flex-shrink-0">
 						<Button
 							aria-label="Delete"
@@ -177,7 +174,7 @@ const HistoryViewItem = ({
 								<div className="flex items-center gap-1 flex-wrap w-full">
 									<div className="flex justify-between items-center w-full gap-1 text-xs">
 										<span className="font-medium text-description">Tokens:</span>
-										{isCloud && !item.cloudUsageAvailable ? (
+										{false ? (
 											<span className="text-description">Not available</span>
 										) : (
 											<div className="flex items-center gap-1 text-description text-xs">
@@ -216,15 +213,6 @@ const HistoryViewItem = ({
 										</div>
 									)}
 
-									{isCloud && item.cloudRepoUrl && (
-										<div className="flex justify-between items-center w-full gap-1 text-xs">
-											<span className="font-medium text-description">Repository:</span>
-											<span className="text-description truncate">
-												{formatRepoLabel(item.cloudRepoUrl)}
-												{item.cloudBranch ? ` @ ${item.cloudBranch}` : ""}
-											</span>
-										</div>
-									)}
 
 									{!isCloud && (
 										<div className="flex justify-between items-center w-full gap-1 text-xs">

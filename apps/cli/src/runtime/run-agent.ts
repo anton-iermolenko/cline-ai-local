@@ -1,7 +1,6 @@
 import {
 	type AgentEvent,
 	type AgentResult,
-	type ProviderSettings,
 	prewarmFileIndex,
 	SessionSource,
 	type UserInstructionConfigService,
@@ -10,13 +9,11 @@ import type { ConsecutiveMistakeLimitContext } from "@cline/shared";
 import { createSessionId } from "@cline/shared";
 import { logCliError } from "../logging/errors";
 import { createCliCore } from "../session/session";
-import { resolveClineWelcomeLine } from "../tui/interactive-welcome";
 import {
 	askQuestionInTerminal,
 	requestToolApproval,
 	submitAndExitInTerminal,
 } from "../utils/approval";
-import { formatCliErrorMessage } from "../utils/cline-pass-errors";
 import { handleEvent, handleTeamEvent } from "../utils/events";
 import {
 	shouldZeroClineFreeModelCost,
@@ -137,25 +134,10 @@ export async function runAgent(
 	prompt: string,
 	config: Config,
 	userInstructionService?: UserInstructionConfigService,
-	options?: {
-		clineApiBaseUrl?: string;
-		clineProviderSettings?: ProviderSettings;
-	},
 ): Promise<void> {
 	// A clean one-shot run should not inherit a stale nonzero process exit code
 	// from lower layers or prior bookkeeping inside the same process.
 	process.exitCode = 0;
-
-	if (config.verbose) {
-		const clineWelcomeLine = await resolveClineWelcomeLine({
-			config,
-			clineApiBaseUrl: options?.clineApiBaseUrl,
-			clineProviderSettings: options?.clineProviderSettings,
-		});
-		if (clineWelcomeLine && config.outputMode !== "json") {
-			writeln(clineWelcomeLine);
-		}
-	}
 
 	const startTime = performance.now();
 	void prewarmFileIndex(config.cwd).catch((error: unknown) => {
@@ -207,11 +189,7 @@ export async function runAgent(
 			(!event.recoverable || config.verbose) &&
 			event.error.message.trim()
 		) {
-			displayedErrorMessages.add(
-				formatCliErrorMessage(event.error.message, {
-					modelId: config.modelId,
-				}).trim(),
-			);
+			displayedErrorMessages.add(event.error.message.trim());
 		}
 		handleEvent(event, config);
 	};
@@ -430,9 +408,7 @@ export async function runAgent(
 		}
 
 		if (result.finishReason !== "completed") {
-			const errorText = formatCliErrorMessage(result.text, {
-				modelId: config.modelId,
-			}).trim();
+			const errorText = String(result.text ?? "").trim();
 			if (
 				errorText &&
 				(config.outputMode === "json" || !displayedErrorMessages.has(errorText))
@@ -456,7 +432,7 @@ export async function runAgent(
 		if (timedOut) {
 			writeErr(`run timed out after ${config.timeoutSeconds}s`);
 		} else {
-			const message = formatCliErrorMessage(err, { modelId: config.modelId });
+			const message = err instanceof Error ? err.message : String(err);
 			logCliError(config.logger, "CLI task run failed", { error: err });
 			writeErr(message);
 		}

@@ -213,15 +213,6 @@ export function sessionHistoryRecordToHistoryItem(item: SessionHistoryRecord): H
 		cwdOnTaskInitialization: item.cwd ?? item.workspaceRoot,
 		isLegacy:
 			metadataBoolean(metadata, "legacyTask") === true || metadataBoolean(metadata, "migratedFromLegacyTask") === true,
-		...(metadataString(metadata, "executionTarget") === "cloud"
-			? {
-					executionTarget: "cloud" as const,
-					cloudStatus: metadataString(metadata, "cloudStatus") as HistoryItem["cloudStatus"],
-					cloudRepoUrl: metadataString(metadata, "repoUrl"),
-					cloudBranch: metadataString(metadata, "branch"),
-					cloudUsageAvailable: metadataBoolean(metadata, "usageAvailable") ?? false,
-				}
-			: {}),
 	}
 }
 

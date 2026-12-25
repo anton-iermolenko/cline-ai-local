@@ -232,11 +232,11 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			navigateToSettingsModelPicker,
 			mcpServers,
 			clineMessages = [],
-			cloudSessionsEnabled,
-			cloudTaskTarget,
-			currentCloudTask,
-			cloudModelId,
 		} = useExtensionState()
+		const cloudSessionsEnabled = false
+		const cloudTaskTarget = undefined as { target?: string; repoUrl?: string; branch?: string } | undefined
+		const currentCloudTask = undefined
+		const cloudModelId: string | undefined = undefined
 		// Cloud sessions are Act-only (like the desktop app and the cloud dashboard).
 		// While a cloud task is shown, or a new task is about to run in the cloud,
 		// the mode is pinned to Act and the toggle is hidden; the stored mode is untouched.

@@ -26,10 +26,6 @@
 		"./hub/daemon-entry": {
 			"types": "./dist/hub/daemon/entry.d.ts",
 			"import": "./dist/hub/daemon/entry.js"
-		},
-		"./cloud": {
-			"types": "./dist/cloud/index.d.ts",
-			"import": "./dist/cloud/index.js"
 		}
 	},
 	"scripts": {

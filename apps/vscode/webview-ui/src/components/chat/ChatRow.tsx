@@ -37,7 +37,6 @@ import { useSize } from "react-use"
 import { isOptionsAskActive } from "@/components/chat/chat-view/shared/buttonConfig"
 import { canRestoreWorkspaceFromMessage } from "@/components/chat/chat-view/utils/messageUtils"
 import { OptionsButtons } from "@/components/chat/OptionsButtons"
-import { CloudProvisioningRow } from "@/components/cloud/CloudProvisioningRow"
 import { WithCopyButton } from "@/components/common/CopyButton"
 import Thumbnails from "@/components/common/Thumbnails"
 import McpResponseDisplay from "@/components/mcp/chat-display/McpResponseDisplay"
@@ -160,12 +159,12 @@ export const ChatRowContent = memo(
 			showFeatureTips,
 			enableCheckpointsSetting: checkpointsSetting,
 			turnState,
-			currentCloudTask,
 		} = useExtensionState()
+	const currentCloudTask = undefined
 		// Cloud tasks edit files inside the sandbox: there is no local editor to
 		// preview in, so diffs render inline, and no local workspace to checkpoint.
-		const backgroundEditEnabled = backgroundEditSetting || !!currentCloudTask
-		const enableCheckpointsSetting = checkpointsSetting && !currentCloudTask
+		const backgroundEditEnabled = backgroundEditSetting
+		const enableCheckpointsSetting = checkpointsSetting
 		const [quoteButtonState, setQuoteButtonState] = useState<QuoteButtonState>({
 			visible: false,
 			top: 0,
@@ -425,7 +424,7 @@ export const ChatRowContent = memo(
 							</div>
 							{backgroundEditEnabled && tool.path && (tool.diff || tool.content) ? (
 								<DiffEditRow
-									canOpenFile={!currentCloudTask}
+									canOpenFile={true}
 									isLoading={message.partial}
 									patch={tool.diff || tool.content!}
 									path={tool.path}
@@ -471,7 +470,7 @@ export const ChatRowContent = memo(
 							</div>
 							{backgroundEditEnabled && tool.path && tool.content ? (
 								<DiffEditRow
-									canOpenFile={!currentCloudTask}
+									canOpenFile={true}
 									patch={tool.content}
 									path={tool.path}
 									startLineNumbers={tool.startLineNumbers}
@@ -923,13 +922,13 @@ export const ChatRowContent = memo(
 						return (
 							<UserMessage
 								canRestoreWorkspace={
-									!currentCloudTask && canRestoreWorkspaceFromMessage(clineMessages, message.ts)
+									canRestoreWorkspaceFromMessage(clineMessages, message.ts)
 								}
 								files={message.files}
 								// Edit-and-regenerate rebuilds the conversation as a local session, which
 								// a cloud task cannot use; without a timestamp the row is read-only.
 								images={message.images}
-								messageTs={currentCloudTask ? undefined : message.ts}
+								messageTs={message.ts}
 								sendMessageFromChatRow={sendMessageFromChatRow}
 								text={message.text}
 							/>
@@ -1043,8 +1042,7 @@ export const ChatRowContent = memo(
 						)
 					case "compaction":
 						return <CompactionRow message={message} />
-					case "cloud_provisioning":
-						return <CloudProvisioningRow active={lastModifiedMessage?.ts === message.ts} message={message} />
+
 					default:
 						return (
 							<div>
@@ -1059,10 +1057,10 @@ export const ChatRowContent = memo(
 								</div>
 							</div>
 						)
-				}
-			case "ask":
-				switch (message.ask) {
-					case "mistake_limit_reached":
+					}
+				case "ask":
+					switch (message.ask) {
+						case "mistake_limit_reached":
 						return (
 							<ErrorRow
 								errorType="mistake_limit_reached"

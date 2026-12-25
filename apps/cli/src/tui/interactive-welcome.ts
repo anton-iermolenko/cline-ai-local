@@ -1,11 +1,8 @@
 import {
 	getFileIndex,
-	type ProviderSettings,
 	type UserInstructionConfigService,
 } from "@cline/core";
 import { byLengthAsc, Fzf, type FzfResultItem } from "fzf";
-import type { Config } from "../utils/types";
-import { formatClineCredits, loadClineAccountSnapshot } from "./cline-account";
 
 export interface InteractiveSlashCommand {
 	name: string;
@@ -167,25 +164,3 @@ export async function searchWorkspaceFilesForMention(input: {
 	return rankMentionPaths(index, input.query, limit);
 }
 
-export async function resolveClineWelcomeLine(input: {
-	config: Config;
-	clineApiBaseUrl?: string;
-	clineProviderSettings?: ProviderSettings;
-}): Promise<string | undefined> {
-	if (input.config.providerId !== "cline") {
-		return undefined;
-	}
-	try {
-		const snapshot = await loadClineAccountSnapshot(input);
-		const parts = [
-			snapshot.user.email,
-			`Credits: ${formatClineCredits(snapshot.displayedBalance)}`,
-		];
-		if (snapshot.activeOrganization?.name.trim()) {
-			parts.push(snapshot.activeOrganization.name);
-		}
-		return parts.join(" | ");
-	} catch {
-		return undefined;
-	}
-}

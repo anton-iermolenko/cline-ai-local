@@ -13,11 +13,10 @@ import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useProviderConfig } from "@/hooks/useProviderConfig"
 import { useProviderModels } from "@/hooks/useProviderModels"
 import { cn } from "@/lib/utils"
-import { AccountServiceClient, StateServiceClient, UiServiceClient } from "@/services/grpc-client"
+import { StateServiceClient, UiServiceClient } from "@/services/grpc-client"
 import ApiConfigurationSection from "../settings/sections/ApiConfigurationSection"
 import { useApiConfigurationHandlers } from "../settings/utils/useApiConfigurationHandlers"
 import WelcomeView from "../welcome/WelcomeView"
-import { setPendingClinePassSubscribe } from "./clinePassSubscribe"
 import {
 	CLINEPASS_GROUP,
 	getCapabilities,
@@ -507,20 +506,6 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 				}
 			}, 10_000)
 
-			await AccountServiceClient.accountLoginClicked({})
-				.catch((error) => {
-					console.error("Failed to log in during onboarding:", error)
-				})
-				.finally(() => {
-					if (loginAttemptIdRef.current !== loginAttemptId) {
-						return
-					}
-					if (loginLoadingTimeoutRef.current) {
-						clearTimeout(loginLoadingTimeoutRef.current)
-						loginLoadingTimeoutRef.current = null
-					}
-				})
-
 			// Save the selection but stay on the "Almost there!" step — the host
 			// completes the welcome view once the browser sign-in succeeds.
 			await finishOnboarding(updateModelId, step, false)
@@ -536,12 +521,10 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 				case "signup":
 					// ClinePass: record the intent so App opens the subscription page once auth
 					// completes (App outlives this view, which unmounts on auth). Login flow unchanged.
-					setPendingClinePassSubscribe(userType === NEW_USER_TYPE.CLINE_PASS)
 					setStepNumber(stepNumber + 1)
 					await loginAndFinishOnboarding(true, stepNumber + 1)
 					break
 				case "signin":
-					setPendingClinePassSubscribe(false)
 					await loginAndFinishOnboarding(true, stepNumber)
 					break
 				case "next":
@@ -549,7 +532,6 @@ const OnboardingViewContent = ({ onboardingModels }: { onboardingModels: Onboard
 					break
 				case "back":
 					// Abandon any pending ClinePass subscription redirect when the user goes back.
-					setPendingClinePassSubscribe(false)
 					setStepNumber(stepNumber - 1)
 					break
 				case "done":

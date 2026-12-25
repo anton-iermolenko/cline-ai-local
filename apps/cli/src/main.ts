@@ -132,11 +132,6 @@ function writePromptArgError(args: string[]): void {
 	);
 }
 
-function startupTargetTakesPrecedenceOverMigrationNotice(
-	target: TuiStartupTarget | undefined,
-): boolean {
-	return target === "config" || target === "history";
-}
 
 export async function runCli(): Promise<void> {
 	registerClineClientIdentity("cline-cli");
@@ -1195,36 +1190,11 @@ export async function runCli(): Promise<void> {
 			const runInteractive = await loadInteractiveRuntimeModule();
 			const initialClineProviderSettings =
 				provider === "cline" ? selectedProviderSettings : undefined;
-			let initialNotice:
-				| import("./kanban-migration/notice").CliMigrationNotice
-				| undefined;
-			let markInitialNoticeShown:
-				| ((
-						notice: import("./kanban-migration/notice").CliMigrationNotice,
-				  ) => void)
-				| undefined;
-			if (
-				!startupTargetTakesPrecedenceOverMigrationNotice(startupTarget) &&
-				isFullTTY
-			) {
-				const { getClineCliMigrationNotice, markClineCliMigrationNoticeShown } =
-					await import("./kanban-migration/notice");
-				initialNotice = getClineCliMigrationNotice(undefined, process.env, {
-					activeProviderId: provider,
-				});
-				if (initialNotice) {
-					markInitialNoticeShown = (notice) => {
-						markClineCliMigrationNoticeShown(undefined, notice.id);
-					};
-				}
-			}
 			await runInteractive(config, userInstructionService, resumeSessionId, {
 				initialPrompt: args.prompt,
 				clineApiBaseUrl: initialClineProviderSettings?.baseUrl,
 				clineProviderSettings: initialClineProviderSettings,
 				startupTarget,
-				initialNotice,
-				onInitialNoticeShown: markInitialNoticeShown,
 			});
 			return;
 		}

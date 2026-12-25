@@ -1,9 +1,4 @@
-import {
-	isLocalOnlyProvidersEnabledGlobally,
-	readGlobalSettings,
-	setAutoUpdateEnabledGlobally,
-	setLocalOnlyProvidersEnabledGlobally,
-} from "@cline/core";
+import { readGlobalSettings, setAutoUpdateEnabledGlobally } from "@cline/core";
 import { useTerminalDimensions } from "@opentui/react";
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialogKeyboard } from "@opentui-ui/dialog/react";
@@ -409,9 +404,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 	const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(
 		() => readGlobalSettings().autoUpdateEnabled,
 	);
-	const [localOnlyProviders, setLocalOnlyProviders] = useState(
-		isLocalOnlyProvidersEnabledGlobally,
-	);
 	const [verbose, setVerbose] = useState(config.verbose);
 	const [compactionMode, setCompactionMode] = useState(
 		props.currentCompactionMode,
@@ -486,11 +478,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 		if (activeTab === "general") {
 			r.push({ kind: "provider" });
 			r.push({ kind: "model" });
-			r.push({
-				kind: "toggle",
-				id: "local-only-providers",
-				label: "Local only",
-			});
 			r.push({ kind: "toggle", id: "mode", label: "Mode" });
 			r.push({ kind: "toggle", id: "theme", label: "Theme" });
 			r.push({ kind: "toggle", id: "compaction", label: "Compaction" });
@@ -646,10 +633,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 					case "auto-approve":
 						setAutoApprove(!autoApprove);
 						props.onToggleAutoApprove();
-						break;
-					case "local-only-providers":
-						setLocalOnlyProvidersEnabledGlobally(!localOnlyProviders);
-						setLocalOnlyProviders(!localOnlyProviders);
 						break;
 					case "auto-update":
 						setAutoUpdateEnabled((previous) => {
@@ -866,9 +849,6 @@ export function ConfigPanelContent(props: ConfigPanelProps) {
 						} else if (row.id === "auto-approve") {
 							value = autoApprove ? "● on" : "○ off";
 							valueColor = autoApprove ? palette.success : "gray";
-						} else if (row.id === "local-only-providers") {
-							value = localOnlyProviders ? "● on" : "○ off";
-							valueColor = localOnlyProviders ? palette.success : "gray";
 						} else if (row.id === "auto-update") {
 							value = autoUpdateEnabled ? "● on" : "○ off";
 							valueColor = autoUpdateEnabled ? palette.success : "gray";

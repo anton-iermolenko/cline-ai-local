@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { isLocalOnlyProvidersEnabledGlobally } from "@cline/core";
 import {
 	buildSlashCommandRegistry,
 	getInvokableUserSlashCommands,
@@ -49,19 +48,16 @@ export function useSlashCommands(input: {
 		};
 	}, [loadAdditionalSlashCommands, subscribeAdditionalSlashCommands]);
 
-	const localOnlyProviders = isLocalOnlyProvidersEnabledGlobally();
 	const registry = useMemo(() => {
 		return buildSlashCommandRegistry({
 			workflowSlashCommands,
 			additionalSlashCommands,
 			canFork,
-			localOnlyProviders,
-		});
+			});
 	}, [
 		workflowSlashCommands,
 		additionalSlashCommands,
 		canFork,
-		localOnlyProviders,
 	]);
 
 	const systemCommands = useMemo(

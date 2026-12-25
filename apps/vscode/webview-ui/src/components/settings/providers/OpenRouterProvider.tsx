@@ -4,7 +4,6 @@ import { VSCodeButton, VSCodeLink } from "@vscode/webview-ui-toolkit/react"
 import { useEffect, useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
 import { useProviderConfig } from "@/hooks/useProviderConfig"
-import { AccountServiceClient } from "@/services/grpc-client"
 import { useOpenRouterKeyInfo } from "../../ui/hooks/useOpenRouterKeyInfo"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import OpenRouterModelPicker from "../OpenRouterModelPicker"
@@ -94,7 +93,7 @@ export const OpenRouterProvider = ({ showModelOptions, isPopup, currentMode }: O
 						appearance="secondary"
 						onClick={async () => {
 							try {
-								await AccountServiceClient.openrouterAuthClicked(EmptyRequest.create())
+								console.warn("Provider sign-in is unavailable")
 							} catch (error) {
 								console.error("Failed to open OpenRouter auth:", error)
 							}

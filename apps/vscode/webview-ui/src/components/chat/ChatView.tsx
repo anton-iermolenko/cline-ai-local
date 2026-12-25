@@ -58,10 +58,10 @@ const ChatView = ({ isHidden, showAnnouncement, hideAnnouncement, showHistoryVie
 		checkpointRestoreInput,
 		queuedPrompts,
 		turnState,
-		cloudSessionsEnabled,
-		cloudTaskTarget,
-		currentCloudTask,
 	} = useExtensionState()
+	const cloudSessionsEnabled = false
+	const cloudTaskTarget = undefined as { target?: string } | undefined
+	const currentCloudTask = undefined
 	const isProdHostedApp = userInfo?.apiBaseUrl === "https://app.cline.bot"
 	const shouldShowQuickWins = isProdHostedApp && (!taskHistory || taskHistory.length < QUICK_WINS_HISTORY_THRESHOLD)
 

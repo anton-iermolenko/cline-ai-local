@@ -1,7 +1,6 @@
 import {
 	fetchClineRecommendedModels,
 	getProviderConfigFields,
-	isLocalOnlyProvidersEnabledGlobally,
 	Llms,
 	ProviderSettingsManager,
 	refreshProviderModelsFromSource,
@@ -26,7 +25,6 @@ import {
 import type { Config } from "../../utils/types";
 import { withLoadingDialog } from "../components/dialogs/loading-dialog";
 import {
-	ClinePassSubscriptionContent,
 	type ExistingProviderOption,
 	LocalCliStatusContent,
 	OAuthApiKeyInputContent,
@@ -135,37 +133,14 @@ async function fetchOpenAiCompatibleModelIds(
 	}
 }
 
-function providerToExistingProviderOptions(input: {
+
+function providerToExistingProviderOptions(_input: {
 	providerId: string;
 	providerName: string;
 	dialog: DialogActions;
 	termHeight: number;
 }): ExistingProviderOption[] {
-	if (
-		input.providerId !== "cline-pass" ||
-		isLocalOnlyProvidersEnabledGlobally()
-	) {
-		return [];
-	}
-
-	return [
-		{
-			value: "open_subscription_page",
-			label: "Manage subscription & see usage",
-			onSelect: async () => {
-				await input.dialog.choice<boolean>({
-					style: { maxHeight: input.termHeight - 2 },
-					closeOnEscape: false,
-					content: (ctx: ChoiceContext<boolean>) => (
-						<ClinePassSubscriptionContent
-							{...ctx}
-							providerName={input.providerName}
-						/>
-					),
-				});
-			},
-		},
-	];
+	return [];
 }
 
 async function runProviderChange(

@@ -21,12 +21,9 @@ import {
 	type SessionHistoryRecord,
 	type UserInstructionConfigService,
 } from "@cline/core"
-import { loadCloudModels } from "@cline/core/cloud"
 import { formatDisplayUserInput, isLocalHostingProvider } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import type { ChatContent } from "@shared/ChatContent"
-import { CLINE_ACCOUNT_AUTH_ERROR_MESSAGE } from "@shared/ClineAccount"
-import { CLOUD_CREATION_UNCONFIRMED_ERROR_CODE, CLOUD_SESSION_MODE, isCloudSessionId } from "@shared/cloud/cloud-sessions"
 import { mentionRegexGlobal } from "@shared/context-mentions"
 import type { ClineApiReqInfo, ClineMessage, ExtensionState } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
@@ -42,10 +39,7 @@ import { WorkspaceRootManager } from "@/core/workspace/WorkspaceRootManager"
 import { HostProvider } from "@/hosts/host-provider"
 import { VscodeTerminalManager } from "@/hosts/vscode/terminal/VscodeTerminalManager"
 import { ExtensionRegistryInfo } from "@/registry"
-import { OcaAuthService } from "@/services/auth/oca/OcaAuthService"
 import { UrlContentFetcher } from "@/services/browser/UrlContentFetcher"
-import { CloudSessionsService } from "@/services/cloud/CloudSessionsService"
-import { isCloudSessionsFeatureAvailable, isCloudSessionsFeatureEnabled } from "@/services/cloud/cloudSessionsFeature"
 import { McpHub } from "@/services/mcp/McpHub"
 import type { ClineExtensionContext } from "@/shared/cline"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
@@ -55,8 +49,7 @@ import { Logger } from "@/shared/services/Logger"
 import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
 import { isClineManagedProvider } from "@/shared/utils/cline"
 import { arePathsEqual, getDesktopDir } from "@/utils/path"
-import { ClineAccountService } from "./account-service"
-import { AuthService, LogoutReason } from "./auth-service"
+const CLINE_ACCOUNT_AUTH_ERROR_MESSAGE = "Authentication required"
 import { BUILTIN_SLASH_COMMANDS } from "./builtin-slash-commands"
 import { buildStartSessionInput, createHistoryItemFromSession } from "./cline-session-factory"
 import { MessageTranslatorState, reshapeErrorForWebview } from "./message-translator"
@@ -71,8 +64,6 @@ import {
 	getCheckpointRunCountForMessage,
 	isVisibleCheckpointUserMessage,
 } from "./sdk-checkpoints"
-import { type CloudTaskInput, SdkCloudSessionCoordinator } from "./sdk-cloud-session-coordinator"
-import { SdkCloudTaskTarget } from "./sdk-cloud-task-target"
 import { SdkCompactionCoordinator } from "./sdk-compaction-coordinator"
 import { SdkDiffEditCoordinator } from "./sdk-diff-edit-coordinator"
 import { SdkFollowupCoordinator } from "./sdk-followup-coordinator"
@@ -171,8 +162,6 @@ interface StartRetry {
 	task: TaskProxy
 	prompt: string
 	images?: string[]
-	/** Set for a cloud start; the retry runs on the same repository and branch. */
-	cloudTarget?: CloudTarget
 	/**
 	 * The error was shown on a task that already had a conversation, such as
 	 * a failed edit or checkpoint restore, rather than on a new task that
@@ -181,11 +170,6 @@ interface StartRetry {
 	hasConversation: boolean
 }
 
-/** Where a cloud task runs; the composer submits it and a retry reuses it. */
-interface CloudTarget {
-	repoUrl: string
-	branch?: string
-}
 
 // ---------------------------------------------------------------------------
 // Controller
@@ -211,9 +195,6 @@ export class Controller {
 	private taskStart: SdkTaskStartCoordinator
 	private compaction: SdkCompactionCoordinator
 	private sessionEvents: SdkSessionEventCoordinator
-	private cloud!: SdkCloudSessionCoordinator
-	readonly cloudSessions: CloudSessionsService
-	readonly cloudTaskTarget: SdkCloudTaskTarget
 	private sessionHistory: SdkSessionHistoryLoader
 	private readonly providerConfigStore: ProviderConfigStore
 	private readonly providerCatalog: ProviderCatalog
@@ -231,9 +212,6 @@ export class Controller {
 	task?: TaskProxy
 
 	mcpHub: McpHub
-	accountService: ClineAccountService
-	authService: AuthService
-	ocaAuthService: OcaAuthService
 	readonly stateManager: StateManager
 
 	// Lazy terminal manager for foreground (VS Code terminal) command execution.
@@ -321,9 +299,6 @@ export class Controller {
 		)
 
 		// Initialize SDK-backed auth and account services.
-		this.authService = AuthService.getInstance(this)
-		this.ocaAuthService = OcaAuthService.initialize(this)
-		this.accountService = ClineAccountService.getInstance()
 
 		// Initialize message translator state. The mode getter styles the inferred turn-final
 		// completion row (plan → yellow plan box, act → green completion box).
@@ -485,13 +460,6 @@ export class Controller {
 			// History rendering mints ids from the shared authority so regenerated history ids
 			// never overlap live-session ids.
 			getMinter: () => this.messageTranslatorState.getMinter(),
-			// Resolved lazily: the cloud coordinator is constructed after the task coordinators it depends on.
-			cloud: {
-				isCloudSessionId: (id) => this.cloud.isCloudSessionId(id),
-				list: () => this.cloud.listHistoryRecords(),
-				find: (id) => this.cloud.findHistoryRecord(id),
-				delete: (id) => this.cloud.deleteSession(id),
-			},
 		})
 		this.mode = new SdkModeCoordinator({
 			stateManager: this.stateManager,
@@ -633,70 +601,6 @@ export class Controller {
 			emitClineAuthError: (_task) => this.emitClineAuthError(),
 			postStateToWebview: () => this.postStateToWebview(),
 		})
-		this.cloudSessions = new CloudSessionsService({
-			getAuthToken: () => this.authService.getAuthToken(),
-			getActiveOrganizationId: () => this.authService.getActiveOrganizationId(),
-		})
-		const getAccountScope = () => {
-			const userId = this.authService.getInfo().user?.uid
-			return userId ? `${userId}:${this.authService.getActiveOrganizationId() ?? ""}` : undefined
-		}
-		this.cloudTaskTarget = new SdkCloudTaskTarget({
-			cloudSessions: this.cloudSessions,
-			stateManager: this.stateManager,
-			getAccountScope,
-			getWorkspaceRoot: () => this.lastKnownWorkspaceRoot,
-			postStateToWebview: () => this.postStateToWebview(),
-		})
-		this.cloud = new SdkCloudSessionCoordinator({
-			cloudSessions: this.cloudSessions,
-			stateManager: this.stateManager,
-			sessions: this.sessions,
-			sessionConfigBuilder: this.sessionConfigBuilder,
-			messages: this.messages,
-			getMinter: () => this.messageTranslatorState.getMinter(),
-			getTask: () => this.task,
-			setTask: (task) => {
-				this.task = task
-			},
-			onAskResponse: (text, images, files) => this.askResponse(text, images, files),
-			onCancelTask: () => this.cancelTask(),
-			clearTask: async () => {
-				this.pendingStartRetry = undefined
-				return this.taskControl.clearTask()
-			},
-			onStartFailed: (task, input) => this.offerCloudStartRetry(task, input),
-			claimTaskViewGeneration: () => this.taskControl.claimTaskViewGeneration(),
-			requestToolApproval: (request) => this.interactions.handleRequestToolApproval(request),
-			getAuthToken: () => this.authService.getAuthToken(),
-			isSignedIn: () => !!this.authService.getInfo().user?.uid,
-			isEnabled: () => isCloudSessionsFeatureEnabled(),
-			resetMessageTranslator: () => this.resetMessageTranslatorAndFence(),
-			setTurnPhase: (phase, anchorTs) => this.turnStateTracker.set(phase, anchorTs),
-			clearTurnOutcome: () => this.messageTranslatorState.clearTurnOutcome(),
-			postStateToWebview: () => this.postStateToWebview(),
-			showChatView: async () => {
-				const { sendChatButtonClickedEvent } = await import("@core/controller/ui/subscribeToChatButtonClicked")
-				await sendChatButtonClickedEvent()
-			},
-			invalidateHistoryCache: () => this.taskHistory.invalidateCache(),
-			resolveContextMentions: (text) => this.resolveContextMentions(text),
-
-			pendingStartsDir: path.join(resolveDataDirFromEnv(), "cloud-pending-starts"),
-			getAccountScope,
-			loadCloudModels: () =>
-				loadCloudModels(ClineEnv.config().apiBaseUrl, {
-					isOrganizationSession: !!this.authService.getActiveOrganizationId(),
-					fetchImpl: fetch,
-				}),
-			// ClinePass bills the personal account; organization cloud sessions don't get it.
-			checkClinePassSubscription: async () =>
-				this.authService.getActiveOrganizationId() ? false : this.accountService.fetchClinePassSubscribedRPC(),
-		})
-		// Every account change, whichever path requests it, tears down the
-		// previous account's cloud task and connections first and holds cloud
-		// reads until the change has settled.
-		this.accountService.onAccountChange((change) => this.cloud.reset(change))
 		this.compaction = new SdkCompactionCoordinator({
 			stateManager: this.stateManager,
 			sessions: this.sessions,
@@ -736,24 +640,6 @@ export class Controller {
 		// Register the bridge as a session event listener
 		this.onSessionEvent(this.grpcBridge.createListener())
 
-		// Restore auth state from secrets on startup, then start the remote
-		// config polling timer (enterprise policy enforcement). The timer must
-		// start after auth is restored so remote config can identify the user's
-		// organization and apply org-level policies.
-		this.authService
-			.restoreRefreshTokenAndRetrieveAuthInfo()
-			.then(async () => {
-				try {
-					await this.refreshRemoteConfig()
-				} catch (err) {
-					Logger.error("[SdkController] Initial remote config refresh failed:", err)
-				}
-			})
-			.catch((err) => {
-				Logger.error("[SdkController] Failed to restore auth state:", err)
-			})
-			.finally(() => {
-			})
 
 		Logger.log("[SdkController] Initialized with SDK adapter layer + gRPC bridge + auth services")
 	}
@@ -884,7 +770,6 @@ export class Controller {
 		this.mcpHub?.clearToolListChangeCallback()
 		await this.diffEdits.discardAllPreviews("controller dispose")
 		await this.clearTask()
-		await this.cloud.dispose()
 		await this.sessions.dispose("SdkController.dispose")
 		await this.taskHistory.dispose()
 		this.mcpHub?.dispose?.()
@@ -1155,16 +1040,6 @@ export class Controller {
 		return modelId && modelId !== "unknown" ? modelId : undefined
 	}
 
-	/** A cloud start failed before it had a session; the footer's Retry runs the same input again. */
-	private offerCloudStartRetry(task: TaskProxy, input: CloudTaskInput): void {
-		this.pendingStartRetry = {
-			task,
-			prompt: input.prompt,
-			images: input.images,
-			cloudTarget: { repoUrl: input.repoUrl, branch: input.branch },
-			hasConversation: false,
-		}
-	}
 
 	/**
 	 * Emit a proper auth error for the 'cline' provider when the user is not
@@ -1315,23 +1190,7 @@ export class Controller {
 		files?: string[],
 		historyItem?: HistoryItem,
 		taskSettings?: Partial<Settings>,
-		cloudTarget?: CloudTarget,
 	): Promise<string | undefined> {
-		if (cloudTarget) {
-			// Register the cloud start before the first await so a Cancel that
-			// arrives while remote config is still loading finds it and stops it.
-			// The coordinator moves the turn phase to streaming only once the
-			// start is still current and its task view is installed.
-			const startCloudTask = this.cloud.beginCloudTask({
-				prompt: prompt ?? "",
-				images,
-				repoUrl: cloudTarget.repoUrl,
-				branch: cloudTarget.branch,
-			})
-			await this.waitForInitialRemoteConfig()
-			this.pendingStartRetry = undefined
-			return startCloudTask()
-		}
 		await this.waitForInitialRemoteConfig()
 		// A new task is starting — the agent is about to stream.
 		this.turnStateTracker.set("streaming")
@@ -1346,9 +1205,6 @@ export class Controller {
 	 * saved local mode is Plan.
 	 */
 	private getDisplayedTaskMode(): Mode {
-		if (this.task && isCloudSessionId(this.task.taskId)) {
-			return CLOUD_SESSION_MODE
-		}
 		return this.stateManager.getGlobalSettingsKey("mode") === "plan" ? "plan" : "act"
 	}
 
@@ -1363,12 +1219,6 @@ export class Controller {
 		// Fence first: mark resumable and invalidate provisioning before any abort await,
 		// so straggler work cannot restore the cancelled turn's streaming state.
 		this.turnStateTracker.set("resumable")
-		if (this.cloud.cancelPendingStartFor(this.task)) {
-			// The sandbox never started and its record is being deleted, so there is
-			// nothing to resume: return to the home view instead of offering Resume Task.
-			await this.clearTask()
-			return
-		}
 		await this.taskControl.cancelTask()
 	}
 
@@ -1427,9 +1277,6 @@ export class Controller {
 		this.pendingStartRetry = undefined
 		// No active task — UI returns to idle (input enabled, no buttons/thinking).
 		this.turnStateTracker.set("idle")
-		// A cloud task still provisioning has no SDK session for taskControl to end;
-		// stop it here so it cannot re-install its view after the user left.
-		this.cloud.cancelPendingStart()
 		await this.taskControl.clearTask()
 		await this.postStateToWebview()
 	}
@@ -1463,7 +1310,6 @@ export class Controller {
 					files,
 					undefined,
 					undefined,
-					retry.cloudTarget,
 				)
 				return
 			}
@@ -1477,46 +1323,11 @@ export class Controller {
 					files,
 					undefined,
 					undefined,
-					retry.cloudTarget,
 				)
 				return
 			}
 		}
 
-		if (this.task && this.cloud.isCloudSessionId(this.task.taskId) && !this.sessions.getActiveSession()) {
-			// No sandbox to send to: still provisioning (only reachable through the
-			// extension API, the composer is disabled), expired, or unconfirmed. Refusing the
-			// response is itself a turn outcome: the footer holds its Retry claim
-			// until the turn phase advances, so set the phase even though it does
-			// not change.
-			const provisioning = this.cloud.getCurrentTaskInfo()?.status === "provisioning"
-			const anchorTs = this.turnStateTracker.get().anchorTs
-			const anchor = this.task.messageStateHandler.getClineMessages().find((message) => message.ts === anchorTs)
-			const anchoredError =
-				anchor?.type === "ask" && anchor.ask === "api_req_failed" ? ClineError.parse(anchor.text) : undefined
-			const guidance =
-				anchoredError?._error.code === CLOUD_CREATION_UNCONFIRMED_ERROR_CODE ? anchoredError.message : undefined
-			this.messages.appendAndEmit(
-				[
-					{
-						ts: Math.max(Date.now(), (anchorTs ?? 0) + 1),
-						type: "say",
-						say: "error",
-						text:
-							guidance ??
-							(provisioning
-								? "The cloud sandbox is still starting. Send your message again once it is running."
-								: "This cloud session is no longer running. Start a new cloud task to continue."),
-						partial: false,
-					},
-				],
-				{ type: "status", payload: { sessionId: this.task.taskId, status: "error" } },
-			)
-			if (guidance) this.turnStateTracker.set("error", anchorTs)
-			else this.turnStateTracker.set("error")
-			await this.postStateToWebview()
-			return
-		}
 
 		const turnStateBefore = this.turnStateTracker.get()
 
@@ -1567,13 +1378,6 @@ export class Controller {
 		if (!currentTask) {
 			throw new Error("No active task to edit")
 		}
-		// The rebuilt conversation below is a local session on this machine's
-		// workspace. A cloud task's transcript lives in its sandbox, so rebuilding
-		// it here would silently move the task out of the cloud.
-		if (isCloudSessionId(currentTask.taskId)) {
-			throw new Error("Editing an earlier message is not available for cloud tasks yet.")
-		}
-
 		const clineMessages = currentTask.messageStateHandler.getClineMessages()
 		const targetIndex = clineMessages.findIndex((message) => message.ts === input.messageTs)
 		if (targetIndex === -1) {
@@ -1985,9 +1789,7 @@ export class Controller {
 	 * replace it.
 	 */
 	async showTaskWithId(taskId: string): Promise<TaskResponse> {
-		const historyItem = this.cloud.isCloudSessionId(taskId)
-			? await this.cloud.openCloudTask(taskId)
-			: await this.taskControl.showTaskWithId(taskId)
+		const historyItem = await this.taskControl.showTaskWithId(taskId)
 		if (!historyItem) {
 			throw new Error(`Task not found in history: ${taskId}`)
 		}
@@ -2002,30 +1804,6 @@ export class Controller {
 
 	// ---- Auth callbacks ----
 
-	async handleSignOut(): Promise<void> {
-		const sessionProviderId = this.getSessionProviderId() ?? this.getActiveProviderId()
-		await this.taskControl.cancelClineTaskOnSignOut(isClineManagedProvider(sessionProviderId))
-		if (this.task && this.cloud.isCloudSessionId(this.task.taskId)) {
-			await this.clearTask()
-		}
-		await this.cloud.reset(() => this.authService.handleDeauth(LogoutReason.USER_INITIATED))
-		await this.postStateToWebview()
-	}
-
-	async handleOcaSignOut(): Promise<void> {
-		await this.ocaAuthService.handleDeauth(LogoutReason.USER_INITIATED)
-		await this.postStateToWebview()
-	}
-
-	async handleAuthCallback(customToken: string, provider: string | null = null): Promise<void> {
-		await this.authService.handleAuthCallback(customToken, provider ?? "cline")
-		await this.postStateToWebview()
-	}
-
-	async handleOcaAuthCallback(code: string, state: string): Promise<void> {
-		await this.ocaAuthService.handleAuthCallback(code, state)
-		await this.postStateToWebview()
-	}
 
 	// ---- Provider auth callbacks ----
 
@@ -2041,26 +1819,11 @@ export class Controller {
 		this.providerConfigStore.write(providerId, { apiKey })
 	}
 
-	async handleOpenRouterCallback(code: string): Promise<void> {
-		await this.authService.handleOpenRouterCallback(code)
-		this.persistProviderApiKeyFromState("openrouter")
-		await this.postStateToWebview()
-	}
 
-	async handleRequestyCallback(code: string): Promise<void> {
-		await this.authService.handleRequestyCallback(code)
-		this.persistProviderApiKeyFromState("requesty")
-		await this.postStateToWebview()
-	}
 
-	async handleHicapCallback(code: string): Promise<void> {
-		await this.authService.handleHicapCallback(code)
-		this.persistProviderApiKeyFromState("hicap")
-		await this.postStateToWebview()
-	}
 
 	async getTaskHistory(request: GetTaskHistoryRequest): Promise<TaskHistoryArray> {
-		const { favoritesOnly, currentWorkspaceOnly, searchQuery, sortBy, cloudOnly } = request
+		const { favoritesOnly, currentWorkspaceOnly, searchQuery, sortBy } = request
 		const limit = request.limit > 0 ? Math.min(request.limit, 100) : 50
 		const offset = request.offset > 0 ? request.offset : 0
 		const workspacePath = currentWorkspaceOnly ? await this.getWorkspaceRoot() : undefined
@@ -2068,7 +1831,7 @@ export class Controller {
 		// filtering: a page cut from the merged list first can hold none of them
 		// while cloud tasks exist further down. Other filters keep the cheaper
 		// pre-filter pagination the local-only history has always used.
-		const paginateAfterFilter = !!cloudOnly
+		const paginateAfterFilter = false
 		const sessionHistory = await this.taskHistory.listHistory(
 			paginateAfterFilter ? { hydrate: false } : { hydrate: false, limit: limit + 1, offset },
 		)
@@ -2087,9 +1850,6 @@ export class Controller {
 				return false
 			}
 
-			if (cloudOnly && metadataString(item.metadata, "executionTarget") !== "cloud") {
-				return false
-			}
 
 			if (currentWorkspaceOnly && workspacePath) {
 				const sessionWorkspacePath = item.cwd ?? item.workspaceRoot
@@ -2159,11 +1919,6 @@ export class Controller {
 				isLegacy:
 					metadataBoolean(metadata, "legacyTask") === true ||
 					metadataBoolean(metadata, "migratedFromLegacyTask") === true,
-				executionTarget: metadataString(metadata, "executionTarget") ?? "",
-				cloudStatus: metadataString(metadata, "cloudStatus") ?? "",
-				cloudRepoUrl: metadataString(metadata, "repoUrl") ?? "",
-				cloudBranch: metadataString(metadata, "branch") ?? "",
-				cloudUsageAvailable: metadataBoolean(metadata, "usageAvailable") ?? false,
 			}
 		})
 
@@ -2172,8 +1927,7 @@ export class Controller {
 				.getClineMessages()
 				.find((message) => message.type === "say" && message.say === "task" && message.text)
 			const matchesSearch = !searchQuery || taskMessage?.text?.toLowerCase().includes(searchQuery.toLowerCase())
-			const currentCloudTask = this.cloud.getCurrentTaskInfo()
-			if (taskMessage?.text && matchesSearch && (!cloudOnly || currentCloudTask)) {
+			if (taskMessage?.text && matchesSearch) {
 				tasks.unshift({
 					id: this.task.taskId,
 					task: formatDisplayUserInput(taskMessage.text),
@@ -2188,11 +1942,6 @@ export class Controller {
 					modelId: this.task.api?.getModel?.().id ?? "",
 					apiProvider: "",
 					isLegacy: false,
-					executionTarget: currentCloudTask ? "cloud" : "",
-					cloudStatus: currentCloudTask?.status ?? "",
-					cloudRepoUrl: currentCloudTask?.repoUrl ?? "",
-					cloudBranch: currentCloudTask?.branch ?? "",
-					cloudUsageAvailable: false,
 				})
 			}
 		}
@@ -2200,13 +1949,6 @@ export class Controller {
 		return TaskHistoryArray.create({ tasks: tasks.slice(0, limit), hasMore })
 	}
 
-	resolveCloudSessionStatuses(sessionIds: Iterable<string>) {
-		return this.cloud.resolveStatuses(sessionIds)
-	}
-
-	refreshClinePassSubscription(): Promise<void> {
-		return this.cloud.refreshClinePassSubscription()
-	}
 
 	invalidateTaskHistoryCache(): void {
 		this.taskHistory.invalidateCache()
@@ -2397,8 +2139,7 @@ export class Controller {
 					.getClineMessages()
 					.find((message) => message.type === "say" && message.say === "task" && message.text)
 				if (taskMessage?.text) {
-					const currentCloudTask = this.cloud.getCurrentTaskInfo()
-					mergedTaskHistoryById.set(snapshotTask.taskId, {
+							mergedTaskHistoryById.set(snapshotTask.taskId, {
 						id: snapshotTask.taskId,
 						ts: taskMessage.ts || Date.now(),
 						task: taskMessage.text,
@@ -2409,14 +2150,6 @@ export class Controller {
 						totalCost: 0,
 						modelId: snapshotTask.api?.getModel?.().id,
 						cwdOnTaskInitialization: await this.getWorkspaceRoot(),
-						...(currentCloudTask
-							? {
-									executionTarget: "cloud" as const,
-									cloudStatus: currentCloudTask.status,
-									cloudRepoUrl: currentCloudTask.repoUrl,
-									cloudBranch: currentCloudTask.branch,
-								}
-							: {}),
 					})
 				}
 			}
@@ -2455,7 +2188,6 @@ export class Controller {
 				}
 				throw new Error("Task changed while building webview state")
 			}
-			const currentCloudTask = this.cloud.getCurrentTaskInfo()
 			return {
 				...state,
 				currentTaskItem: snapshotTask?.taskId
@@ -2464,13 +2196,6 @@ export class Controller {
 				taskHistory: processedTaskHistory,
 				turnState: this.turnStateTracker.get(),
 				queuedPrompts,
-				cloudSessionsAvailable: isCloudSessionsFeatureAvailable(),
-				cloudSessionsEnabled: isCloudSessionsFeatureEnabled(),
-				cloudTaskTarget: isCloudSessionsFeatureEnabled() ? this.cloudTaskTarget.view() : undefined,
-				currentCloudTask,
-				cloudModelId: isCloudSessionsFeatureEnabled() || currentCloudTask ? this.cloud.getCloudModelId() : undefined,
-				nextCloudModelId: isCloudSessionsFeatureEnabled() || currentCloudTask ? this.cloud.nextCloudModelId() : undefined,
-				clinePassSubscribed: isCloudSessionsFeatureEnabled() ? this.cloud.clinePassSubscribed() : undefined,
 				stateVersion: minter.nextSeq(),
 				epoch: minter.epoch,
 			}

@@ -30,7 +30,9 @@ function isCompactionCommand(text: string): boolean {
  * Handles sending messages, button clicks, and task management
  */
 export function useMessageHandlers(messages: ClineMessage[], chatState: ChatState): MessageHandlers {
-	const { backgroundCommandRunning, turnState, cloudSessionsEnabled, cloudTaskTarget } = useExtensionState()
+	const { backgroundCommandRunning, turnState } = useExtensionState()
+	const cloudSessionsEnabled = false
+	const cloudTaskTarget = undefined as { target?: string; repoUrl?: string; branch?: string } | undefined
 	const {
 		setInputValue,
 		activeQuote,
@@ -436,8 +438,6 @@ export function useMessageHandlers(messages: ClineMessage[], chatState: ChatStat
 			setPendingUserMessage,
 			setPendingResponse,
 			chatState,
-			cloudSessionsEnabled,
-			cloudTaskTarget,
 		],
 	)
 

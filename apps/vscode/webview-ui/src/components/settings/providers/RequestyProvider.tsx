@@ -4,7 +4,6 @@ import { Mode } from "@shared/storage/types"
 import { VSCodeButton, VSCodeCheckbox } from "@vscode/webview-ui-toolkit/react"
 import { useState } from "react"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import { AccountServiceClient } from "@/services/grpc-client"
 import { ApiKeyField } from "../common/ApiKeyField"
 import { DebouncedTextField } from "../common/DebouncedTextField"
 import RequestyModelPicker from "../RequestyModelPicker"
@@ -43,15 +42,7 @@ export const RequestyProvider = ({ showModelOptions, isPopup, currentMode }: Req
 				<VSCodeButton
 					appearance="secondary"
 					onClick={async () => {
-						try {
-							await AccountServiceClient.requestyAuthClicked(
-								StringRequest.create({
-									value: apiConfiguration?.requestyBaseUrl || "",
-								}),
-							)
-						} catch (error) {
-							console.error("Failed to open Requesty auth:", error)
-						}
+						console.warn("Requesty sign-in is unavailable")
 					}}
 					style={{ margin: "5px 0 0 0" }}>
 					Get Requesty API Key

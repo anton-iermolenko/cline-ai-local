@@ -9,13 +9,8 @@ import {
 	resolveProviderConfig,
 	saveLocalProviderSettings,
 } from "@cline/core";
-import { isClineProvider } from "@cline/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isChatProviderModel } from "../../../utils/chat-models";
-import {
-	getCliSubscriptionUrl,
-	getIndividualPlanFeatures,
-} from "../../../utils/cline-pass-errors";
 import {
 	checkLocalCliInstalled,
 	getLocalCliInfo,
@@ -25,10 +20,6 @@ import {
 import open from "../../../utils/open";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
 import { listSelectableProviders } from "../../../utils/provider-catalog";
-import {
-	loadCurrentUserPlanFromProviderSettings,
-	loadIndividualSubscriptionPlansFromProviderSettings,
-} from "../../cline-account";
 import {
 	buildFeaturedModelEntries,
 	type ClineModelPickerEntry,
@@ -51,7 +42,6 @@ import { getProviderSection } from "../../utils/provider-sections";
 import {
 	isOnboardingOAuthProviderId,
 	type OnboardingOAuthProviderId,
-	runDeviceCodeAuthFlow,
 	runOAuthAuthFlow,
 } from "./auth";
 import { FIELD_ORDER } from "./fields";
@@ -176,14 +166,10 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	const [clinePassSubscriptionError, setClinePassSubscriptionError] =
 		useState("");
 	const [clinePassCurrentPlanName, setClinePassCurrentPlanName] = useState("");
-	const [clinePassPlanFeatures, setClinePassPlanFeatures] = useState<string[]>(
-		[],
-	);
 	const [clinePassSubscriptionSelected, setClinePassSubscriptionSelected] =
 		useState(0);
 	const [clinePassSubscriptionOpenStatus, setClinePassSubscriptionOpenStatus] =
 		useState("");
-	const clinePassSubscriptionUrl = useMemo(() => getCliSubscriptionUrl(), []);
 
 	const modelItems: SearchableItem[] = useMemo(
 		() =>
@@ -304,61 +290,13 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		[providerSettingsManager],
 	);
 
+	const clinePassSubscriptionUrl = "";
 	const refreshClinePassSubscriptionStatus = useCallback(() => {
-		setClinePassSubscriptionStatus("loading");
+		setClinePassSubscriptionStatus("unsubscribed");
 		setClinePassSubscriptionError("");
 		setClinePassCurrentPlanName("");
 		setClinePassSubscriptionOpenStatus("");
-
-		loadCurrentUserPlanFromProviderSettings({ providerSettingsManager })
-			.then(
-				(value) => ({ status: "fulfilled" as const, value }),
-				(reason) => ({ status: "rejected" as const, reason }),
-			)
-			.then((currentPlanResult) =>
-				loadIndividualSubscriptionPlansFromProviderSettings({
-					providerSettingsManager,
-				})
-					.then(
-						(value) => ({ status: "fulfilled" as const, value }),
-						(reason) => ({ status: "rejected" as const, reason }),
-					)
-					.then((availablePlansResult) => ({
-						availablePlansResult,
-						currentPlanResult,
-					})),
-			)
-			.then(({ currentPlanResult, availablePlansResult }) => {
-				if (availablePlansResult.status === "fulfilled") {
-					setClinePassPlanFeatures(
-						getIndividualPlanFeatures(availablePlansResult.value),
-					);
-				}
-
-				if (currentPlanResult.status === "rejected") {
-					const error = currentPlanResult.reason;
-					const message =
-						error instanceof Error ? error.message : String(error);
-					if (message.trim().toLowerCase() === "no plan found for user") {
-						setClinePassSubscriptionStatus("unsubscribed");
-						return;
-					}
-					setClinePassSubscriptionError(message);
-					setClinePassSubscriptionStatus("error");
-					return;
-				}
-
-				const plan = currentPlanResult.value?.plan;
-				if (plan) {
-					setClinePassCurrentPlanName(
-						plan.displayName || plan.name || plan.id || "ClinePass",
-					);
-					setClinePassSubscriptionStatus("subscribed");
-				} else {
-					setClinePassSubscriptionStatus("unsubscribed");
-				}
-			});
-	}, [providerSettingsManager]);
+	}, []);
 
 	const transitionToModelPicker = useCallback(
 		(providerId: string) => {
@@ -411,38 +349,9 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		authAbortRef.current = false;
 	}, []);
 
-	const startDeviceCodeFlow = useCallback(
-		(providerId: OnboardingOAuthProviderId) => {
-			deviceAbortRef.current = false;
-			setDeviceUserCode("");
-			setDeviceVerifyUrl("");
-			setDeviceError("");
-			setDeviceStatus("Requesting device code...");
-			setOauthProvider(providerId);
-			setStep("device_code");
-
-			runDeviceCodeAuthFlow({
-				providerId,
-				providerSettingsManager,
-				isAborted: () => deviceAbortRef.current,
-				setUserCode: setDeviceUserCode,
-				setVerifyUrl: setDeviceVerifyUrl,
-				setStatus: setDeviceStatus,
-				setError: setDeviceError,
-				onComplete: handleAuthComplete,
-
-			});
-		},
-		[providerSettingsManager, handleAuthComplete],
-	);
 
 	const startOAuthFlow = useCallback(
 		(providerId: OnboardingOAuthProviderId) => {
-			if (isClineProvider(providerId)) {
-				startDeviceCodeFlow(providerId);
-				return;
-			}
-
 			resetAuth();
 			setOauthProvider(providerId);
 			setStep("oauth_pending");
@@ -463,7 +372,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			providerSettingsManager,
 			resetAuth,
 			handleAuthComplete,
-			startDeviceCodeFlow,
 		],
 	);
 
@@ -834,7 +742,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		resetAuth,
 		refreshLocalCliStatus: recheckLocalCli,
 		startOAuthFlow,
-		startDeviceCodeFlow,
+		startDeviceCodeFlow: () => {},
 		selectProvider,
 		loadModelsForProvider,
 		saveClineModelSelection,
@@ -861,7 +769,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		clineEntries,
 		clineModelSelected,
 		clinePassCurrentPlanName,
-		clinePassPlanFeatures,
+		clinePassPlanFeatures: [] as string[],
 		clinePassSubscriptionError,
 		clinePassSubscriptionOpenStatus,
 		clinePassSubscriptionOptions: CLINE_PASS_SUBSCRIPTION_OPTIONS,

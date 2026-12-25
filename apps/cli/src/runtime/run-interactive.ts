@@ -9,16 +9,9 @@ import {
 	type UserInstructionConfigService,
 } from "@cline/core";
 import { formatModeSwitchNotice } from "@cline/shared";
-import type { CliMigrationNotice } from "../kanban-migration/notice";
 import { logCliError } from "../logging/errors";
 import { exportHistorySession } from "../session/history-export";
 import { deleteSession } from "../session/session";
-import {
-	loadClineAccountSnapshot,
-	loadIndividualSubscriptionPlans,
-	onProviderChange,
-	switchClineAccount,
-} from "../tui/cline-account";
 import type {
 	InteractiveConfigItem,
 	LoadInteractiveConfigDataOptions,
@@ -26,7 +19,6 @@ import type {
 import {
 	type InteractiveSlashCommand,
 	listInteractiveSlashCommands,
-	resolveClineWelcomeLine,
 } from "../tui/interactive-welcome";
 import { disableOpenTuiGraphicsProbe } from "../tui/opentui-env";
 import type { QueuedPromptItem, TuiStartupTarget } from "../tui/types";
@@ -114,10 +106,6 @@ export async function applyInteractiveModelChange(input: {
 }): Promise<void> {
 	const { config, providerSettingsManager, sessionRuntime } = input;
 	await sessionRuntime.ensureReady();
-	await onProviderChange({
-		config,
-		providerId: config.providerId,
-	});
 	const existing = providerSettingsManager.getProviderSettings(
 		config.providerId,
 	) ?? {
@@ -186,8 +174,6 @@ export async function runInteractive(
 		clineProviderSettings?: ProviderSettings;
 		startupTarget?: TuiStartupTarget;
 		initialPrompt?: string;
-		initialNotice?: CliMigrationNotice;
-		onInitialNoticeShown?: (notice: CliMigrationNotice) => void | Promise<void>;
 	},
 ): Promise<void> {
 	assertInteractivePreflight(config);
@@ -527,36 +513,11 @@ export async function runInteractive(
 		config,
 		startupTarget: options?.startupTarget,
 		initialPrompt: options?.initialPrompt,
-		initialNotice: options?.initialNotice,
-		onInitialNoticeShown: options?.onInitialNoticeShown,
 		loadDeferredInitialMessages,
 		initialRepoStatus,
 		workflowSlashCommands,
 		loadAdditionalSlashCommands,
 		subscribeAdditionalSlashCommands,
-		loadWelcomeLine: async () =>
-			await resolveClineWelcomeLine({
-				config,
-				clineApiBaseUrl: options?.clineApiBaseUrl,
-				clineProviderSettings: options?.clineProviderSettings,
-			}),
-		loadClineAccount: async () =>
-			await loadClineAccountSnapshot({
-				config,
-				clineApiBaseUrl: options?.clineApiBaseUrl,
-			}),
-		loadIndividualSubscriptionPlans: async () =>
-			await loadIndividualSubscriptionPlans({
-				config,
-				clineApiBaseUrl: options?.clineApiBaseUrl,
-				clineProviderSettings: options?.clineProviderSettings,
-			}),
-		switchClineAccount: async (organizationId) =>
-			await switchClineAccount({
-				config,
-				organizationId,
-				clineApiBaseUrl: options?.clineApiBaseUrl,
-			}),
 		loadConfigData: configDataLoader.loadConfigData,
 		onToggleConfigItem,
 		onDeleteConfigItem,
@@ -806,20 +767,6 @@ export async function runInteractive(
 		onSessionRestart: async () => {
 			await sessionRuntime.ensureReady();
 			await sessionRuntime.restartEmpty();
-		},
-		onAccountChange: async () => {
-			await sessionRuntime.ensureReady();
-			await loadClineAccountSnapshot({
-				config,
-				clineApiBaseUrl: options?.clineApiBaseUrl,
-			}).catch((error) => {
-				logCliError(
-					config.logger,
-					"Cline account refresh after account change failed",
-					{ error },
-				);
-			});
-			await sessionRuntime.restartWithCurrentMessages();
 		},
 		// resumeSession initializes the manager and starts the selected session
 		// directly. Ensuring a session first would mint an empty history entry

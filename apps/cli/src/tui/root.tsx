@@ -16,11 +16,6 @@ import {
 	useDialogState,
 } from "@opentui-ui/dialog/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-	CLINE_PASS_NOTICE_ID,
-	shouldSuppressClineCliMigrationNoticeForActiveProvider,
-} from "../kanban-migration/notice";
-import { MigrationNoticeContent } from "../kanban-migration/notice-dialog";
 import { readLocalModelProfiles } from "../utils/local-model-profiles";
 import {
 	isSameRepoStatus,
@@ -61,7 +56,6 @@ import { Toast, type ToastState, type ToastVariant } from "./components/toast";
 import { EventBridgeProvider } from "./contexts/event-bridge-context";
 import { SessionProvider, useSession } from "./contexts/session-context";
 import { ThemeProvider } from "./hooks/theme-provider";
-import { useAccountDialog } from "./hooks/use-account-dialog";
 import { useAgentEventHandlers } from "./hooks/use-agent-events";
 import { useAutocomplete } from "./hooks/use-autocomplete";
 import { useConfigPanel } from "./hooks/use-config-panel";
@@ -192,7 +186,6 @@ function App(props: TuiProps) {
 		(invocation: LocalSlashCommandInvocation) => void
 	>(() => {});
 	const transcriptScrollRef = useRef<TranscriptScrollHandle | null>(null);
-	const initialNoticeShownRef = useRef(false);
 	const editingQueuedPrompt = useMemo(
 		() =>
 			editingQueuedPromptId
@@ -311,15 +304,6 @@ function App(props: TuiProps) {
 		refocusTextarea: () => refocusTextareaRef.current(),
 	});
 
-	const openAccount = useAccountDialog({
-		dialog,
-		termHeight,
-		loadAccount: props.loadClineAccount,
-		switchAccount: props.switchClineAccount,
-		onAccountChange: props.onAccountChange,
-		openModelSelector,
-		refocusTextarea: () => refocusTextareaRef.current(),
-	});
 
 	const clearConversation = useCallback(async () => {
 		const shouldRestartSession = session.hasSubmitted;
@@ -555,36 +539,6 @@ function App(props: TuiProps) {
 		[props, showToast],
 	);
 
-	const notice = props.initialNotice;
-	const onInitialNoticeShown = props.onInitialNoticeShown;
-	const currentProviderId = props.config.providerId;
-	useEffect(() => {
-		if (!notice) return;
-		if (initialNoticeShownRef.current) return;
-		if (appView !== "home") return;
-		if (
-			notice.id === CLINE_PASS_NOTICE_ID &&
-			shouldSuppressClineCliMigrationNoticeForActiveProvider(currentProviderId)
-		) {
-			initialNoticeShownRef.current = true;
-			return;
-		}
-
-		initialNoticeShownRef.current = true;
-		const timeout = setTimeout(() => {
-			void dialog
-				.choice<boolean>({
-					content: (ctx: ChoiceContext<boolean>) => (
-						<MigrationNoticeContent {...ctx} notice={notice} />
-					),
-				})
-				.finally(() => {
-					Promise.resolve(onInitialNoticeShown?.(notice)).catch(() => {});
-					refocusTextareaRef.current();
-				});
-		}, 0);
-		return () => clearTimeout(timeout);
-	}, [appView, currentProviderId, dialog, notice, onInitialNoticeShown]);
 
 	const [hubBuildMismatch, setHubBuildMismatch] =
 		useState<ManagedHubBuildMismatchEvent | null>(null);
@@ -769,7 +723,6 @@ function App(props: TuiProps) {
 	const { handleSlashCommand, openHistory } = useLocalCommandActions({
 		slashCommandRegistry,
 		canForkSession,
-		openAccount,
 		openConfig,
 		openMcpManager,
 		openModelSelector,
@@ -1029,7 +982,6 @@ function App(props: TuiProps) {
 		repoStatus,
 		textareaRef: promptInput.textareaRef,
 		transcriptScrollRef,
-		loadIndividualSubscriptionPlans: props.loadIndividualSubscriptionPlans,
 		queuedPrompts,
 		selectedQueuedPromptId,
 		editingQueuedPrompt,

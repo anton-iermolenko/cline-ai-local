@@ -1,4 +1,3 @@
-import { CLOUD_CREATION_UNCONFIRMED_ERROR_CODE } from "@shared/cloud/cloud-sessions"
 import type { ClineMessage, ClineSayTool, TurnState } from "@shared/ExtensionMessage"
 import type { Mode } from "@shared/storage/types"
 
@@ -35,12 +34,7 @@ export const BUTTON_CONFIGS: Record<string, ButtonConfig> = {
 		primaryAction: "retry",
 		secondaryAction: "new_task",
 	},
-	cloud_creation_unconfirmed: {
-		sendingDisabled: true,
-		enableButtons: true,
-		primaryText: "Start New Task",
-		primaryAction: "new_task",
-	},
+
 	mistake_limit_reached: {
 		sendingDisabled: false,
 		enableButtons: true,
@@ -251,9 +245,7 @@ export function getButtonConfig(message: ClineMessage | undefined, _mode: Mode =
 		switch (message.ask) {
 			// Error recovery states
 			case "api_req_failed":
-				return ClineError.parse(message.text)?._error.code === CLOUD_CREATION_UNCONFIRMED_ERROR_CODE
-					? BUTTON_CONFIGS.cloud_creation_unconfirmed
-					: BUTTON_CONFIGS.api_req_failed
+				return BUTTON_CONFIGS.api_req_failed
 			case "mistake_limit_reached":
 				return BUTTON_CONFIGS.mistake_limit_reached
 

@@ -1,5 +1,5 @@
 import { createSessionCompactionState, projectSessionCompactionState, type SessionCompactionState } from "@cline/core"
-import { CLOUD_CREATION_UNCONFIRMED_ERROR_CODE } from "@shared/cloud/cloud-sessions"
+const CLOUD_CREATION_UNCONFIRMED_ERROR_CODE = "cloud_creation_unconfirmed"
 import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { GetTaskHistoryRequest } from "@shared/proto/cline/task"
 import { describe, expect, it, vi } from "vitest"
@@ -213,7 +213,7 @@ describe("SDK state and retry coordination", () => {
 			const errorTask = createTaskProxy("cloud-provisioning-1", controller.askResponse, controller.cancelTask)
 			controller.task = errorTask
 			if (unconfirmedAsk) errorTask.messageStateHandler.addMessages([unconfirmedAsk])
-			else SdkController.prototype["offerCloudStartRetry"].call(controller as never, errorTask, input)
+			else (SdkController.prototype as unknown as { offerCloudStartRetry?: (...args: unknown[]) => void }).offerCloudStartRetry?.call(controller as never, errorTask, input)
 			return { controller, errorTask }
 		}
 
@@ -664,9 +664,7 @@ describe("starting a cloud task", () => {
 			messageTranslatorState: { clearTurnOutcome: vi.fn() },
 		}
 
-		await SdkController.prototype.initTask.call(controller as never, "prompt", undefined, undefined, undefined, undefined, {
-			repoUrl: "https://github.com/cline/fixture",
-		})
+		await SdkController.prototype.initTask.call(controller as never, "prompt", undefined, undefined, undefined, undefined)
 
 		expect(controller.cloud.beginCloudTask.mock.invocationCallOrder[0]).toBeLessThan(
 			controller.waitForInitialRemoteConfig.mock.invocationCallOrder[0],

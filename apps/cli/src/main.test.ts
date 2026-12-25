@@ -2,10 +2,6 @@ import { fstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-	CliMigrationNotice,
-	CliMigrationNoticeOptions,
-} from "./kanban-migration/notice";
 
 /** Real `fstatSync`: used when tests stub only stdin (fd 0); throwing for every fd breaks imports and session I/O. */
 const fsActual = vi.hoisted(() => ({
@@ -75,16 +71,7 @@ const connectMocks = vi.hoisted(() => ({
 	runStopAllConnectors: vi.fn(async () => 0),
 	runStopConnector: vi.fn(async () => 0),
 }));
-const migrationNoticeMocks = vi.hoisted(() => ({
-	getClineCliMigrationNotice: vi.fn<
-		(
-			dataDir?: string,
-			env?: NodeJS.ProcessEnv,
-			options?: CliMigrationNoticeOptions,
-		) => CliMigrationNotice | undefined
-	>(() => undefined),
-	markClineCliMigrationNoticeShown: vi.fn(),
-}));
+
 const updateMocks = vi.hoisted(() => ({
 	autoUpdateOnStartup: vi.fn(),
 	checkForUpdates: vi.fn(async () => 0),
@@ -204,7 +191,6 @@ vi.mock("./runtime/prompt", () => ({
 vi.mock("./commands/kanban", () => kanbanMocks);
 vi.mock("./commands/dashboard", () => dashboardMocks);
 vi.mock("./commands/connect", () => connectMocks);
-vi.mock("./kanban-migration/notice", () => migrationNoticeMocks);
 vi.mock("./commands/update", () => updateMocks);
 vi.mock("./commands/history", () => historyMocks);
 vi.mock("./logging/adapter", () => loggingMocks);
@@ -311,9 +297,6 @@ describe("runCli lightweight command dispatch", () => {
 		connectMocks.runStopAllConnectors.mockResolvedValue(0);
 		connectMocks.runStopConnector.mockReset();
 		connectMocks.runStopConnector.mockResolvedValue(0);
-		migrationNoticeMocks.getClineCliMigrationNotice.mockReset();
-		migrationNoticeMocks.getClineCliMigrationNotice.mockReturnValue(undefined);
-		migrationNoticeMocks.markClineCliMigrationNoticeShown.mockReset();
 		updateMocks.autoUpdateOnStartup.mockReset();
 		updateMocks.checkForUpdates.mockReset();
 		updateMocks.checkForUpdates.mockResolvedValue(0);
@@ -815,38 +798,7 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-	it("passes the migration notice marker into interactive mode", async () => {
-		const notice = {
-			id: "cline-cli-cline-pass-intro",
-			title: "Try ClinePass",
-			body: "ClinePass body",
-			url: "https://app.cline.bot/dashboard/subscription?personal=true",
-			openLabel: "Open ClinePass",
-		};
-		migrationNoticeMocks.getClineCliMigrationNotice.mockReturnValue(notice);
-		process.argv = ["bun", "src/index.ts"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.any(Object),
-			expect.anything(),
-			undefined,
-			expect.objectContaining({
-				initialNotice: notice,
-				onInitialNoticeShown: expect.any(Function),
-			}),
-		);
-		expect(
-			migrationNoticeMocks.markClineCliMigrationNoticeShown,
-		).not.toHaveBeenCalled();
-		const options = runtimeMocks.runInteractive.mock.calls[0]?.[3];
-		await options?.onInitialNoticeShown?.(notice);
-		expect(
-			migrationNoticeMocks.markClineCliMigrationNoticeShown,
-		).toHaveBeenCalledWith(undefined, notice.id);
-	});
+;
 
 	it("loads the saved native profile into the CLI footer configuration at startup", async () => {
 		const settings = { provider: "vllm", model: "qwen-27b-max-context" };
@@ -866,32 +818,7 @@ describe("runCli lightweight command dispatch", () => {
 		});
 	});
 
-	it("passes the active ClinePass provider into the migration notice gate", async () => {
-		providerSettingsMocks.getLastUsedProviderSettings.mockReturnValue({
-			provider: "cline-pass",
-			model: "cline-pass/test-model",
-		});
-		process.argv = ["bun", "src/index.ts"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(
-			migrationNoticeMocks.getClineCliMigrationNotice,
-		).toHaveBeenCalledWith(undefined, process.env, {
-			activeProviderId: "cline-pass",
-		});
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.objectContaining({
-				providerId: "cline-pass",
-			}),
-			expect.anything(),
-			undefined,
-			expect.objectContaining({
-				initialNotice: undefined,
-			}),
-		);
-	});
+;
 
 	it("does not start OAuth before onboarding in interactive mode", async () => {
 		authMocks.isOAuthProvider.mockReturnValue(true);
@@ -1221,22 +1148,12 @@ describe("runCli lightweight command dispatch", () => {
 	});
 
 	it("opens history inside the interactive TUI for the history picker", async () => {
-		migrationNoticeMocks.getClineCliMigrationNotice.mockReturnValue({
-			id: "cline-cli-cline-pass-intro",
-			title: "Try ClinePass",
-			body: "ClinePass body",
-			url: "https://app.cline.bot/dashboard/subscription?personal=true",
-			openLabel: "Open ClinePass",
-		});
 		process.argv = ["bun", "src/index.ts", "history"];
 
 		const { runCli } = await import("./main");
 
 		await expect(runCli()).resolves.toBeUndefined();
 		expect(historyMocks.runHistoryList).not.toHaveBeenCalled();
-		expect(
-			migrationNoticeMocks.getClineCliMigrationNotice,
-		).not.toHaveBeenCalled();
 		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
 		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
 			expect.any(Object),
@@ -1249,66 +1166,9 @@ describe("runCli lightweight command dispatch", () => {
 		);
 	});
 
-	it("does not pass non-Cline provider settings as Cline account options", async () => {
-		providerSettingsMocks.getLastUsedProviderSettings.mockReturnValue({
-			provider: "openrouter",
-			baseUrl: "https://openrouter.ai/api/v1",
-			model: "openai/gpt-5",
-		});
-		providerSettingsMocks.getProviderSettings.mockReturnValue({
-			provider: "openrouter",
-			baseUrl: "https://openrouter.ai/api/v1",
-			model: "openai/gpt-5",
-		});
-		authMocks.normalizeProviderId.mockImplementation(
-			(providerId?: string) => providerId ?? "openrouter",
-		);
-		process.argv = ["bun", "src/index.ts"];
+;
 
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.any(Object),
-			expect.anything(),
-			undefined,
-			expect.objectContaining({
-				clineApiBaseUrl: undefined,
-				clineProviderSettings: undefined,
-			}),
-		);
-	});
-
-	it("passes Cline provider settings as Cline account options", async () => {
-		const clineSettings = {
-			provider: "cline",
-			baseUrl: "https://api.example.test",
-			model: "anthropic/claude-sonnet-4.6",
-		};
-		providerSettingsMocks.getLastUsedProviderSettings.mockReturnValue(
-			clineSettings,
-		);
-		providerSettingsMocks.getProviderSettings.mockReturnValue(clineSettings);
-		authMocks.normalizeProviderId.mockImplementation(
-			(providerId?: string) => providerId ?? "cline",
-		);
-		process.argv = ["bun", "src/index.ts"];
-
-		const { runCli } = await import("./main");
-
-		await expect(runCli()).resolves.toBeUndefined();
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledTimes(1);
-		expect(runtimeMocks.runInteractive).toHaveBeenCalledWith(
-			expect.any(Object),
-			expect.anything(),
-			undefined,
-			expect.objectContaining({
-				clineApiBaseUrl: "https://api.example.test",
-				clineProviderSettings: clineSettings,
-			}),
-		);
-	});
+;
 
 
 
