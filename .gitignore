@@ -99,3 +99,7 @@ apps/examples/desktop-app/.cursor/settings.json
 /.cline-goals/
 /goal/
 __pycache__/
+
+# npm lockfiles: this repo uses bun (root bun.lock); npm lockfiles are stale
+# artifacts that Dependabot scans as if they were real dependency graphs
+package-lock.json
