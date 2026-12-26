@@ -1,6 +1,6 @@
 export const LINKS = {
 	DOCUMENTATION: {
-		REMOTE_MCP_SERVER_DOCS: "https://docs.cline.bot/mcp/connecting-to-a-remote-server",
-		LOCAL_MCP_SERVER_DOCS: "https://docs.cline.bot/mcp/configuring-mcp-servers#editing-mcp-settings-files",
+		REMOTE_MCP_SERVER_DOCS: "https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/mcp/mcp-overview.mdx",
+		LOCAL_MCP_SERVER_DOCS: "https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/mcp/mcp-overview.mdx",
 	},
 }

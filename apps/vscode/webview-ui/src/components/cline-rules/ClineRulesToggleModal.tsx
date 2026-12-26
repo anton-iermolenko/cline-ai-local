@@ -468,7 +468,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									to include context and preferences for your projects or globally for every conversation.{" "}
 									<VSCodeLink
 										className="text-xs"
-										href="https://docs.cline.bot/features/cline-rules"
+										href="https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/customization/cline-rules.mdx"
 										style={{ display: "inline", fontSize: "inherit" }}>
 										Docs
 									</VSCodeLink>
@@ -480,7 +480,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									<span className="text-foreground font-bold">/workflow-name</span> in the chat.{" "}
 									<VSCodeLink
 										className="text-xs inline"
-										href="https://docs.cline.bot/features/slash-commands/workflows">
+										href="https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/core-workflows/using-commands.mdx">
 										Docs
 									</VSCodeLink>
 								</p>
@@ -604,7 +604,7 @@ const ClineRulesToggleModal: React.FC = () => {
 									<span className="text-base">
 										Workflows are being deprecated. Use skills instead.{" "}
 										<VSCodeLink
-											href="https://docs.cline.bot/customization/skills"
+											href="https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/customization/skills.mdx"
 											style={{ display: "inline", fontSize: "inherit" }}>
 											Learn more
 										</VSCodeLink>
@@ -674,7 +674,7 @@ const ClineRulesToggleModal: React.FC = () => {
 											: "Toggle to enable/disable (chmod +x/-x)."}{" "}
 										<VSCodeLink
 											className="text-xs"
-											href="https://docs.cline.bot/features/hooks"
+											href="https://github.com/anton-iermolenko/klynt-ai-local/blob/local-main/docs/customization/hooks.mdx"
 											style={{ display: "inline", fontSize: "inherit" }}>
 											Docs
 										</VSCodeLink>

@@ -934,7 +934,7 @@ export async function runCli(): Promise<void> {
 		const provider = resolvedProvider.provider;
 		if (resolvedProvider.removedProvider) {
 			writeWarn(
-				`provider "${resolvedProvider.removedProvider}" is no longer available; ignoring its saved configuration. Choose a local provider with --provider or run \`cline auth\`.`,
+				`provider "${resolvedProvider.removedProvider}" is no longer available; ignoring its saved configuration. Choose a local provider with --provider or run \`klynt auth\`.`,
 			);
 		}
 		const isYoloMode = effectiveMode === "yolo";
@@ -946,7 +946,7 @@ export async function runCli(): Promise<void> {
 			(!process.stdin.isTTY && !args.interactive);
 		if (resolvedProvider.removedProvider && isHeadless) {
 			writeErr(
-				`No provider is configured for this non-interactive run; configure a local provider with \`cline auth\` or pass --provider.`,
+				`No provider is configured for this non-interactive run; configure a local provider with \`klynt auth\` or pass --provider.`,
 			);
 			process.exitCode = 1;
 			return;

@@ -125,11 +125,11 @@ export const WithLinks: Story = {
 	args: {
 		markdown: `Check out these resources:
 
-- Official documentation: https://github.com/cline/cline
-- API reference: https://api.cline.bot/docs
-- Support forum: https://community.cline.bot
+- Official documentation: https://github.com/anton-iermolenko/klynt-ai-local
+- API reference: https://github.com/anton-iermolenko/klynt-ai-local/tree/local-main/docs/sdk
+- Support forum: https://github.com/anton-iermolenko/klynt-ai-local/issues
 
-You can also visit our website at https://cline.bot for more information.`,
+You can also visit our website at https://github.com/anton-iermolenko/klynt-ai-local for more information.`,
 		compact: false,
 		showCursor: false,
 	},

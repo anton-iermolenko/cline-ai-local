@@ -146,7 +146,7 @@ describe("getButtonConfig", () => {
 				{
 					type: "ask",
 					ask: "tool",
-					text: JSON.stringify({ tool: "webFetch", path: "https://docs.cline.bot" }),
+					text: JSON.stringify({ tool: "webFetch", path: "https://github.com/anton-iermolenko/klynt-ai-local" }),
 					ts: 2,
 				},
 				{
