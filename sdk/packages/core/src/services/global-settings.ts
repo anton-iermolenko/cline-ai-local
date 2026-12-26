@@ -614,13 +614,3 @@ export function filterExtensionToolRegistrations(
 		};
 	});
 }
-
-/** Local provider pickers and reporting policy; saved credentials remain intact. */
-export function isLocalOnlyProvidersEnabledGlobally(): boolean {
-	return readGlobalSettings().localOnlyProviders ?? true;
-}
-export function setLocalOnlyProvidersEnabledGlobally(
-	localOnlyProviders: boolean,
-): void {
-	writeGlobalSettings({ ...readGlobalSettings(), localOnlyProviders });
-}

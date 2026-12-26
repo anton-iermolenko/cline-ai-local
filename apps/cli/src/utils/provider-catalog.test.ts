@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
 		providers: [] as { id: string }[],
 		settingsPath: "",
 	})),
-	localOnly: true,
 }));
 
 vi.mock("@cline/core", () => {
@@ -13,7 +12,6 @@ vi.mock("@cline/core", () => {
 	return {
 
 		listLocalProviders: mocks.listLocalProviders,
-		isLocalOnlyProvidersEnabledGlobally: () => mocks.localOnly,
 	};
 });
 

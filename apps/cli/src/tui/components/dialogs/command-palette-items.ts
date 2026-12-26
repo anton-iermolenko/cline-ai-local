@@ -3,7 +3,6 @@ export type CommandPaletteAction =
 	| "change-model"
 	| "change-provider"
 	| "theme"
-	| "account"
 	| "mcp"
 	| "plugins"
 	| "compact"
@@ -56,7 +55,7 @@ const ACTION_ITEMS: Array<{
 		label: "Change Provider",
 		shortcut: "Opt+P",
 		description: "Switch provider and configure credentials",
-		keywords: ["provider", "api key", "account", "auth"],
+		keywords: ["provider", "api key", "auth"],
 	},
 	{
 		action: "theme",
@@ -78,13 +77,6 @@ const ACTION_ITEMS: Array<{
 		shortcut: "Opt+G",
 		description: "Open plugin settings",
 		keywords: ["plugins", "extensions", "settings"],
-	},
-	{
-		action: "account",
-		label: "Open Account",
-		shortcut: "Opt+A",
-		description: "View or switch your Cline account",
-		keywords: ["account", "login", "auth", "cline"],
 	},
 	{
 		action: "compact",

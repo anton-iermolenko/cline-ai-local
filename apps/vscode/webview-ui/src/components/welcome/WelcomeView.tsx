@@ -44,7 +44,7 @@ const WelcomeView = memo(() => {
 					create new tools and extend my own capabilities.
 				</p>
 
-				<p>Choose your local model server to get started. No Cline account is required.</p>
+				<p>Choose your local model server to get started. No account or sign-in is required.</p>
 
 				<div className="mt-4.5">
 					{true && (

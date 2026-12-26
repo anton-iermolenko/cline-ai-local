@@ -90,9 +90,7 @@ export function canContinueLocalCliSetup(
 	return true;
 }
 
-export function getMainMenuOptions(_options?: {
-	localOnlyProviders?: boolean;
-}): MenuOption[] {
+export function getMainMenuOptions(): MenuOption[] {
 	return MAIN_MENU;
 }
 

@@ -6,25 +6,6 @@
 
 export * as Llms from "@cline/llms";
 export {
-	buildClineClientHeaders,
-	ClineFreeModelLimitError,
-	ClineNotSubscribedError,
-	ClineOrgIndividualInferenceSubscriptionError,
-	ClinePassLimitError,
-	extractClineFreeModelLimitResetTime,
-	extractClinePassLimitMessage,
-	getClineNotSubscribedMessage,
-	getClineOrgIndividualInferenceSubscriptionMessage,
-	getClinePassSubscriptionUrl,
-	isClineFreeModelLimitError,
-	isClineFreeModelLimitMessage,
-	isClineModelNotFoundMessage,
-	isClineNotSubscribedError,
-	isClineNotSubscribedMessage,
-	isClineOrgIndividualInferenceSubscriptionError,
-	isClineOrgIndividualInferenceSubscriptionMessage,
-	isClinePassLimitError,
-	isClinePassLimitMessage,
 } from "@cline/llms";
 // Shared contracts and path helpers re-exported for app consumers.
 export type {
@@ -527,7 +508,6 @@ export {
 	GlobalSettingsSchema,
 	isAgentPluginDisabledGlobally,
 	isAutoUpdateEnabledGlobally,
-	isLocalOnlyProvidersEnabledGlobally,
 	isModelToolEnabledGlobally,
 	isPluginDisabledGlobally,
 	isToolDisabledGlobally,
@@ -547,7 +527,6 @@ export {
 	setDisabledAgentPlugin,
 	setDisabledPlugin,
 	setDisabledTools,
-	setLocalOnlyProvidersEnabledGlobally,
 	setModelToolEnabledGlobally,
 	setPlanActModeGlobally,
 	setToolAutoApproveGlobally,

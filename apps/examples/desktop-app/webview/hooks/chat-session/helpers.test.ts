@@ -164,9 +164,9 @@ describe("resolveCredentialFailureHint", () => {
 		).toMatch(/`opencode` CLI/);
 	});
 
-	it("points Cline at signing in again from Settings → Account", () => {
+	it("uses generic sign-in guidance for providers without host auth facts", () => {
 		expect(resolveCredentialFailureHint("cline")).toBe(
-			"Sign in to Cline again in Settings → Account, then try again.",
+			"Sign in again using your provider's authentication method, then try again.",
 		);
 	});
 
@@ -215,11 +215,8 @@ describe("resolveCredentialFailureAction", () => {
 		).toBeNull();
 	});
 
-	it("sends Cline to the Account page and other providers to Models", () => {
-		expect(resolveCredentialFailureAction("cline")).toEqual({
-			label: "Sign in to Cline",
-			target: "account",
-		});
+	it("offers no account-page action and sends known providers to Models", () => {
+		expect(resolveCredentialFailureAction("cline")).toBeNull();
 		expect(
 			resolveCredentialFailureAction("anthropic", { providerId: "anthropic" }),
 		).toEqual({

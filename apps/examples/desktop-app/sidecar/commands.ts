@@ -2724,7 +2724,7 @@ export async function handleCommand(
 		return { opened: true };
 	}
 
-	// ── Cline account ──────────────────────────────────────────────────
+	// ── Connectors ─────────────────────────────────────────────────────
 	if (command === "composio_integrations") {
 		const operation = String(args?.operation ?? "").trim();
 		if (!operation) throw new Error("operation is required");

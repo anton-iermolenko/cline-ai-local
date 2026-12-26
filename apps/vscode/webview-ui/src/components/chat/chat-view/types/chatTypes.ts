@@ -123,8 +123,6 @@ export interface ScrollBehavior {
  */
 export interface WelcomeSectionProps {
 	isVisible: boolean
-	showAnnouncement: boolean
-	hideAnnouncement: () => void
 	showHistoryView: () => void
 	version: string
 	taskHistory: any[]

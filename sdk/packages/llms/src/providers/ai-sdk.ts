@@ -1135,7 +1135,7 @@ export function normalizeUsage(
 		| undefined,
 	providerMetadata?: unknown,
 	pricingValue?: unknown,
-	selection?: Pick<GatewayStreamRequest, "providerId" | "modelId">,
+	_selection?: Pick<GatewayStreamRequest, "providerId" | "modelId">,
 ): GatewayNormalizedUsage {
 	const usage =
 		usageValue && typeof usageValue === "object"
@@ -1260,22 +1260,8 @@ export function normalizeUsage(
 		[usage, rawUsage, providerUsage ?? {}],
 		REASONING_TOKEN_PATHS,
 	);
-	const pricing = pricingValue as Record<string, unknown> | undefined;
-	// Cline's included models have no per-request charge, even when the
-	// response includes the upstream inference or market cost.
-	const includedClineUsage =
-		selection?.providerId === "cline-pass" ||
-		(selection?.providerId === "cline" &&
-			(selection.modelId.startsWith("cline-pass/") ||
-				selection.modelId.startsWith("cline-free/") ||
-				selection.modelId.endsWith(":free") ||
-				(pricing?.input === 0 &&
-					pricing?.output === 0 &&
-					(pricing.cacheRead ?? 0) === 0 &&
-					(pricing.cacheWrite ?? 0) === 0)));
-	const resolvedTotalCost = includedClineUsage
-		? 0
-		: totalCost !== undefined
+	const resolvedTotalCost =
+		totalCost !== undefined
 			? totalCost
 			: hasExplicitCost
 				? undefined

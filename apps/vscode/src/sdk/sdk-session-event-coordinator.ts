@@ -3,7 +3,6 @@ import type { StateManager } from "@/core/storage/StateManager"
 import { CLINE_RECOMMENDED_MODELS_FALLBACK } from "@/shared/cline/recommended-models"
 import type { ClineApiReqInfo, TurnPhase } from "@/shared/ExtensionMessage"
 import { Logger } from "@/shared/services/Logger"
-import { isClineManagedProvider } from "@/shared/utils/cline"
 import type { MessageTranslatorState, TranslationResult } from "./message-translator"
 import { translateSessionEvent } from "./message-translator"
 import type { SdkMessageCoordinator } from "./sdk-message-coordinator"
@@ -24,7 +23,6 @@ export interface SdkSessionEventCoordinatorOptions {
 	postStateToWebview: () => Promise<void>
 	stateManager?: StateManager
 	translateSessionEvent?: (event: CoreSessionEvent, state: MessageTranslatorState) => TranslationResult
-	isClineFreeModel?: () => Promise<boolean>
 	/**
 	 * Set the authoritative UI turn phase. Called as the agent streams (streaming), on a
 	 * completed turn (completed if attempt_completion was used, else awaiting_followup), and on

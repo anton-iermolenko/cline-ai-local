@@ -16,8 +16,8 @@ type McpViewProps = {
 }
 
 const McpConfigurationView = ({ onDone, initialTab }: McpViewProps) => {
-	const { remoteConfigSettings, setMcpServers, environment } = useExtensionState()
-	const showRemoteServers = remoteConfigSettings?.blockPersonalRemoteMCPServers !== true
+	const { setMcpServers, environment } = useExtensionState()
+	const showRemoteServers = true
 	const [activeTab, setActiveTab] = useState<McpViewTab>(initialTab || "configure")
 
 	const handleTabChange = (tab: McpViewTab) => {

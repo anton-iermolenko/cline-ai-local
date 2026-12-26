@@ -2,13 +2,11 @@
 
 import type { GeneratedMedia } from "@cline/shared"
 import { WorkspaceRoot } from "@shared/multi-root/types"
-import { RemoteConfigFields } from "@shared/storage/state-keys"
 import type { Environment } from "../config"
 import { AutoApprovalSettings } from "./AutoApprovalSettings"
 import { ApiConfiguration } from "./api"
 import { BrowserSettings } from "./BrowserSettings"
 import { ClineFeatureSetting } from "./ClineFeatureSetting"
-import { BannerCardData } from "./cline/banner"
 import { ClineRulesToggles } from "./cline-rules"
 import { HistoryItem } from "./HistoryItem"
 import { McpDisplayMode } from "./McpDisplayMode"
@@ -83,10 +81,8 @@ export interface ExtensionState {
 	planActSeparateModelsSetting: boolean
 	enableCheckpointsSetting?: boolean
 	platform: Platform
-	environment?: Environment
 	/** The editor Cline runs in, as the host reports it ("Visual Studio Code", "Cursor", "PyCharm Professional"). */
 	hostName?: string
-	shouldShowAnnouncement: boolean
 	taskHistory: HistoryItem[]
 	shellIntegrationTimeout: number
 	terminalReuseEnabled?: boolean
@@ -100,7 +96,6 @@ export interface ExtensionState {
 	 */
 	foregroundCommandRunning?: boolean
 	lastCompletedCommandTs?: number
-	userInfo?: UserInfo
 	version: string
 	/**
 	 * Which rollout bundle this build is ("legacy" or "next"). Only present for
@@ -112,10 +107,10 @@ export interface ExtensionState {
 	localClineRulesToggles: ClineRulesToggles
 	localWorkflowToggles: ClineRulesToggles
 	globalWorkflowToggles: ClineRulesToggles
-	localCursorRulesToggles: ClineRulesToggles
-	localWindsurfRulesToggles: ClineRulesToggles
 	remoteRulesToggles?: ClineRulesToggles
 	remoteWorkflowToggles?: ClineRulesToggles
+	localCursorRulesToggles: ClineRulesToggles
+	localWindsurfRulesToggles: ClineRulesToggles
 	localAgentsRulesToggles: ClineRulesToggles
 	mcpResponsesCollapsed?: boolean
 	useAutoCondense?: boolean
@@ -129,29 +124,17 @@ export interface ExtensionState {
 	primaryRootIndex: number
 	isMultiRootWorkspace: boolean
 	multiRootSetting: ClineFeatureSetting
-	lastDismissedInfoBannerVersion: number
-	lastDismissedModelBannerVersion: number
-	lastDismissedCliBannerVersion: number
-	dismissedBanners?: Array<{ bannerId: string; dismissedAt: number }>
 	hooksEnabled?: boolean
-	remoteConfigSettings?: Partial<RemoteConfigFields>
-	remoteConfigRevision?: number
 	globalSkillsToggles?: Record<string, boolean>
 	localSkillsToggles?: Record<string, boolean>
 	backgroundEditEnabled?: boolean
-	optOutOfRemoteConfig?: boolean
-	remoteConfigAvailable?: boolean
 	showFeatureTips?: boolean
-	localOnlyProviders?: boolean
-	banners?: BannerCardData[]
-	welcomeBanners?: BannerCardData[]
 	/** Cline Cloud sessions rollout flag; shows the Settings toggle. */
 	/** Cline Cloud sessions are available and turned on in Settings. */
 	/** Where a new task runs, resolved from the user's choice, the account's repositories and the workspace. */
 	/** Present while the displayed task runs in Cline Cloud. */
 	/** Cline model the displayed cloud task runs on, else the one a new cloud task would use. */
 	/** Cline model a new cloud task would run on; Settings edits this one. */
-	/** Whether the account has ClinePass for cloud tasks; unset until checked, or when the check failed. */
 }
 
 /**

@@ -12,9 +12,8 @@ import type { VscodeSessionHost } from "./vscode-session-host"
 import { resolveWorkspaceManagerPaths, resolveWorkspaceRootPath } from "./workspace-root"
 
 describe("isClineManagedProvider", () => {
-	it("treats both Cline account providers as Cline providers", () => {
+	it("identifies the legacy Cline provider id", () => {
 		expect(isClineManagedProvider("cline")).toBe(true)
-		expect(isClineManagedProvider("cline-pass")).toBe(true)
 		expect(isClineManagedProvider("anthropic")).toBe(false)
 		expect(isClineManagedProvider(undefined)).toBe(false)
 	})
@@ -79,222 +78,6 @@ describe("SDK state and retry coordination", () => {
 		expect(buildBaseStateMock).toHaveBeenCalledTimes(2)
 		expect(state.epoch).toBe(2)
 	})
-
-
-	describe("after a Cline sign-in error offers to retry a prompt", () => {
-		function controllerShowingSignInError(options: { existingTask?: boolean } = {}) {
-			const controller = {
-				task: undefined as TaskProxy | undefined,
-				turnStateTracker: { set: vi.fn(), get: () => ({ phase: "error" }) },
-				messageTranslatorState: { clearTurnOutcome: vi.fn() },
-				messages: { appendAndEmit: vi.fn() },
-				sessions: { getActiveSession: () => undefined },
-				cloud: { isCloudSessionId: () => false },
-				postStateToWebview: vi.fn(async () => {}),
-				initTask: vi.fn(async () => "task-id"),
-				followups: { askResponse: vi.fn(async () => {}) },
-				cancelTask: vi.fn(async () => {}),
-				askResponse(prompt?: string, images?: string[], files?: string[]) {
-					return SdkController.prototype.askResponse.call(controller as never, prompt, images, files)
-				},
-			}
-			const openTask = (taskId: string) => {
-				controller.task = createTaskProxy(taskId, controller.askResponse, controller.cancelTask)
-				return controller.task
-			}
-			if (options.existingTask) {
-				openTask("existing-task")
-			}
-			SdkController.prototype["emitClineAuthError"].call(controller as never, "original prompt")
-			const errorTask = controller.task
-			if (!errorTask) {
-				throw new Error("The sign-in error did not leave a task to answer")
-			}
-			return { controller, errorTask, openTask }
-		}
-
-		it("restarts a new task with the original prompt when Retry is clicked", async () => {
-			const { controller, errorTask } = controllerShowingSignInError()
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"original prompt",
-				undefined,
-				undefined,
-				undefined,
-				undefined,
-				undefined,
-			)
-			expect(controller.followups.askResponse).not.toHaveBeenCalled()
-		})
-
-		it("restarts a new task with a revised prompt submitted from the composer", async () => {
-			const { controller, errorTask } = controllerShowingSignInError()
-			await errorTask.handleWebviewAskResponse("messageResponse", "revised prompt", ["img"])
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"revised prompt",
-				["img"],
-				undefined,
-				undefined,
-				undefined,
-				undefined,
-			)
-			expect(controller.followups.askResponse).not.toHaveBeenCalled()
-		})
-
-		it("keeps the original prompt when the revised submission has attachments but no text", async () => {
-			const { controller, errorTask } = controllerShowingSignInError()
-			await errorTask.handleWebviewAskResponse("messageResponse", "  ", ["img"])
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"original prompt",
-				["img"],
-				undefined,
-				undefined,
-				undefined,
-				undefined,
-			)
-		})
-
-		it("continues an existing conversation with a message submitted from the composer", async () => {
-			const { controller, errorTask } = controllerShowingSignInError({ existingTask: true })
-			await errorTask.handleWebviewAskResponse("messageResponse", "follow-up")
-			expect(controller.initTask).not.toHaveBeenCalled()
-			expect(controller.task).toBe(errorTask)
-			expect(controller.followups.askResponse).toHaveBeenCalledWith(
-				"follow-up",
-				undefined,
-				undefined,
-				"messageResponse",
-				"error",
-			)
-
-			// The follow-up answered the error, so a later approval continues the conversation.
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-			expect(controller.initTask).not.toHaveBeenCalled()
-		})
-
-		it("does not restart the failed prompt from a task opened afterwards", async () => {
-			const { controller, openTask } = controllerShowingSignInError()
-			const historyTask = openTask("history-task")
-			await historyTask.handleWebviewAskResponse("yesButtonClicked", "resume here")
-			expect(controller.initTask).not.toHaveBeenCalled()
-			expect(controller.followups.askResponse).toHaveBeenCalledWith(
-				"resume here",
-				undefined,
-				undefined,
-				"yesButtonClicked",
-				"error",
-			)
-		})
-	})
-
-	describe("after a cloud start fails before it has a session", () => {
-		const input = { prompt: "cloud prompt", images: ["img"], repoUrl: "https://github.com/cline/fixture", branch: "main" }
-		const cloudTarget = { repoUrl: input.repoUrl, branch: input.branch }
-
-		function controllerShowingCloudStartError(unconfirmedAsk?: ClineMessage) {
-			const controller = {
-				task: undefined as TaskProxy | undefined,
-				turnStateTracker: {
-					set: vi.fn(),
-					get: (): TurnState => ({ phase: "error", anchorTs: unconfirmedAsk?.ts, seq: 1 }),
-				},
-				messageTranslatorState: { clearTurnOutcome: vi.fn() },
-				messages: { appendAndEmit: vi.fn() },
-				sessions: { getActiveSession: () => undefined },
-				cloud: { isCloudSessionId: () => true, getCurrentTaskInfo: () => ({ status: "unknown" }) },
-				postStateToWebview: vi.fn(async () => {}),
-				initTask: vi.fn(async () => "ses-retried"),
-				followups: { askResponse: vi.fn(async () => {}) },
-				cancelTask: vi.fn(async () => {}),
-				askResponse(prompt?: string, images?: string[], files?: string[]) {
-					return SdkController.prototype.askResponse.call(controller as never, prompt, images, files)
-				},
-			}
-			const errorTask = createTaskProxy("cloud-provisioning-1", controller.askResponse, controller.cancelTask)
-			controller.task = errorTask
-			if (unconfirmedAsk) errorTask.messageStateHandler.addMessages([unconfirmedAsk])
-			else (SdkController.prototype as unknown as { offerCloudStartRetry?: (...args: unknown[]) => void }).offerCloudStartRetry?.call(controller as never, errorTask, input)
-			return { controller, errorTask }
-		}
-
-		it("keeps unconfirmed-create guidance and its anchor when a stale Retry reaches the controller", async () => {
-			const message = "Cloud session creation could not be confirmed. Check History or the cloud dashboard."
-			const ask: ClineMessage = {
-				ts: Date.now() + 1_000,
-				type: "ask",
-				ask: "api_req_failed",
-				text: new ClineError({ message, code: CLOUD_CREATION_UNCONFIRMED_ERROR_CODE }).serialize(),
-			}
-			const { controller, errorTask } = controllerShowingCloudStartError(ask)
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-			expect(controller.initTask).not.toHaveBeenCalled()
-			expect(controller.followups.askResponse).not.toHaveBeenCalled()
-			expect(controller.messages.appendAndEmit).toHaveBeenCalledWith(
-				[expect.objectContaining({ say: "error", text: message })],
-				expect.objectContaining({ type: "status" }),
-			)
-			expect(controller.messages.appendAndEmit.mock.calls[0]?.[0][0].ts).toBeGreaterThan(ask.ts)
-			expect(controller.turnStateTracker.set).toHaveBeenCalledWith("error", ask.ts)
-		})
-
-		it("starts the same cloud task again when Retry is clicked", async () => {
-			const { controller, errorTask } = controllerShowingCloudStartError()
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"cloud prompt",
-				["img"],
-				undefined,
-				undefined,
-				undefined,
-				cloudTarget,
-			)
-			expect(controller.messages.appendAndEmit).not.toHaveBeenCalled()
-		})
-
-		it("keeps the original attachments when Retry arrives with the webview's empty image list", async () => {
-			const { controller, errorTask } = controllerShowingCloudStartError()
-			// Protobuf decodes the Retry request's omitted repeated images field as an empty array.
-			await errorTask.handleWebviewAskResponse("yesButtonClicked", "", [])
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"cloud prompt",
-				["img"],
-				undefined,
-				undefined,
-				undefined,
-				cloudTarget,
-			)
-		})
-
-		it("starts a cloud task on the same target with a prompt typed into the composer", async () => {
-			const { controller, errorTask } = controllerShowingCloudStartError()
-			await errorTask.handleWebviewAskResponse("messageResponse", "revised prompt")
-			expect(controller.initTask).toHaveBeenCalledWith(
-				"revised prompt",
-				undefined,
-				undefined,
-				undefined,
-				undefined,
-				cloudTarget,
-			)
-		})
-
-		it("advances the turn phase when it refuses a response to a session that is gone", async () => {
-			const { controller, errorTask } = controllerShowingCloudStartError()
-			// The retry is consumed by the first response; a second one finds no session to send to.
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-			controller.initTask.mockClear()
-
-			await errorTask.handleWebviewAskResponse("yesButtonClicked")
-
-			expect(controller.initTask).not.toHaveBeenCalled()
-			expect(controller.messages.appendAndEmit).toHaveBeenCalledOnce()
-			expect(controller.turnStateTracker.set).toHaveBeenCalledWith("error")
-			expect(controller.turnStateTracker.set.mock.invocationCallOrder[0]).toBeLessThan(
-				controller.postStateToWebview.mock.invocationCallOrder.at(-1)!,
-			)
-		})
-	})
-
 })
 
 describe("edit/regenerate compaction", () => {
@@ -336,7 +119,7 @@ describe("edit/regenerate compaction", () => {
 				startNewSession,
 				fireAndForgetSend: vi.fn(),
 			},
-			createRemoteConfigAwareSessionHost: vi.fn().mockResolvedValue(sdkHost),
+			createTempSessionHost: vi.fn().mockResolvedValue(sdkHost),
 			taskHistory: { findHistoryItem: async () => undefined, updateTaskHistoryItem: vi.fn() },
 			getWorkspaceRoot: async () => "/workspace",
 			stateManager: { getGlobalSettingsKey: () => "act" },
@@ -592,7 +375,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 		const controller = {
 			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
 			sessions: { getActiveSession: () => undefined },
-			createRemoteConfigAwareSessionHost: vi.fn().mockResolvedValue(tempHost),
+			createTempSessionHost: vi.fn().mockResolvedValue(tempHost),
 		}
 
 		await expect(SdkController.prototype.hasWorkspaceCheckpointForMessage.call(controller as never, 1)).resolves.toBe(true)
@@ -604,7 +387,7 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 		const controller = {
 			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => messages } },
 			sessions: { getActiveSession: () => undefined },
-			createRemoteConfigAwareSessionHost: vi.fn().mockRejectedValue(new Error("host unavailable")),
+			createTempSessionHost: vi.fn().mockRejectedValue(new Error("host unavailable")),
 		}
 
 		await expect(SdkController.prototype.hasWorkspaceCheckpointForMessage.call(controller as never, 1)).resolves.toBe(false)
@@ -616,15 +399,15 @@ describe("hasWorkspaceCheckpointForMessage", () => {
 			{ ts: 2, type: "ask", ask: "followup", text: "which file?" },
 			{ ts: 3, type: "say", say: "user_feedback", text: "src/index.ts" },
 		]
-		const createRemoteConfigAwareSessionHost = vi.fn()
+		const createTempSessionHost = vi.fn()
 		const controller = {
 			task: { taskId: "task-a", messageStateHandler: { getClineMessages: () => answerMessages } },
 			sessions: { getActiveSession: () => undefined },
-			createRemoteConfigAwareSessionHost,
+			createTempSessionHost,
 		}
 
 		await expect(SdkController.prototype.hasWorkspaceCheckpointForMessage.call(controller as never, 3)).resolves.toBe(false)
-		expect(createRemoteConfigAwareSessionHost).not.toHaveBeenCalled()
+		expect(createTempSessionHost).not.toHaveBeenCalled()
 	})
 })
 
@@ -654,158 +437,3 @@ describe("resolveWorkspaceManagerPaths", () => {
 	})
 })
 
-describe("starting a cloud task", () => {
-	it("leaves the turn phase to the coordinator so a start cancelled during policy loading stays idle", async () => {
-		const run = vi.fn(async () => undefined)
-		const controller = {
-			cloud: { beginCloudTask: vi.fn(() => run) },
-			waitForInitialRemoteConfig: vi.fn(async () => undefined),
-			turnStateTracker: { set: vi.fn() },
-			messageTranslatorState: { clearTurnOutcome: vi.fn() },
-		}
-
-		await SdkController.prototype.initTask.call(controller as never, "prompt", undefined, undefined, undefined, undefined)
-
-		expect(controller.cloud.beginCloudTask.mock.invocationCallOrder[0]).toBeLessThan(
-			controller.waitForInitialRemoteConfig.mock.invocationCallOrder[0],
-		)
-		expect(run).toHaveBeenCalledOnce()
-		expect(controller.turnStateTracker.set).not.toHaveBeenCalled()
-		expect(controller.messageTranslatorState.clearTurnOutcome).not.toHaveBeenCalled()
-	})
-})
-
-describe("cancelling a provisioning cloud task", () => {
-	it("returns to the home view instead of offering Resume Task", async () => {
-		const phases: string[] = []
-		const controller = {
-			turnStateTracker: { set: (phase: string) => phases.push(phase) },
-			cloud: { cancelPendingStartFor: vi.fn(() => true) },
-			clearTask: vi.fn(async () => phases.push("cleared")),
-			taskControl: { cancelTask: vi.fn() },
-		}
-
-		await SdkController.prototype.cancelTask.call(controller as never)
-
-		expect(phases).toEqual(["resumable", "cleared"])
-		expect(controller.taskControl.cancelTask).not.toHaveBeenCalled()
-	})
-
-	it("cancels the pending cloud start when the user starts a new task", async () => {
-		const cancelPendingStart = vi.fn(() => true)
-		const controller = {
-			turnStateTracker: { set: vi.fn() },
-			cloud: { cancelPendingStart },
-			taskControl: { clearTask: vi.fn(async () => undefined) },
-			postStateToWebview: vi.fn(async () => undefined),
-		}
-
-		await SdkController.prototype.clearTask.call(controller as never)
-
-		expect(cancelPendingStart).toHaveBeenCalledOnce()
-		expect(controller.taskControl.clearTask).toHaveBeenCalledOnce()
-	})
-})
-
-describe("getTaskHistory with Cloud Only", () => {
-	function record(sessionId: string, updatedAt: number, executionTarget?: "cloud") {
-		return {
-			sessionId,
-			prompt: `task ${sessionId}`,
-			startedAt: new Date(updatedAt).toISOString(),
-			updatedAt: new Date(updatedAt).toISOString(),
-			metadata: executionTarget ? { executionTarget } : {},
-		}
-	}
-
-	it("finds cloud tasks that sit behind a full page of newer local tasks", async () => {
-		// 60 local tasks are newer than the 2 cloud tasks, so a page of 50 merged
-		// records holds no cloud task at all.
-		const history = [
-			...Array.from({ length: 60 }, (_, i) => record(`local-${i}`, 2_000_000 - i)),
-			record("ses-a", 1_000_000, "cloud"),
-			record("ses-b", 999_999, "cloud"),
-		]
-		const listHistory = vi.fn(async ({ limit = history.length, offset = 0 }: { limit?: number; offset?: number }) =>
-			history.slice(offset, offset + limit),
-		)
-		const controller = {
-			task: undefined,
-			taskHistory: { listHistory },
-			cloud: { getCurrentTaskInfo: () => undefined },
-			getWorkspaceRoot: async () => "/workspace",
-		}
-
-		const page = await SdkController.prototype.getTaskHistory.call(
-			controller as never,
-			GetTaskHistoryRequest.create({ cloudOnly: true, limit: 50, offset: 0 }),
-		)
-
-		expect(page.tasks.map((task) => task.id)).toEqual(["ses-a", "ses-b"])
-		expect(page.hasMore).toBe(false)
-	})
-
-	it("pages the filtered cloud tasks, not the merged list", async () => {
-		const history = [
-			...Array.from({ length: 5 }, (_, i) => record(`local-${i}`, 2_000_000 - i)),
-			...Array.from({ length: 3 }, (_, i) => record(`ses-${i}`, 1_000_000 - i, "cloud")),
-		]
-		const listHistory = vi.fn(async ({ limit = history.length, offset = 0 }: { limit?: number; offset?: number }) =>
-			history.slice(offset, offset + limit),
-		)
-		const controller = {
-			task: undefined,
-			taskHistory: { listHistory },
-			cloud: { getCurrentTaskInfo: () => undefined },
-			getWorkspaceRoot: async () => "/workspace",
-		}
-		const page = (offset: number) =>
-			SdkController.prototype.getTaskHistory.call(
-				controller as never,
-				GetTaskHistoryRequest.create({ cloudOnly: true, limit: 2, offset }),
-			)
-
-		const first = await page(0)
-		const second = await page(2)
-
-		expect(first.tasks.map((task) => task.id)).toEqual(["ses-0", "ses-1"])
-		expect(first.hasMore).toBe(true)
-		expect(second.tasks.map((task) => task.id)).toEqual(["ses-2"])
-		expect(second.hasMore).toBe(false)
-	})
-})
-
-describe("cloud tasks stay in the cloud", () => {
-	const stateManager = { getGlobalSettingsKey: (key: string) => (key === "mode" ? "plan" : undefined) }
-
-	it("refuses to rebuild a cloud task's conversation as a local session", async () => {
-		const startNewSession = vi.fn()
-		// The prototype supplies the private implementation the public method delegates to.
-		const controller = Object.assign(Object.create(SdkController.prototype), {
-			task: { taskId: "ses-cloud", messageStateHandler: { getClineMessages: () => [] } },
-			sessions: {
-				getActiveSession: () => undefined,
-				startNewSession,
-				trackSessionStart: (operation: () => Promise<unknown>) => operation(),
-			},
-			stateManager,
-		})
-
-		await expect(
-			SdkController.prototype.editMessageAndRegenerate.call(controller as never, { messageTs: 1, text: "edited" }),
-		).rejects.toThrow("not available for cloud tasks")
-		expect(startNewSession).not.toHaveBeenCalled()
-	})
-
-	it("renders a displayed cloud task in Act while the saved local mode is Plan", () => {
-		const mode = (taskId: string | undefined) =>
-			SdkController.prototype["getDisplayedTaskMode"].call({
-				task: taskId ? { taskId } : undefined,
-				stateManager,
-			} as never)
-
-		expect(mode("ses-cloud")).toBe("act")
-		expect(mode("local-task")).toBe("plan")
-		expect(mode(undefined)).toBe("plan")
-	})
-})

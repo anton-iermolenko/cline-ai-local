@@ -228,7 +228,6 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			localWorkflowToggles,
 			globalWorkflowToggles,
 			remoteWorkflowToggles,
-			remoteConfigSettings,
 			navigateToSettingsModelPicker,
 			mcpServers,
 			clineMessages = [],
@@ -533,7 +532,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 								localWorkflowToggles,
 								globalWorkflowToggles,
 								remoteWorkflowToggles,
-								remoteConfigSettings?.remoteGlobalWorkflows,
+								undefined,
 								mcpServers,
 							)
 
@@ -558,7 +557,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 							localWorkflowToggles,
 							globalWorkflowToggles,
 							remoteWorkflowToggles,
-							remoteConfigSettings?.remoteGlobalWorkflows,
+							undefined,
 							mcpServers,
 						)
 						if (commands.length > 0) {
@@ -1034,7 +1033,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					localWorkflowToggles,
 					globalWorkflowToggles,
 					remoteWorkflowToggles,
-					remoteConfigSettings?.remoteGlobalWorkflows,
+					undefined,
 				)
 
 				if (isValidCommand) {
@@ -1048,7 +1047,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			highlightLayerRef.current.innerHTML = processedText
 			highlightLayerRef.current.scrollTop = textAreaRef.current.scrollTop
 			highlightLayerRef.current.scrollLeft = textAreaRef.current.scrollLeft
-		}, [localWorkflowToggles, globalWorkflowToggles, remoteWorkflowToggles, remoteConfigSettings])
+		}, [localWorkflowToggles, globalWorkflowToggles, remoteWorkflowToggles])
 
 		useLayoutEffect(() => {
 			updateHighlights()
@@ -1481,7 +1480,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 								onMouseDown={handleMenuMouseDown}
 								onSelect={handleSlashCommandsSelect}
 								query={slashCommandsQuery}
-								remoteWorkflows={remoteConfigSettings?.remoteGlobalWorkflows}
+								remoteWorkflows={undefined}
 								remoteWorkflowToggles={remoteWorkflowToggles}
 								selectedIndex={selectedSlashCommandsIndex}
 								setSelectedIndex={setSelectedSlashCommandsIndex}

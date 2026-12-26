@@ -9,15 +9,8 @@ import {
 } from "./model";
 
 describe("onboarding model helpers", () => {
-	it("offers local provider setup in Local only mode and no Cline account sign-in", () => {
-		expect(
-			getMainMenuOptions({ localOnlyProviders: true }).map((option) => option.value),
-		).toEqual(["byo"]);
-		const options = getMainMenuOptions({ localOnlyProviders: false }).map(
-			(option) => option.value,
-		);
-		expect(options).not.toContain("cline");
-		expect(options).not.toContain("cline-pass");
+	it("offers only local provider setup", () => {
+		expect(getMainMenuOptions().map((option) => option.value)).toEqual(["byo"]);
 	});
 
 	it("maps provider catalog entries into onboarding provider entries", () => {
@@ -58,9 +51,6 @@ describe("onboarding model helpers", () => {
 		});
 	});
 
-;
-
-;
 
 	it("maps model names and reasoning support strictly", () => {
 		expect(
@@ -138,9 +128,6 @@ describe("onboarding model helpers", () => {
 		]);
 	});
 
-;
-
-;
 });
 
 describe("local-auth setup routing", () => {

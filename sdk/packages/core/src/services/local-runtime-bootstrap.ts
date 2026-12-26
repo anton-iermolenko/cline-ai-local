@@ -221,15 +221,6 @@ function buildProviderConfig(
 			isMultiRoot: config.extensionContext?.client?.isMultiRoot,
 		},
 		coreVersion: corePackageVersion,
-		openAiCodex: {
-			accountId: sessionProviderConfig?.accountId ?? stored?.auth?.accountId,
-			accessToken:
-				sessionProviderConfig?.accessToken ??
-				config.apiKey ??
-				stored?.auth?.accessToken ??
-				stored?.apiKey,
-			userAgentVersion: process.env.npm_package_version,
-		},
 		headers: {
 			stored: stored?.headers,
 			config: config.headers,

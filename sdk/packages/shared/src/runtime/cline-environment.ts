@@ -8,7 +8,6 @@ export interface ClineEnvironmentConfig {
 	readonly appBaseUrl: string;
 	readonly apiBaseUrl: string;
 	readonly mcpBaseUrl: string;
-	readonly workOsClientId: string;
 }
 
 export const CLINE_ENVIRONMENTS: Readonly<
@@ -16,24 +15,21 @@ export const CLINE_ENVIRONMENTS: Readonly<
 > = {
 	production: {
 		environment: "production",
-		appBaseUrl: "https://app.cline.bot",
-		apiBaseUrl: "https://api.cline.bot",
-		mcpBaseUrl: "https://api.cline.bot/v1/mcp",
-		workOsClientId: "client_01K3A541FN8TA3EPPHTD2325AR",
+		appBaseUrl: "http://localhost:3000",
+		apiBaseUrl: "http://localhost:7777",
+		mcpBaseUrl: "http://localhost:7777/v1/mcp",
 	},
 	staging: {
 		environment: "staging",
-		appBaseUrl: "https://staging-app.cline.bot",
-		apiBaseUrl: "https://core-api.staging.int.cline.bot",
-		mcpBaseUrl: "https://core-api.staging.int.cline.bot/v1/mcp",
-		workOsClientId: "client_01K3A5415VF6QBQBG3XYCW91G6",
+		appBaseUrl: "http://localhost:3000",
+		apiBaseUrl: "http://localhost:7777",
+		mcpBaseUrl: "http://localhost:7777/v1/mcp",
 	},
 	local: {
 		environment: "local",
 		appBaseUrl: "http://localhost:3000",
 		apiBaseUrl: "http://localhost:7777",
 		mcpBaseUrl: "http://localhost:7777/v1/mcp",
-		workOsClientId: "client_01K6XQAY7JK6T5HXVSZW2S5VYK",
 	},
 };
 

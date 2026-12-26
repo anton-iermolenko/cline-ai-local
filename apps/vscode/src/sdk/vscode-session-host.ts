@@ -75,7 +75,7 @@ export interface VscodeSessionHostOptions {
 	toolPolicies?: Record<string, ToolPolicy>
 	/** Resolves once the applicable remote config is ready for a new SDK session. */
 	beforeStartSession?: () => Promise<void>
-	/** Returns the latest prepared remote-config integration, if remote config is active. */
+	/** Returns the latest prepared session-host integration, if any. */
 	/**
 	 * Lazy factory for the VscodeTerminalManager.
 	 * When provided, the SDK's built-in `run_commands` is suppressed and replaced
@@ -135,31 +135,31 @@ export class VscodeSessionHost implements SdkSessionHost {
 		// Both start and checkpoint restore use the same input preparation.
 		const prepareStartSessionInput = async (input: ClineCoreStartInput): Promise<ClineCoreStartInput> => {
 			await options.beforeStartSession?.()
-			const inputWithRemoteConfig = input
+			const inputWithConfig = input
 			const requestedTerminalExecutionMode = StateManager.get().getGlobalStateKey("vscodeTerminalExecutionMode")
 			const extraTools = await createVscodeExtraTools(options.mcpHub, {
-				cwd: inputWithRemoteConfig.config.cwd,
+				cwd: inputWithConfig.config.cwd,
 				getTerminalManager: options.getTerminalManager,
 				vscodeTerminalExecutionMode: getEffectiveTerminalExecutionMode(requestedTerminalExecutionMode),
 				foregroundCommands: options.foregroundCommands,
 			})
 			const config: ClineCoreStartInput["config"] = {
-				...inputWithRemoteConfig.config,
+				...inputWithConfig.config,
 
-				extraTools: [...(inputWithRemoteConfig.config.extraTools ?? []), ...extraTools],
+				extraTools: [...(inputWithConfig.config.extraTools ?? []), ...extraTools],
 			}
 			return {
-				...inputWithRemoteConfig,
-				source: inputWithRemoteConfig.source ?? "vscode",
+				...inputWithConfig,
+				source: inputWithConfig.source ?? "vscode",
 				// The extension runs file hooks through its own hooks adapter
 				// (status chips, hooksEnabled setting, HookFactory discovery).
 				// Exclude the SDK core's file-hook extension or every hook
 				// would execute twice per event.
 				localRuntime: {
-					...(inputWithRemoteConfig.localRuntime ?? {}),
+					...(inputWithConfig.localRuntime ?? {}),
 					hooks: config.hooks,
 					configExtensions: (
-						inputWithRemoteConfig.localRuntime?.configExtensions ?? RUNTIME_CONFIG_EXTENSION_KINDS
+						inputWithConfig.localRuntime?.configExtensions ?? RUNTIME_CONFIG_EXTENSION_KINDS
 					).filter((kind) => kind !== "hooks"),
 				},
 				config,

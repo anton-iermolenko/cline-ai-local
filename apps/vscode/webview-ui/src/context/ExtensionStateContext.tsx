@@ -49,6 +49,7 @@ interface ProviderModelsState {
 }
 
 export interface ExtensionStateContextType extends ExtensionState {
+	environment: Environment
 	didHydrateState: boolean
 	showWelcome: boolean
 	onboardingModels: OnboardingModelGroup | undefined
@@ -65,8 +66,6 @@ export interface ExtensionStateContextType extends ExtensionState {
 	latestModelRequestIdByProvider: Partial<Record<ProviderId, string>>
 	mcpServers: McpServer[]
 	totalTasksSize: number | null
-	lastDismissedCliBannerVersion: number
-	dismissedBanners?: Array<{ bannerId: string; dismissedAt: number }>
 
 	availableTerminalProfiles: TerminalProfile[]
 
@@ -78,14 +77,10 @@ export interface ExtensionStateContextType extends ExtensionState {
 	settingsNavigationRequest?: SettingsNavigationRequest
 	settingsInitialModelTab?: "recommended" | "free"
 	showHistory: boolean
-	showAccount: boolean
 	showWorktrees: boolean
-	showAnnouncement: boolean
 	expandTaskHeader: boolean
 
 	// Setters
-	setShowAnnouncement: (value: boolean) => void
-	setShouldShowAnnouncement: (value: boolean) => void
 	setMcpServers: (value: McpServer[]) => void
 	setRequestyModels: (value: Record<string, ModelInfo>) => void
 	setGroqModels: (value: Record<string, ModelInfo>) => void
@@ -114,7 +109,6 @@ export interface ExtensionStateContextType extends ExtensionState {
 	refreshVercelAiGatewayModels: () => void
 	refreshHicapModels: () => void
 	refreshLiteLlmModels: () => Promise<void>
-	setUserInfo: (userInfo?: UserInfo) => void
 
 	// Navigation state setters
 	setShowMarketplace: (value: boolean) => void
@@ -130,16 +124,13 @@ export interface ExtensionStateContextType extends ExtensionState {
 		initialModelTab?: "recommended" | "free"
 	}) => void
 	navigateToHistory: () => void
-	navigateToAccount: () => void
 	navigateToWorktrees: () => void
 	navigateToChat: () => void
 
 	// Hide functions
 	hideSettings: () => void
 	hideHistory: () => void
-	hideAccount: () => void
 	hideWorktrees: () => void
-	hideAnnouncement: () => void
 	closeMarketplaceView: () => void
 	closeMcpView: () => void
 
@@ -160,7 +151,6 @@ export const ExtensionStateContextProvider: React.FC<{
 	const [settingsInitialModelTab, setSettingsInitialModelTab] = useState<"recommended" | "free" | undefined>(undefined)
 	const [showHistory, setShowHistory] = useState(false)
 	const [showWorktrees, setShowWorktrees] = useState(false)
-	const [showAnnouncement, setShowAnnouncement] = useState(false)
 
 	// Helper for MCP view
 	const closeMcpView = useCallback(() => {
@@ -178,32 +168,27 @@ export const ExtensionStateContextProvider: React.FC<{
 		setSettingsInitialModelTab(undefined)
 	}, [])
 	const hideHistory = useCallback(() => setShowHistory(false), [setShowHistory])
-	const [showAccount, setShowAccount] = useState(false)
-	const hideAccount = useCallback(() => setShowAccount(false), [setShowAccount])
 	const hideWorktrees = useCallback(() => setShowWorktrees(false), [setShowWorktrees])
-	const hideAnnouncement = useCallback(() => setShowAnnouncement(false), [setShowAnnouncement])
 
 	// Navigation functions
 	const navigateToMcp = useCallback(
 		(tab?: McpViewTab) => {
 			setShowSettings(false)
 			setShowHistory(false)
-			setShowAccount(false)
-			setShowWorktrees(false)
+				setShowWorktrees(false)
 			closeMcpView()
 			if (tab) {
 				setMcpTab(tab)
 			}
 			setShowMarketplace(true)
 		},
-		[closeMcpView, setMcpTab, setShowSettings, setShowHistory, setShowAccount, setShowWorktrees],
+		[closeMcpView, setMcpTab, setShowSettings, setShowHistory, setShowWorktrees],
 	)
 
 	const navigateToMarketplace = useCallback(() => {
 		setShowSettings(false)
 		closeMcpView()
 		setShowHistory(false)
-		setShowAccount(false)
 		setShowWorktrees(false)
 		setShowMarketplace(true)
 	}, [closeMcpView])
@@ -213,8 +198,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			closeMarketplaceView()
 			setShowHistory(false)
 			closeMcpView()
-			setShowAccount(false)
-			setShowWorktrees(false)
+				setShowWorktrees(false)
 			setSettingsNavigationRequest(targetSection ? createSettingsNavigationRequest(targetSection) : undefined)
 			setSettingsInitialModelTab(undefined)
 			setShowSettings(true)
@@ -227,8 +211,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			closeMarketplaceView()
 			setShowHistory(false)
 			closeMcpView()
-			setShowAccount(false)
-			setShowWorktrees(false)
+				setShowWorktrees(false)
 			setSettingsNavigationRequest(opts.targetSection ? createSettingsNavigationRequest(opts.targetSection) : undefined)
 			setSettingsInitialModelTab(opts.initialModelTab)
 			setShowSettings(true)
@@ -240,44 +223,31 @@ export const ExtensionStateContextProvider: React.FC<{
 		closeMarketplaceView()
 		setShowSettings(false)
 		closeMcpView()
-		setShowAccount(false)
 		setShowWorktrees(false)
 		setShowHistory(true)
-	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowAccount, setShowWorktrees, setShowHistory])
-
-	const navigateToAccount = useCallback(() => {
-		closeMarketplaceView()
-		setShowSettings(false)
-		closeMcpView()
-		setShowHistory(false)
-		setShowWorktrees(false)
-		setShowAccount(true)
-	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowHistory, setShowWorktrees, setShowAccount])
+	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowWorktrees, setShowHistory])
 
 	const navigateToWorktrees = useCallback(() => {
 		closeMarketplaceView()
 		setShowSettings(false)
 		closeMcpView()
 		setShowHistory(false)
-		setShowAccount(false)
 		setShowWorktrees(true)
-	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowHistory, setShowAccount, setShowWorktrees])
+	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowHistory, setShowWorktrees])
 
 	const navigateToChat = useCallback(() => {
 		closeMarketplaceView()
 		setShowSettings(false)
 		closeMcpView()
 		setShowHistory(false)
-		setShowAccount(false)
 		setShowWorktrees(false)
-	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowHistory, setShowAccount, setShowWorktrees])
+	}, [closeMarketplaceView, setShowSettings, closeMcpView, setShowHistory, setShowWorktrees])
 
-	const [state, setState] = useState<ExtensionState>({
+	const [state, setState] = useState<ExtensionState & { environment?: Environment }>({
 		version: "",
 		clineMessages: [],
 		queuedPrompts: [],
 		taskHistory: [],
-		shouldShowAnnouncement: false,
 		autoApprovalSettings: DEFAULT_AUTO_APPROVAL_SETTINGS,
 		browserSettings: DEFAULT_BROWSER_SETTINGS,
 		preferredLanguage: "English",
@@ -309,15 +279,9 @@ export const ExtensionStateContextProvider: React.FC<{
 		subagentsEnabled: false,
 		worktreesEnabled: { user: true, featureFlag: false },
 		favoritedModelIds: [],
-		lastDismissedInfoBannerVersion: 0,
-		lastDismissedModelBannerVersion: 0,
-		optOutOfRemoteConfig: false,
-		remoteConfigAvailable: false,
-		remoteConfigSettings: {},
 		backgroundCommandRunning: false,
 		backgroundCommandTaskId: undefined,
 		foregroundCommandRunning: false,
-		lastDismissedCliBannerVersion: 0,
 		backgroundEditEnabled: false,
 		showFeatureTips: false,
 		globalSkillsToggles: {},
@@ -833,6 +797,7 @@ export const ExtensionStateContextProvider: React.FC<{
 
 	const contextValue: ExtensionStateContextType = {
 		...state,
+		environment: state.environment ?? Environment.production,
 		didHydrateState,
 		showWelcome,
 		onboardingModels,
@@ -857,9 +822,7 @@ export const ExtensionStateContextProvider: React.FC<{
 		settingsNavigationRequest,
 		settingsInitialModelTab,
 		showHistory,
-		showAccount,
 		showWorktrees,
-		showAnnouncement,
 		globalClineRulesToggles: state.globalClineRulesToggles || {},
 		localClineRulesToggles: state.localClineRulesToggles || {},
 		localCursorRulesToggles: state.localCursorRulesToggles || {},
@@ -877,27 +840,18 @@ export const ExtensionStateContextProvider: React.FC<{
 		navigateToSettings,
 		navigateToSettingsModelPicker,
 		navigateToHistory,
-		navigateToAccount,
 		navigateToWorktrees,
 		navigateToChat,
 
 		// Hide functions
 		hideSettings,
 		hideHistory,
-		hideAccount,
 		hideWorktrees,
-		hideAnnouncement,
 		closeMarketplaceView,
-		setShowAnnouncement,
 		setShowWelcome,
 		setOnboardingModels,
 		startProviderModelsRequest,
 		applyProviderModelsResponse,
-		setShouldShowAnnouncement: (value) =>
-			setState((prevState) => ({
-				...prevState,
-				shouldShowAnnouncement: value,
-			})),
 		setMcpServers,
 		setRequestyModels,
 		setGroqModels,
@@ -967,7 +921,6 @@ export const ExtensionStateContextProvider: React.FC<{
 		refreshVercelAiGatewayModels,
 		refreshHicapModels,
 		refreshLiteLlmModels,
-		setUserInfo: (userInfo?: UserInfo) => setState((prevState) => ({ ...prevState, userInfo })),
 		expandTaskHeader,
 		setExpandTaskHeader,
 	}

@@ -761,10 +761,10 @@ const McpManagementPanel = ({
 	showHeader?: boolean
 	showServerList?: boolean
 }) => {
-	const { mcpServers, navigateToSettings, remoteConfigSettings } = useExtensionState()
+	const { mcpServers, navigateToSettings } = useExtensionState()
 	const [showAddRemote, setShowAddRemote] = useState(false)
-	const showRemoteServers = remoteConfigSettings?.blockPersonalRemoteMCPServers !== true
-	const hasRemoteMCPServers = remoteConfigSettings?.remoteMCPServers && remoteConfigSettings.remoteMCPServers.length > 0
+	const showRemoteServers = true
+	const hasRemoteMCPServers = false
 
 	return (
 		<section className="marketplace-section">
@@ -995,7 +995,7 @@ const CatalogEntryRow = ({
 }
 
 const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps) => {
-	const { environment, remoteConfigSettings } = useExtensionState()
+	const { environment } = useExtensionState()
 	const [activeType, setActiveType] = useState<PrimitiveType>(initialType)
 	const [activeSection, setActiveSection] = useState<MarketplaceSectionType>("installed")
 	const [catalogEntries, setCatalogEntries] = useState<MarketplaceEntry[]>([])
@@ -1042,7 +1042,7 @@ const MarketplaceView = ({ initialType = "skill", onDone }: MarketplaceViewProps
 		setActiveSection("installed")
 	}, [initialType])
 
-	const mcpMarketplaceDisabled = activeType === "mcp" && remoteConfigSettings?.mcpMarketplaceEnabled === false
+	const mcpMarketplaceDisabled = false
 	const currentSection = mcpMarketplaceDisabled ? "installed" : activeSection
 
 	useEffect(() => {

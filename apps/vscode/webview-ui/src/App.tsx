@@ -15,44 +15,20 @@ const AppContent = () => {
 	const {
 		didHydrateState,
 		showWelcome,
-		shouldShowAnnouncement,
 		showMarketplace,
 		showMcp,
 		mcpTab,
 		showSettings,
 		settingsNavigationRequest,
 		showHistory,
-		localOnlyProviders = true,
 		showWorktrees,
-		showAnnouncement,
-		setShowAnnouncement,
-		setShouldShowAnnouncement,
 		closeMcpView,
 		navigateToHistory,
 		hideSettings,
 		hideHistory,
 		hideWorktrees,
 		closeMarketplaceView,
-		hideAnnouncement,
 	} = useExtensionState()
-
-	const showUpdateAnnouncementModal = useCallback(() => {
-		setShowAnnouncement(true)
-		UiServiceClient.onDidShowAnnouncement({} as EmptyRequest)
-			.then((response: Boolean) => {
-				setShouldShowAnnouncement(response.value)
-			})
-			.catch((error) => {
-				console.error("Failed to acknowledge announcement:", error)
-			})
-	}, [setShouldShowAnnouncement, setShowAnnouncement])
-
-	useEffect(() => {
-		if (localOnlyProviders || !didHydrateState || showWelcome || !shouldShowAnnouncement || showAnnouncement) {
-			return
-		}
-		showUpdateAnnouncementModal()
-	}, [localOnlyProviders, didHydrateState, showWelcome, shouldShowAnnouncement, showAnnouncement, showUpdateAnnouncementModal])
 
 	if (!didHydrateState) {
 		return null
@@ -71,7 +47,6 @@ const AppContent = () => {
 			{showWorktrees && <WorktreesView onDone={hideWorktrees} />}
 			{/* Do not conditionally load ChatView, it's expensive and there's state we don't want to lose (user input, disableInput, askResponse promise, etc.) */}
 			<ChatView
-				hideAnnouncement={hideAnnouncement}
 				isHidden={
 					showSettings ||
 					showHistory ||
@@ -80,7 +55,6 @@ const AppContent = () => {
 					
 					showWorktrees
 				}
-				showAnnouncement={!localOnlyProviders && showAnnouncement}
 				showHistoryView={navigateToHistory}
 			/>
 		</div>

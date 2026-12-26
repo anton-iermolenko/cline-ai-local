@@ -1203,7 +1203,7 @@ class DebugHarness {
 		}
 		try {
 			const data = JSON.parse(fs.readFileSync(secretsFile, "utf-8"))
-			// Extract the Cline account ID and related auth info
+			// Extract the legacy account ID and related auth info
 			const accountId = data["cline:clineAccountId"]
 			const mcpOAuth = data["mcpOAuthSecrets"]
 			return {

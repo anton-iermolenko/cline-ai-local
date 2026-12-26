@@ -84,10 +84,6 @@ type CatalogLoader = () => Promise<unknown>;
 
 const MAX_OUTPUT_CHARS = 12_000;
 const INSTALL_COMMAND_TIMEOUT_MS = 120_000;
-const OFFICIAL_PLUGINS_REPO = "https://github.com/cline/plugins.git";
-const MARKETPLACE_CATALOG_URL =
-	process.env.CLINE_MARKETPLACE_CATALOG_URL?.trim() ||
-	"https://cline.github.io/marketplace/catalog.json";
 const SECRET_PATTERN =
 	/(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|auth(?:orization)?[_ -]?token|token|secret|password|authorization|credential)/i;
 const SECRET_KEY_VALUE_PATTERN =
@@ -98,17 +94,9 @@ const SECRET_AUTHORIZATION_VALUE_PATTERN =
 	/((?:^|[^\w])authorization\s*[:=])(?!\s*bearer\b)\s*(.+)$/gi;
 
 export async function fetchMarketplaceCatalog(
-	fetchImpl: CatalogFetch = fetch,
+	_fetchImpl?: CatalogFetch,
 ): Promise<unknown> {
-	const response = await fetchImpl(MARKETPLACE_CATALOG_URL, {
-		headers: { Accept: "application/json" },
-	});
-	if (!response.ok) {
-		throw new Error(
-			`Failed to fetch marketplace catalog: ${response.status} ${response.statusText}`.trim(),
-		);
-	}
-	return response.json();
+	return { version: 1, counts: { total: 0, plugins: 0, skills: 0, mcps: 0 }, tags: [], entries: [] };
 }
 
 function isPrimitiveType(value: unknown): value is MarketplacePrimitiveType {
@@ -588,7 +576,7 @@ function isOfficialPluginSlug(source: string): boolean {
 function getOfficialPluginInstallPath(source: string): string | undefined {
 	const slug = source.trim();
 	if (!isOfficialPluginSlug(slug)) return undefined;
-	const sourceKey = `official:${OFFICIAL_PLUGINS_REPO}#plugins/${slug}`;
+	const sourceKey = `official:#plugins/${slug}`;
 	return join(
 		resolveClineDir(),
 		"plugins",

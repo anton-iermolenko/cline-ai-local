@@ -18,7 +18,6 @@ import styled from "styled-components"
 import PopupModalContainer from "@/components/common/PopupModalContainer"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useExtensionState } from "@/context/ExtensionStateContext"
-import useRemoteConfigSettings from "@/hooks/useRemoteConfigSettings"
 import { FileServiceClient } from "@/services/grpc-client"
 import { isMacOSOrLinux } from "@/utils/platformUtils"
 import HookRow from "./HookRow"
@@ -216,17 +215,15 @@ const ClineRulesToggleModal: React.FC = () => {
 		.map(([path, enabled]): [string, boolean] => [path, enabled as boolean])
 		.sort(([a], [b]) => a.localeCompare(b))
 
-	const {
-		settings: remoteConfigSettings,
-		isLoading: isRemoteConfigLoading,
-		error: remoteConfigError,
-	} = useRemoteConfigSettings(isVisible)
-	const remoteRules = remoteConfigSettings.filter((s) => s.type === "rule")
-	const remoteWorkflows = remoteConfigSettings.filter((s) => s.type === "workflow")
-	const remoteSkills = remoteConfigSettings.filter((s) => s.type === "skill")
-	const hasRemoteRules = remoteRules.length > 0
-	const hasRemoteWorkflows = remoteWorkflows.length > 0
-	const hasRemoteSkills = remoteSkills.length > 0
+	const managedSettings: Array<{ type: "rule" | "workflow" | "skill"; name: string; content: string; enabled: boolean; locked: boolean; toggle: (enabled: boolean) => void }> = []
+	const isManagedLoading = false
+	const managedError: string | undefined = undefined
+	const remoteRules = managedSettings.filter((s) => s.type === "rule")
+	const remoteWorkflows = managedSettings.filter((s) => s.type === "workflow")
+	const remoteSkills = managedSettings.filter((s) => s.type === "skill")
+	const hasRemoteRules = false
+	const hasRemoteWorkflows = false
+	const hasRemoteSkills = false
 
 	// Handle toggle rule using gRPC
 	const toggleRule = (isGlobal: boolean, rulePath: string, enabled: boolean) => {
@@ -504,15 +501,15 @@ const ClineRulesToggleModal: React.FC = () => {
 
 					{/* Scrollable content area */}
 					<div className="flex-1 overflow-y-auto px-3 pb-3" style={{ minHeight: 0 }}>
-						{isRemoteConfigLoading && remoteConfigSettings.length === 0 && (
+						{isManagedLoading && managedSettings.length === 0 && (
 							<div className="text-xs text-description mb-3" role="status">
 								Loading managed configuration…
 							</div>
 						)}
-						{remoteConfigError && (
+						{managedError && (
 							<div className="text-xs text-vscode-errorForeground mb-3" role="alert">
-								Could not refresh managed configuration: {remoteConfigError}
-								{remoteConfigSettings.length > 0 ? " Showing the last loaded configuration." : ""}
+								Could not refresh managed configuration: {managedError}
+								{managedSettings.length > 0 ? " Showing the last loaded configuration." : ""}
 							</div>
 						)}
 						{currentView === "rules" ? (

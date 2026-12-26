@@ -28,7 +28,6 @@ function canonicalWorkflowName(value: string): string {
 
 /**
  * Verbatim port of @cline/shared's private `sanitizeSegment`
- * (src/remote-config/materializer.ts), which names the files that remote
  * workflows materialize to — lower-cased, disallowed character runs collapsed
  * to `-`, capped at 80 characters. Keep in sync with the original.
  */
@@ -68,16 +67,10 @@ function sanitizeRemoteSegment(value: string): string {
  * exact transformation to both sides before comparing (it is idempotent on
  * already-sanitized names).
  */
-function remoteWorkflowNameKey(value: string): string {
-	return sanitizeRemoteSegment(value.replace(WORKFLOW_FILE_EXTENSION_REGEX, ""))
-}
-
 function fileBasename(filePath: string): string {
 	return filePath.replace(/^.*[/\\]/, "")
 }
 
-/** Matches files materialized from remote config (`.cline/remote-config/…`). */
-const REMOTE_CONFIG_PATH_REGEX = /[/\\]\.cline[/\\]remote-config[/\\]/
 
 /** The discovered workflow files toggle filtering and matching operate on. */
 export interface WorkflowRecordRef {
@@ -212,10 +205,6 @@ export interface BuildDisabledWorkflowNamesOptions {
 	globalToggles?: Record<string, boolean>
 	/** Workspace `workflowToggles` — keyed by absolute file path. */
 	workspaceToggles?: Record<string, boolean>
-	/** `remoteWorkflowToggles` (global state) — keyed by remote workflow name. */
-	remoteToggles?: Record<string, boolean>
-	/** Names of remote workflows the organization locks on (`alwaysEnabled`). */
-	remoteAlwaysEnabledNames?: Iterable<string>
 }
 
 /**
@@ -249,31 +238,12 @@ export function buildDisabledWorkflowNames(options: BuildDisabledWorkflowNamesOp
 			enabledByBasename.set(key, (enabledByBasename.get(key) ?? false) || enabled)
 		}
 	}
-	// Distinct config names can sanitize to the same materialized name (case,
-	// punctuation, or the 80-char cap); merge collisions as enabled-if-any-
-	// enabled rather than letting the last entry win arbitrarily.
-	const remoteToggles = new Map<string, boolean>()
-	for (const [name, enabled] of Object.entries(options.remoteToggles ?? {})) {
-		const key = remoteWorkflowNameKey(name)
-		remoteToggles.set(key, (remoteToggles.get(key) ?? false) || enabled)
-	}
-	const remoteAlwaysEnabled = new Set([...(options.remoteAlwaysEnabledNames ?? [])].map(remoteWorkflowNameKey))
-
 	const disabled = new Set<string>()
 	for (const record of options.records) {
 		if (!record.name) {
 			continue
 		}
-		let enabled: boolean
-		if (REMOTE_CONFIG_PATH_REGEX.test(record.filePath)) {
-			// Key off the materialized file basename — the materializer derives it
-			// from the remote config name, so it stays correct even when the file's
-			// frontmatter aliases the command name to something else.
-			const remoteKey = remoteWorkflowNameKey(fileBasename(record.filePath))
-			enabled = remoteAlwaysEnabled.has(remoteKey) || remoteToggles.get(remoteKey) !== false
-		} else {
-			enabled = enabledByBasename.get(canonicalWorkflowName(fileBasename(record.filePath))) ?? true
-		}
+		const enabled = enabledByBasename.get(canonicalWorkflowName(fileBasename(record.filePath))) ?? true
 		if (!enabled) {
 			disabled.add(record.name)
 		}

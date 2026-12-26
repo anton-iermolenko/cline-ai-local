@@ -40,7 +40,7 @@ export interface SdkSessionLifecycleOptions {
 	foregroundCommands?: SdkForegroundCommandCoordinator
 	/** Resolves once the applicable remote config is ready for a new SDK session. */
 	beforeStartSession?: () => Promise<void>
-	/** Returns the latest prepared remote-config integration, if remote config is active. */
+	/** Returns the latest prepared session-host integration, if any. */
 	onSendStart?: (sessionId: string) => void
 	onSendComplete: (sessionId: string) => Promise<void> | void
 	onSendError: (error: unknown, sessionId: string) => Promise<void> | void

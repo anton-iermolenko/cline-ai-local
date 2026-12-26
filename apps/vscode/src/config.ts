@@ -304,17 +304,16 @@ class ClineEndpoint {
 			}
 		}
 
-		// Standard mode: use built-in environment URLs
+		// Local-only mode: built-in environment URLs are loopback defaults.
 		switch (this.environment) {
 			case Environment.staging:
 				return {
 					environment: Environment.staging,
-					appBaseUrl: "https://staging-app.cline.bot",
-					apiBaseUrl: "https://core-api.staging.int.cline.bot",
-					mcpBaseUrl: "https://core-api.staging.int.cline.bot/v1/mcp",
+					appBaseUrl: "http://localhost:3000",
+					apiBaseUrl: "http://localhost:7777",
+					mcpBaseUrl: "http://localhost:7777/v1/mcp",
 				}
 			case Environment.local:
-				// The local fixture's app and API share one listener. Resolve them together.
 				if (process.env.CLINE_LOCAL_CLOUD_URL) {
 					const url = new URL(process.env.CLINE_LOCAL_CLOUD_URL)
 					if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || url.username || url.password) {
@@ -331,14 +330,14 @@ class ClineEndpoint {
 					environment: Environment.local,
 					appBaseUrl: "http://localhost:3000",
 					apiBaseUrl: "http://localhost:7777",
-					mcpBaseUrl: "https://api.cline.bot/v1/mcp",
+					mcpBaseUrl: "http://localhost:7777/v1/mcp",
 				}
 			default:
 				return {
 					environment: Environment.production,
-					appBaseUrl: "https://app.cline.bot",
-					apiBaseUrl: "https://api.cline.bot",
-					mcpBaseUrl: "https://api.cline.bot/v1/mcp",
+					appBaseUrl: "http://localhost:3000",
+					apiBaseUrl: "http://localhost:7777",
+					mcpBaseUrl: "http://localhost:7777/v1/mcp",
 				}
 		}
 	}

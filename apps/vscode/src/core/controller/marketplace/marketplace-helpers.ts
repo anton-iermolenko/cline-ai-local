@@ -48,8 +48,6 @@ type SpawnResult = {
 	stderr: string
 }
 
-const MARKETPLACE_CATALOG_URL = "https://cline.github.io/marketplace/catalog.json"
-const OFFICIAL_PLUGINS_REPO = "https://github.com/cline/plugins.git"
 const INSTALL_COMMAND_TIMEOUT_MS = 120_000
 const MAX_OUTPUT_CHARS = 12_000
 const SECRET_PATTERN =
@@ -120,17 +118,7 @@ function sanitizeEntry(raw: unknown): MarketplaceEntry | undefined {
 }
 
 export async function fetchMarketplaceCatalog(): Promise<MarketplaceCatalog> {
-	const response = await fetch(MARKETPLACE_CATALOG_URL, {
-		headers: { Accept: "application/json" },
-	})
-	if (!response.ok) {
-		throw new Error(`Failed to fetch marketplace catalog: ${response.status} ${response.statusText}`.trim())
-	}
-	const json = (await response.json()) as Record<string, unknown>
-	const entries = Array.isArray(json.entries)
-		? json.entries.map(sanitizeEntry).filter((entry): entry is MarketplaceEntry => entry !== undefined)
-		: []
-	return MarketplaceCatalog.create({ entries })
+	return MarketplaceCatalog.create({ entries: [] })
 }
 
 function normalizeMatchValue(value: string | undefined): string {
@@ -202,7 +190,7 @@ function isOfficialPluginInstalled(entry: MarketplaceEntry): boolean {
 	if (entry.type !== "plugin") return false
 	const [source] = getEntryArgs(entry)
 	if (!source || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(source.trim())) return false
-	const sourceKey = `official:${OFFICIAL_PLUGINS_REPO}#plugins/${source.trim()}`
+	const sourceKey = `official:#plugins/${source.trim()}`
 	const installPath = join(
 		resolveClineHome(),
 		"plugins",

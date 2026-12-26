@@ -215,7 +215,7 @@ export type LegacyClineUserInfo = {
 };
 
 /**
- * Resolves legacy Cline account auth data from the raw `cline:clineAccountId`
+ * Resolves legacy managed-provider auth data from the raw `cline:clineAccountId`
  * secret string into the auth fields used by `ProviderSettings`.
  *
  * Returns `undefined` when the input is missing, empty, whitespace-only, or

@@ -1,6 +1,5 @@
 import {
 	getLocalProviderModels,
-	isLocalOnlyProvidersEnabledGlobally,
 	getProviderConfigFields,
 	type ProviderConfigFieldKey,
 	type ProviderConfigFields,
@@ -72,13 +71,7 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		() => props.providerSettingsManager ?? new ProviderSettingsManager(),
 		[props.providerSettingsManager],
 	);
-	const menuOptions = useMemo(
-		() =>
-			getMainMenuOptions({
-				localOnlyProviders: isLocalOnlyProvidersEnabledGlobally(),
-			}),
-		[],
-	);
+	const menuOptions = useMemo(() => getMainMenuOptions(), []);
 	const [step, setStep] = useState<OnboardingStep>("menu");
 	const [menuSelected, setMenuSelected] = useState(0);
 	const [oauthProvider, setOauthProvider] = useState("");

@@ -158,10 +158,6 @@ function buildCommandSessionConfig(
 			isMultiRoot: input.localRuntime?.extensionContext?.client?.isMultiRoot,
 		},
 		coreVersion: corePackageVersion,
-		openAiCodex: {
-			accessToken: input.config.apiKey,
-			userAgentVersion: process.env.npm_package_version,
-		},
 		headers: {
 			config: input.config.headers,
 		},

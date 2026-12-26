@@ -81,8 +81,8 @@ describe("ClineEndpoint configuration", () => {
 			const config = ClineEndpoint.config
 			config.environment.should.not.equal(Environment.selfHosted)
 			// Should use production defaults
-			config.appBaseUrl.should.equal("https://app.cline.bot")
-			config.apiBaseUrl.should.equal("https://api.cline.bot")
+			config.appBaseUrl.should.equal("http://localhost:3000")
+			config.apiBaseUrl.should.equal("http://localhost:7777")
 		})
 
 		it("should accept URLs with ports", async () => {
@@ -646,8 +646,8 @@ describe("ClineEndpoint configuration", () => {
 			// Should use production defaults
 			const config = ClineEndpoint.config
 			config.environment.should.not.equal(Environment.selfHosted)
-			config.appBaseUrl.should.equal("https://app.cline.bot")
-			config.apiBaseUrl.should.equal("https://api.cline.bot")
+			config.appBaseUrl.should.equal("http://localhost:3000")
+			config.apiBaseUrl.should.equal("http://localhost:7777")
 		})
 
 		it("should throw ClineConfigurationError for invalid bundled file", async () => {

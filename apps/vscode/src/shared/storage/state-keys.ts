@@ -12,11 +12,9 @@ import { ClineRulesToggles } from "@shared/cline-rules"
 import { HistoryItem } from "@shared/HistoryItem"
 import { DEFAULT_MCP_DISPLAY_MODE, McpDisplayMode } from "@shared/McpDisplayMode"
 import { toLegacyApiProvider } from "@shared/model-catalog/provider-helpers"
-import { GlobalInstructionsFile } from "@shared/remote-config/schema"
 import { Mode } from "@shared/storage/types"
 import { UserInfo } from "@shared/UserInfo"
 import { LanguageModelChatSelector } from "vscode"
-import { type BlobStoreSettings } from "./types"
 
 // ============================================================================
 // SINGLE SOURCE OF TRUTH FOR STORAGE KEYS
@@ -45,23 +43,8 @@ type FieldDefinition<T> = {
 
 type FieldDefinitions = Record<string, FieldDefinition<any>>
 
-export type ConfiguredAPIKeys = Partial<Record<ApiProvider, boolean>>
-const REMOTE_CONFIG_EXTRA_FIELDS = {
-	remoteConfiguredProviders: { default: [] as ApiProvider[] },
-	allowedMCPServers: { default: [] as Array<{ id: string }> },
-	remoteMCPServers: { default: undefined as Array<{ name: string; url: string; alwaysEnabled?: boolean }> | undefined },
-	previousRemoteMCPServers: { default: undefined as Array<{ name: string; url: string }> | undefined },
-	remoteGlobalRules: { default: undefined as GlobalInstructionsFile[] | undefined },
-	remoteGlobalWorkflows: { default: undefined as GlobalInstructionsFile[] | undefined },
-	remoteGlobalSkills: { default: undefined as GlobalInstructionsFile[] | undefined },
-	blockPersonalRemoteMCPServers: { default: false as boolean },
-	blobStoreConfig: { default: undefined as BlobStoreSettings | undefined },
-	configuredApiKeys: { default: {} as ConfiguredAPIKeys | undefined },
-} satisfies FieldDefinitions
-
 const GLOBAL_STATE_FIELDS = {
 	clineVersion: { default: undefined as string | undefined },
-	lastShownAnnouncementId: { default: undefined as string | undefined },
 	taskHistory: { default: [] as HistoryItem[], isAsync: true },
 	userInfo: { default: undefined as UserInfo | undefined },
 	favoritedModelIds: { default: [] as string[] },
@@ -76,19 +59,10 @@ const GLOBAL_STATE_FIELDS = {
 	isNewUser: { default: true as boolean },
 	welcomeViewCompleted: { default: undefined as boolean | undefined },
 	mcpDisplayMode: { default: DEFAULT_MCP_DISPLAY_MODE as McpDisplayMode },
-	multiRootEnabled: { default: true as boolean },
-	lastDismissedInfoBannerVersion: { default: 0 as number },
-	lastDismissedModelBannerVersion: { default: 0 as number },
-	lastDismissedCliBannerVersion: { default: 0 as number },
-	// Organization id of the last successful managed remote-config publish.
-	// Persistent evidence that this install is managed: the session gate uses it
-	// to fail closed when the user's identity cannot be resolved (API unreachable)
-	// instead of starting an unpoliced session. Cleared on explicit no-config.
-	lastManagedOrganizationId: { default: undefined as string | undefined },
 	remoteRulesToggles: { default: {} as ClineRulesToggles },
 	remoteWorkflowToggles: { default: {} as ClineRulesToggles },
 	remoteSkillsToggles: { default: {} as ClineRulesToggles },
-	dismissedBanners: { default: [] as Array<{ bannerId: string; dismissedAt: number }> },
+	multiRootEnabled: { default: true as boolean },
 	// Last Local/Cloud choice (and repository) picked on the home screen for new tasks
 	// Path to worktree that should auto-open Cline sidebar when launched
 	worktreeAutoOpenPath: { default: undefined as string | undefined },
@@ -270,7 +244,6 @@ const USER_SETTINGS_FIELDS = {
 	preferredLanguage: { default: "English" as string },
 	mode: { default: "act" as Mode },
 	backgroundEditEnabled: { default: false as boolean },
-	optOutOfRemoteConfig: { default: false as boolean },
 	showFeatureTips: { default: false as boolean },
 
 } satisfies FieldDefinitions
@@ -353,11 +326,9 @@ type BuildInterface<T extends Record<string, { default: any }>> = { [K in keyof 
 
 export type GlobalState = BuildInterface<typeof GLOBAL_STATE_FIELDS>
 export type Settings = BuildInterface<typeof SETTINGS_FIELDS>
-type RemoteConfigExtra = BuildInterface<typeof REMOTE_CONFIG_EXTRA_FIELDS>
 export type ApiHandlerOptionSettings = BuildInterface<typeof API_HANDLER_SETTINGS_FIELDS>
 export type ApiHandlerSettings = ApiHandlerOptionSettings & Secrets
 export type GlobalStateAndSettings = GlobalState & Settings
-export type RemoteConfigFields = GlobalStateAndSettings & RemoteConfigExtra
 
 // ============================================================================
 // TYPE ALIASES

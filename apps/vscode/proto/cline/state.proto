@@ -23,11 +23,6 @@ service StateService {
   rpc updateSettingsCli(UpdateSettingsRequestCli) returns (Empty);
   rpc updateTaskSettings(UpdateTaskSettingsRequest) returns (Empty);
   rpc setWelcomeViewCompleted(BooleanRequest) returns (Empty);
-  rpc updateInfoBannerVersion(Int64Request) returns (Empty);
-  rpc updateModelBannerVersion(Int64Request) returns (Empty);
-  rpc updateCliBannerVersion(Int64Request) returns (Empty);
-  rpc dismissBanner(StringRequest) returns (Empty);
-  rpc trackBannerEvent(TrackBannerEventRequest) returns (Empty);
   rpc installClineCli(EmptyRequest) returns (Empty);
   rpc checkCliInstallation(EmptyRequest) returns (Boolean);
   rpc getProcessInfo(EmptyRequest) returns (ProcessInfo);
@@ -256,7 +251,6 @@ message Settings {
   optional bool hooks_enabled = 152;
   optional bool subagents_enabled = 153;
   optional bool background_edit_enabled = 155;
-  optional bool opt_out_of_remote_config = 157;
   optional bool worktrees_enabled = 172;
   map<string, string> open_ai_headers = 177;
   optional string plan_mode_cline_model_id = 178;
@@ -264,7 +258,6 @@ message Settings {
   optional string act_mode_cline_model_id = 180;
   optional OpenRouterModelInfo act_mode_cline_model_info = 181;
   optional bool show_feature_tips = 182;
-  optional bool cloud_sessions_enabled = 188;
 }
 
 message State {
@@ -393,13 +386,10 @@ message UpdateSettingsRequest {
   optional OnboardingModelGroup onboarding_models = 33;
   optional bool background_edit_enabled = 36;
   optional string oca_reasoning_effort = 37;
-  optional bool opt_out_of_remote_config = 39;
   optional bool worktrees_enabled = 40;
   optional bool show_feature_tips = 42;
   optional string compaction_strategy = 44;
   optional bool web_search_enabled = 45;
-  optional bool cloud_sessions_enabled = 46;
-  optional bool local_only_providers = 47;
 }
 
 message UpdateTerminalConnectionTimeoutRequest {
@@ -431,10 +421,6 @@ message OnboardingModel {
   OpenRouterModelInfo info = 7;
 }
 
-message TrackBannerEventRequest {
-  string banner_id = 1;
-  string event_type = 2;
-}
 
 // Result of a connection test (OTEL, prompt uploading, etc.)
 message TestConnectionResult {

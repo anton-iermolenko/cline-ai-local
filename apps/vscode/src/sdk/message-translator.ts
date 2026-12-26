@@ -45,7 +45,6 @@ import type {
 } from "@shared/ExtensionMessage"
 import { Logger } from "@shared/services/Logger"
 import * as path from "path"
-import { isClineManagedProvider } from "@/shared/utils/cline"
 import { arePathsEqual, getDesktopDir } from "@/utils/path"
 import { MessageIdMinter } from "./message-id-minter"
 import { describeCredentialRejectedError, describeMissingCredentialError } from "./provider-credential-error"
@@ -56,7 +55,7 @@ import { isDeniedToolApprovalMistake, isKnownToolApprovalDenial } from "./tool-a
 // Translation result
 // ---------------------------------------------------------------------------
 
-import { CLINE_FREE_PROMOTION_ENDED_ERROR_CODE, ClineError, isClineFreePromotionEndedMessage, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
+import { ClineError, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
 /**
  * Result of translating a single SDK event into ClineMessages.
  * May produce zero or more messages.
@@ -1330,9 +1329,8 @@ function finalizeDanglingCompaction(
  * Renders a turn failure: an api_req_started carrying the error, so the
  * request row shows it via ErrorRow instead of a spinner, then
  * ask:"api_req_failed" as the last message, so the webview offers recovery
- * (Retry, Buy Credits, Sign In). The error text is reshaped into the
- * ClineError JSON that ErrorRow parses to pick a special card, e.g. the
- * Cline provider's 402 `insufficient_credits` body.
+ * (Retry). The error text is reshaped into the ClineError JSON that ErrorRow
+ * parses for structured presentation.
  */
 function pushTurnErrorRows(
 	messages: ClineMessage[],
@@ -2735,32 +2733,10 @@ function describeVertexGlobalRegionError(rawMessage: string, providerId?: string
 export function reshapeErrorForWebview(
 	error: { message?: string; status?: number; code?: string },
 	providerId?: string,
-	modelId?: string,
+	_modelId?: string,
 	errorClass?: ProviderErrorClass,
 ): string {
-	// The ClineError-JSON branches below are cline-provider flows (balance,
-	// spend limit), so "cline" stays their fallback id. The missing-credential
-	// message instead gets the raw value: defaulting there would name the wrong
-	// provider when the active provider id is unknown.
-	const clineErrorProviderId = providerId ?? "cline"
 	const rawMessage = error.message ?? "Unknown error"
-
-	// A retired cline-free/ model answers "model not found" once its free
-	// promotion ends and the id is removed from the catalog. Stamp the payload
-	// with a dedicated code so the webview renders the promotion-ended card
-	// instead of the generic model-not-found guidance below.
-	if (isClineFreePromotionEndedMessage(rawMessage, modelId)) {
-		return JSON.stringify({
-			message: rawMessage,
-			code: CLINE_FREE_PROMOTION_ENDED_ERROR_CODE,
-			providerId: clineErrorProviderId,
-			modelId,
-			details: {
-				code: CLINE_FREE_PROMOTION_ENDED_ERROR_CODE,
-				message: rawMessage,
-			},
-		})
-	}
 
 	// Vertex global-endpoint rejections get recovery guidance before the
 	// generic model-not-found rewrite can claim them (Google's Publisher
@@ -2774,11 +2750,8 @@ export function reshapeErrorForWebview(
 	// HTTP 401/403 while the typed error was still available). Raw provider
 	// bodies here are dead ends — e.g. Mistral's `{"detail":"Invalid API Key"}`
 	// is identical for a wrong, empty, or wrong-scope key — so point the user
-	// at the key configuration instead. Cline-account providers keep the JSON
-	// path below (the webview renders their auth failures as a sign-in card),
-	// and so does an *unknown* provider id: rewriting without knowing the
-	// provider could suppress that sign-in card for a cline-account failure.
-	if (errorClass === "auth" && providerId !== undefined && !isClineManagedProvider(providerId)) {
+	// at the key configuration instead.
+	if (errorClass === "auth" && providerId !== undefined) {
 		return describeCredentialRejectedError(rawMessage, providerId)
 	}
 
@@ -2789,7 +2762,6 @@ export function reshapeErrorForWebview(
 		parsed = JSON.parse(rawMessage)
 	} catch {
 		// Not JSON — try to find JSON embedded in the message
-		// (e.g. "Error: {\"code\":\"insufficient_credits\",...}")
 		const jsonMatch = rawMessage.match(/\{[\s\S]*"code"[\s\S]*\}/)
 		if (jsonMatch) {
 			try {
@@ -2801,44 +2773,6 @@ export function reshapeErrorForWebview(
 	}
 
 	if (!parsed) {
-		// Plain-text error — the SDK sometimes strips structured API error JSON
-		// and delivers only a human-readable string such as
-		// "Not enough credits available" or "Your daily spend limit of $20.00
-		// has been reached." Detect these by keyword and synthesize the
-		// ClineError-compatible JSON the webview expects.
-		const lower = rawMessage.toLowerCase()
-		if (
-			lower.includes("insufficient_credits") ||
-			lower.includes("insufficient credits") ||
-			lower.includes("insufficient balance") ||
-			lower.includes("not enough credits") ||
-			lower.includes("run out of credits") ||
-			lower.includes("out of credits")
-		) {
-			// Extract balance from text like "balance is $-0.14" if present
-			const balanceMatch = rawMessage.match(/\$(-?\d+(?:\.\d+)?)/)
-			const balance = balanceMatch ? Number.parseFloat(balanceMatch[1]) : 0
-			return JSON.stringify({
-				message: rawMessage,
-				code: "insufficient_credits",
-				providerId: clineErrorProviderId,
-				details: {
-					current_balance: balance,
-					message: rawMessage,
-				},
-			})
-		}
-		if (lower.includes("spend_limit_exceeded") || lower.includes("spend limit")) {
-			return JSON.stringify({
-				message: rawMessage,
-				code: "SPEND_LIMIT_EXCEEDED",
-				providerId: clineErrorProviderId,
-				details: {
-					code: "SPEND_LIMIT_EXCEEDED",
-					message: rawMessage,
-				},
-			})
-		}
 		const credentialMessage = describeMissingCredentialError(rawMessage, providerId)
 		if (credentialMessage) {
 			return credentialMessage
@@ -2850,43 +2784,7 @@ export function reshapeErrorForWebview(
 		return rawMessage
 	}
 
-	// Detect insufficient credits (402) — needs code + current_balance for
-	// ClineError.getErrorType() to return ClineErrorType.Balance
-	const code = (parsed.code as string) ?? error.code
-	if (code === "insufficient_credits" && typeof parsed.current_balance === "number") {
-		return JSON.stringify({
-			message: (parsed.message as string) ?? rawMessage,
-			code: "insufficient_credits",
-			providerId: clineErrorProviderId,
-			details: {
-				current_balance: parsed.current_balance,
-				total_spent: parsed.total_spent,
-				total_promotions: parsed.total_promotions,
-				message: (parsed.message as string) ?? "You have run out of credits.",
-				buy_credits_url: parsed.buy_credits_url,
-			},
-		})
-	}
-
-	// Detect spend limit exceeded (429)
-	if (code === "SPEND_LIMIT_EXCEEDED") {
-		return JSON.stringify({
-			message: (parsed.message as string) ?? rawMessage,
-			code: "SPEND_LIMIT_EXCEEDED",
-			providerId: clineErrorProviderId,
-			details: {
-				code: "SPEND_LIMIT_EXCEEDED",
-				limit_scope: parsed.limit_scope,
-				budget_period: parsed.budget_period,
-				limit_usd: parsed.limit_usd,
-				spent_usd: parsed.spent_usd,
-				resets_at: parsed.resets_at,
-				message: parsed.message,
-			},
-		})
-	}
-
-	// For other structured errors, pass through the parsed JSON so
-	// ClineError.parse() can still extract what it can.
+	// For structured errors, pass through the parsed JSON so ClineError.parse()
+	// can still extract what it can.
 	return JSON.stringify(parsed)
 }

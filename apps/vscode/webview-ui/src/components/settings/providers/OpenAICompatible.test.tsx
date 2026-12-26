@@ -683,24 +683,6 @@ describe("OpenAICompatibleProvider", () => {
 		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(1)
 	})
 
-	it("restores Azure settings and remote-config locks", async () => {
-		mocks.useExtensionState.mockReturnValue({
-			apiConfiguration: { azureApiVersion: "2025-04-01-preview", azureIdentity: true },
-			remoteConfigSettings: {
-				azureApiVersion: "2025-04-01-preview",
-				openAiBaseUrl: "https://managed.example/v1",
-				openAiHeaders: { "x-managed": "true" },
-			},
-		})
-		renderProvider()
-		await act(async () => {})
-
-		expect(screen.getByDisplayValue("http://localhost:1234/v1")).toBeDisabled()
-		expect(screen.getByRole("button", { name: "Add Header" })).toBeDisabled()
-		expect(screen.getByLabelText("Set Azure API version")).toBeDisabled()
-		expect(screen.getByRole("checkbox", { name: "Use Azure Identity Authentication" })).toBeChecked()
-	})
-
 	it("writes editable Azure settings through the legacy handlers", async () => {
 		renderProvider()
 		await act(async () => {})

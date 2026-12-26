@@ -1,7 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import type { AgentEvent, TeamEvent } from "@cline/core";
-import * as core from "@cline/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	handleEvent,
@@ -48,9 +47,6 @@ describe("handleEvent text formatting", () => {
 	let errorOutput = "";
 
 	beforeEach(() => {
-		vi.spyOn(core, "isLocalOnlyProvidersEnabledGlobally").mockReturnValue(
-			false,
-		);
 		output = "";
 		errorOutput = "";
 		setCurrentOutputMode("text");

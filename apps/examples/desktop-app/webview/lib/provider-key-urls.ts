@@ -20,7 +20,6 @@ const PROVIDER_API_KEY_URLS: Record<string, string> = {
 	wandb: "https://wandb.ai/settings",
 };
 
-/** Cline account dashboard, where Cline API keys are created and managed. */
 
 /**
  * Resolve the "get an API key" URL for a provider, preferring the catalog's

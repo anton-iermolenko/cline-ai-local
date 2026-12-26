@@ -60,7 +60,7 @@ const AboutSection = ({ version, extensionVariant, renderSectionHeader }: AboutS
 					<p>
 						<VSCodeLink href="https://docs.cline.bot/">Documentation</VSCodeLink>
 						{" • "}
-						<VSCodeLink href="https://cline.bot/">https://cline.bot</VSCodeLink>
+						<VSCodeLink href="https://github.com/anton-iermolenko/klynt-ai-local">Klynt on GitHub</VSCodeLink>
 						{PLATFORM_CONFIG.supportsThirdPartyNotices && (
 							<>
 								{" • "}

@@ -50,7 +50,7 @@ export const GenericProviderSettings = ({
 	currentMode,
 }: GenericProviderSettingsProps) => {
 	const [connectionError, setConnectionError] = useState<string>()
-	const { remoteConfigSettings, apiConfiguration } = useExtensionState()
+	const { apiConfiguration } = useExtensionState()
 	const { handleFieldChange } = useApiConfigurationHandlers()
 	const { models, defaultModelId, isLoading, isStale, error, refresh } = useProviderModels(providerId)
 	const { config, write, commitSelection } = useProviderConfig(providerId)
@@ -77,8 +77,8 @@ export const GenericProviderSettings = ({
 	const writeConnection = async (patch: Pick<ProviderConfigWritePatch, "apiKey" | "baseUrl">) => {
 		if (
 			providerId === "litellm" &&
-			((patch.baseUrl !== undefined && remoteConfigSettings?.liteLlmBaseUrl !== undefined) ||
-				(patch.apiKey !== undefined && remoteConfigSettings?.configuredApiKeys?.litellm))
+			((patch.baseUrl !== undefined && false) ||
+				(patch.apiKey !== undefined && false))
 		)
 			throw new Error("This LiteLLM connection is managed by your organization")
 		await write(patch)
@@ -104,7 +104,7 @@ export const GenericProviderSettings = ({
 
 	return (
 		<div>
-			{providerId === "litellm" && remoteConfigSettings?.configuredApiKeys?.litellm ? (
+			{providerId === "litellm" && false ? (
 				<p>API key managed by your organization</p>
 			) : (
 				<ApiKeyField
@@ -118,7 +118,7 @@ export const GenericProviderSettings = ({
 
 			{baseUrlField && (
 				<BaseUrlField
-					disabled={providerId === "litellm" && remoteConfigSettings?.liteLlmBaseUrl !== undefined}
+					disabled={providerId === "litellm" && false}
 					initialValue={config?.baseUrl}
 					label={baseUrlField.label}
 					onChange={handleBaseUrlChange}

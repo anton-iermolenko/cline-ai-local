@@ -40,7 +40,7 @@ export interface ClientContext {
 export interface UserContext {
 	/** PostHog / analytics distinct ID (an account or anonymous machine ID). */
 	distinctId?: string;
-	/** Authenticated Cline account ID, or null when explicitly signed out. */
+	/** Authenticated account ID, or null when explicitly signed out. */
 	accountId?: string | null;
 	email?: string;
 	organizationId?: string;

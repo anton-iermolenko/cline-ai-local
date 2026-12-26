@@ -96,7 +96,6 @@ interface PluginPackageManifest {
 
 const INSTALLS_DIRECTORY_NAME = "_installed";
 const PACKAGE_DIRECTORY_NAME = "package";
-const OFFICIAL_PLUGINS_REPO = "https://github.com/cline/plugins.git";
 const REMOTE_PLUGIN_FETCH_TIMEOUT_MS = 30_000;
 const REMOTE_PLUGIN_MAX_BYTES = 10 * 1024 * 1024;
 const HOST_PROVIDED_SDK_PREFIX = "@cline/";
@@ -172,7 +171,7 @@ export function isOfficialPluginSlug(source: string): boolean {
 }
 
 function resolveOfficialPluginsRepo(override: string | undefined): string {
-	return override?.trim() || OFFICIAL_PLUGINS_REPO;
+	return override?.trim() || "";
 }
 
 function parseNpmSpec(spec: string): { name: string } {
@@ -832,43 +831,6 @@ async function installGitPackage(
 	return packageRoot;
 }
 
-async function installOfficialPlugin(
-	parsed: Extract<ParsedPluginSource, { type: "official" }>,
-	stagingRoot: string,
-	npmCommand: string,
-	officialPluginsRepo: string,
-): Promise<string> {
-	const repoRoot = join(stagingRoot, "repo");
-	await runCommand("git", [
-		"clone",
-		"--filter=blob:none",
-		"--depth",
-		"1",
-		"--",
-		officialPluginsRepo,
-		repoRoot,
-	]);
-
-	const sourceRoot = join(repoRoot, "plugins", parsed.slug);
-	if (!existsSync(sourceRoot) || !statSync(sourceRoot).isDirectory()) {
-		throw new Error(
-			`Official Cline plugin "${parsed.slug}" was not found at plugins/${parsed.slug} in ${officialPluginsRepo}`,
-		);
-	}
-
-	const packageRoot = join(stagingRoot, PACKAGE_DIRECTORY_NAME);
-	await cp(sourceRoot, packageRoot, {
-		recursive: true,
-		filter: (sourcePath) => {
-			const name = basename(sourcePath);
-			return name !== ".git" && name !== "node_modules";
-		},
-	});
-	rmSync(repoRoot, { recursive: true, force: true });
-	await installPackageDependencies(packageRoot, npmCommand);
-	return packageRoot;
-}
-
 function remotePluginSizeLimitError(url: string): Error {
 	return new Error(
 		`Remote plugin file from ${url} exceeds the ${REMOTE_PLUGIN_MAX_BYTES} byte limit`,
@@ -1122,6 +1084,9 @@ export async function installPlugin(
 ): Promise<PluginInstallResult> {
 	const source = options.source.trim();
 	const parsed = parsePluginSource(source, options.sourceType);
+	if (parsed.type === "official") {
+		throw new Error("Official plugin installation is not available.");
+	}
 	const explicitCwd = options.cwd?.trim();
 	const cwd = explicitCwd ? resolve(explicitCwd) : process.cwd();
 	const pluginRoot = getPluginRoot(explicitCwd ? cwd : undefined);
@@ -1149,13 +1114,6 @@ export async function installPlugin(
 			packageRoot = await installNpmPackage(parsed, stagingRoot, npmCommand);
 		} else if (parsed.type === "git") {
 			packageRoot = await installGitPackage(parsed, stagingRoot, npmCommand);
-		} else if (parsed.type === "official") {
-			packageRoot = await installOfficialPlugin(
-				parsed,
-				stagingRoot,
-				npmCommand,
-				officialPluginsRepo,
-			);
 		} else if (parsed.type === "remote") {
 			packageRoot = await installRemoteFile(parsed, stagingRoot);
 		} else {

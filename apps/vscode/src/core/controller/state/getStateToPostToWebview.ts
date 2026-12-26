@@ -4,13 +4,11 @@
 // This allows the SdkController to reuse the classic state-building logic
 // without inheriting the entire classic Controller implementation.
 
-import { isLocalOnlyProvidersEnabledGlobally, isModelToolEnabledGlobally, readCompactionStrategyGlobally } from "@cline/core"
+import { isModelToolEnabledGlobally, readCompactionStrategyGlobally } from "@cline/core"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import type { ExtensionState, Platform } from "@shared/ExtensionMessage"
-import { ClineEnv } from "@/config"
 import { ExtensionRegistryInfo, HostRegistryInfo } from "@/registry"
 import { getDistinctId } from "@/services/logging/distinctId"
-import { getLatestAnnouncementId } from "@/utils/announcements"
 import { getClineOnboardingModels } from "../models/getClineOnboardingModels"
 
 /**
@@ -26,15 +24,12 @@ export async function getStateToPostToWebview(controller: {
 	foregroundCommandRunning?: boolean
 	workspaceManager?: any
 	checkpointRestoreInput?: ExtensionState["checkpointRestoreInput"]
-	isRemoteConfigAvailable?: boolean
-	currentRemoteConfigRevision?: number
 }): Promise<ExtensionState> {
 	const stateManager = controller.stateManager
 
 	// Get API configuration from cache for immediate access
 	const onboardingModels = getClineOnboardingModels()
 	const apiConfiguration = stateManager.getApiConfiguration()
-	const lastShownAnnouncementId = stateManager.getGlobalStateKey("lastShownAnnouncementId")
 	const taskHistory = stateManager.getGlobalStateKey("taskHistory")
 	const autoApprovalSettings = stateManager.getGlobalSettingsKey("autoApprovalSettings")
 	const browserSettings = stateManager.getGlobalSettingsKey("browserSettings")
@@ -44,17 +39,16 @@ export async function getStateToPostToWebview(controller: {
 	const compactionStrategy = readCompactionStrategyGlobally()
 	const webSearchEnabled = isModelToolEnabledGlobally("web_search")
 	const subagentsEnabled = stateManager.getGlobalSettingsKey("subagentsEnabled")
-	const userInfo = stateManager.getGlobalStateKey("userInfo")
 	const mcpMarketplaceEnabled = stateManager.getGlobalStateKey("mcpMarketplaceEnabled")
 	const mcpDisplayMode = stateManager.getGlobalStateKey("mcpDisplayMode")
 	const planActSeparateModelsSetting = stateManager.getGlobalSettingsKey("planActSeparateModelsSetting")
 	const enableCheckpointsSetting = stateManager.getGlobalSettingsKey("enableCheckpointsSetting")
 	const globalClineRulesToggles = stateManager.getGlobalStateKey("globalClineRulesToggles")
 	const globalWorkflowToggles = stateManager.getGlobalStateKey("globalWorkflowToggles")
-	const globalSkillsToggles = stateManager.getGlobalStateKey("globalSkillsToggles")
-	const localSkillsToggles = stateManager.getWorkspaceStateKey("localSkillsToggles")
 	const remoteRulesToggles = stateManager.getGlobalStateKey("remoteRulesToggles")
 	const remoteWorkflowToggles = stateManager.getGlobalStateKey("remoteWorkflowToggles")
+	const globalSkillsToggles = stateManager.getGlobalStateKey("globalSkillsToggles")
+	const localSkillsToggles = stateManager.getWorkspaceStateKey("localSkillsToggles")
 	const shellIntegrationTimeout = stateManager.getGlobalSettingsKey("shellIntegrationTimeout")
 	const terminalReuseEnabled = stateManager.getGlobalStateKey("terminalReuseEnabled")
 	const vscodeTerminalExecutionMode = stateManager.getGlobalStateKey("vscodeTerminalExecutionMode")
@@ -64,10 +58,6 @@ export async function getStateToPostToWebview(controller: {
 
 	const mcpResponsesCollapsed = stateManager.getGlobalStateKey("mcpResponsesCollapsed")
 	const favoritedModelIds = stateManager.getGlobalStateKey("favoritedModelIds")
-	const lastDismissedInfoBannerVersion = stateManager.getGlobalStateKey("lastDismissedInfoBannerVersion") || 0
-	const lastDismissedModelBannerVersion = stateManager.getGlobalStateKey("lastDismissedModelBannerVersion") || 0
-	const lastDismissedCliBannerVersion = stateManager.getGlobalStateKey("lastDismissedCliBannerVersion") || 0
-	const dismissedBanners = stateManager.getGlobalStateKey("dismissedBanners")
 	const showFeatureTips = stateManager.getGlobalSettingsKey("showFeatureTips")
 
 	const localClineRulesToggles = stateManager.getWorkspaceStateKey("localClineRulesToggles")
@@ -87,17 +77,11 @@ export async function getStateToPostToWebview(controller: {
 		.sort((a: any, b: any) => b.ts - a.ts)
 		.slice(0, 100)
 
-	const latestAnnouncementId = getLatestAnnouncementId()
-	const shouldShowAnnouncement = lastShownAnnouncementId !== latestAnnouncementId
 	const platform = process.platform as Platform
 	const distinctId = getDistinctId()
 	const version = ExtensionRegistryInfo.version
-	const clineConfig = ClineEnv.config()
-	const environment = clineConfig.environment
 	const hostPlatform = HostRegistryInfo.get()?.platform
 	const hostName = hostPlatform && hostPlatform !== "unknown" ? hostPlatform : undefined
-	const banners: ExtensionState["banners"] = []
-	const welcomeBanners: ExtensionState["welcomeBanners"] = []
 
 	return {
 		version,
@@ -114,13 +98,11 @@ export async function getStateToPostToWebview(controller: {
 		compactionStrategy,
 		webSearchEnabled,
 		subagentsEnabled,
-		userInfo,
 		mcpMarketplaceEnabled,
 		mcpDisplayMode,
 		planActSeparateModelsSetting,
 		enableCheckpointsSetting: enableCheckpointsSetting ?? true,
 		platform,
-		environment,
 		hostName,
 		distinctId,
 		globalClineRulesToggles: globalClineRulesToggles || {},
@@ -132,8 +114,6 @@ export async function getStateToPostToWebview(controller: {
 		globalWorkflowToggles: globalWorkflowToggles || {},
 		globalSkillsToggles: globalSkillsToggles || {},
 		localSkillsToggles: localSkillsToggles || {},
-		remoteRulesToggles,
-		remoteWorkflowToggles,
 		shellIntegrationTimeout,
 		terminalReuseEnabled,
 		vscodeTerminalExecutionMode,
@@ -143,7 +123,6 @@ export async function getStateToPostToWebview(controller: {
 		onboardingModels,
 		mcpResponsesCollapsed,
 		taskHistory: processedTaskHistory,
-		shouldShowAnnouncement,
 		favoritedModelIds,
 		backgroundCommandRunning: controller.backgroundCommandRunning ?? false,
 		backgroundCommandTaskId: controller.backgroundCommandTaskId,
@@ -160,18 +139,7 @@ export async function getStateToPostToWebview(controller: {
 			featureFlag: false,
 		},
 		hooksEnabled: getHooksEnabledSafe(stateManager.getGlobalSettingsKey("hooksEnabled")),
-		lastDismissedInfoBannerVersion,
-		lastDismissedModelBannerVersion,
-		remoteConfigSettings: stateManager.getRemoteConfigSettings?.(),
-		remoteConfigRevision: controller.currentRemoteConfigRevision ?? 0,
-		lastDismissedCliBannerVersion,
-		dismissedBanners,
 		backgroundEditEnabled: stateManager.getGlobalSettingsKey("backgroundEditEnabled"),
-		optOutOfRemoteConfig: stateManager.getGlobalSettingsKey("optOutOfRemoteConfig"),
-		remoteConfigAvailable: controller.isRemoteConfigAvailable ?? false,
 		showFeatureTips,
-		localOnlyProviders: isLocalOnlyProvidersEnabledGlobally(),
-		banners,
-		welcomeBanners,
 	} as ExtensionState
 }

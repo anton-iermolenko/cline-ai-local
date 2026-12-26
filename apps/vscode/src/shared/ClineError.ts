@@ -1,25 +1,10 @@
-import {
-	getClineOrgIndividualInferenceSubscriptionMessage,
-	isClineFreeModelLimitMessage,
-	isClineModelNotFoundMessage,
-	isClineNotSubscribedMessage,
-	isClineOrgIndividualInferenceSubscriptionMessage,
-	isClinePassLimitMessage,
-} from "@cline/llms"
 import { serializeError } from "serialize-error"
 const CLINE_ACCOUNT_AUTH_ERROR_MESSAGE = "Authentication required"
 
 export enum ClineErrorType {
 	Auth = "auth",
 	RateLimit = "rateLimit",
-	Balance = "balance",
-	SpendLimit = "spendLimit",
 	QuotaExceeded = "quotaExceeded",
-	Entitlement = "entitlement",
-	OrgClinePassRestriction = "orgClinePassRestriction",
-	ClinePassLimit = "clinePassLimit",
-	ClineFreeModelLimit = "clineFreeModelLimit",
-	ClineFreePromotionEnded = "clineFreePromotionEnded",
 	/** HTTP 404/405/410: the model id or endpoint path does not exist on the server. */
 	NotFound = "notFound",
 }
@@ -38,25 +23,7 @@ export const MODEL_NOT_FOUND_GUIDANCE =
 // not Auth: it is the proxy rejecting credentials, not the provider, and the
 // sign-in card would point the user at the wrong account.
 const AUTH_STATUSES = new Set([401, 403])
-const PAYMENT_REQUIRED_STATUS = 402
 const NOT_FOUND_STATUSES = new Set([404, 405, 410])
-
-export const CLINE_FREE_MODEL_ID_PREFIX = "cline-free/"
-/** Error code stamped by the host when it detects a retired free model (see message-translator). */
-export const CLINE_FREE_PROMOTION_ENDED_ERROR_CODE = "cline_free_promotion_ended"
-
-/**
- * Detects a request against a retired free model: once a promotion ends the
- * cline-free/ model is removed from the catalog and the backend answers "model
- * not found". The modelId gate keeps ordinary model-not-found errors on their
- * generic path. Mirrors the CLI's detection in apps/cli/src/utils/cline-pass-errors.ts.
- */
-export function isClineFreePromotionEndedMessage(message: string, modelId?: string): boolean {
-	if (!modelId?.toLowerCase().startsWith(CLINE_FREE_MODEL_ID_PREFIX)) {
-		return false
-	}
-	return isClineModelNotFoundMessage(message)
-}
 
 interface ErrorDetails {
 	/**
@@ -199,57 +166,6 @@ export class ClineError extends Error {
 		const message = rawMessage?.toLowerCase()
 		const detailMessage = typeof details?.message === "string" ? details.message : undefined
 
-		// Check balance error first (most specific)
-		if (code === "insufficient_credits" && typeof details?.current_balance === "number") {
-			return ClineErrorType.Balance
-		}
-
-		// Check spend limit exceeded (org-enforced budget cap, 429 SPEND_LIMIT_EXCEEDED)
-		// Must be checked before the generic rate-limit check since both use 429
-		if (code === "SPEND_LIMIT_EXCEEDED" || details?.code === "SPEND_LIMIT_EXCEEDED") {
-			return ClineErrorType.SpendLimit
-		}
-
-		if (
-			rawMessage === getClineOrgIndividualInferenceSubscriptionMessage() ||
-			(detailMessage ? isClineOrgIndividualInferenceSubscriptionMessage(detailMessage) : false) ||
-			(rawMessage ? isClineOrgIndividualInferenceSubscriptionMessage(rawMessage) : false)
-		) {
-			return ClineErrorType.OrgClinePassRestriction
-		}
-
-		if (
-			(detailMessage ? isClineNotSubscribedMessage(detailMessage) : false) ||
-			(rawMessage ? isClineNotSubscribedMessage(rawMessage) : false)
-		) {
-			return ClineErrorType.Entitlement
-		}
-
-		if (
-			(detailMessage ? isClineFreeModelLimitMessage(detailMessage) : false) ||
-			(rawMessage ? isClineFreeModelLimitMessage(rawMessage) : false)
-		) {
-			return ClineErrorType.ClineFreeModelLimit
-		}
-
-		if (
-			(detailMessage ? isClinePassLimitMessage(detailMessage) : false) ||
-			(rawMessage ? isClinePassLimitMessage(rawMessage) : false)
-		) {
-			return ClineErrorType.ClinePassLimit
-		}
-
-		// Retired free models must be classified before the status branch: the
-		// backend's model-not-found answer is a 404.
-		if (
-			code === CLINE_FREE_PROMOTION_ENDED_ERROR_CODE ||
-			details?.code === CLINE_FREE_PROMOTION_ENDED_ERROR_CODE ||
-			(detailMessage ? isClineFreePromotionEndedMessage(detailMessage, err.modelId) : false) ||
-			(rawMessage ? isClineFreePromotionEndedMessage(rawMessage, err.modelId) : false)
-		) {
-			return ClineErrorType.ClineFreePromotionEnded
-		}
-
 		// The HTTP status is the provider's own verdict and decides first. Only
 		// genuine credential rejections are Auth: labelling every 4xx that way
 		// sent users with a wrong model id or base URL (a 404) to the sign-in
@@ -259,9 +175,6 @@ export class ClineError extends Error {
 		if (status !== undefined) {
 			if (AUTH_STATUSES.has(status)) {
 				return ClineErrorType.Auth
-			}
-			if (status === PAYMENT_REQUIRED_STATUS) {
-				return ClineErrorType.Balance
 			}
 			if (NOT_FOUND_STATUSES.has(status)) {
 				return ClineErrorType.NotFound

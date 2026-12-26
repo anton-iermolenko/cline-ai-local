@@ -74,14 +74,6 @@ const editorFeatures: FeatureToggle[] = [
 
 const advancedFeatures: FeatureToggle[] = [
 	{
-		id: "local-only-providers",
-		label: "Local only",
-		description:
-			"Show local hosting providers and disable error/usage reporting, Cline sign-in and subscription prompts. Turn off to restore all providers and account features. Saved configurations are preserved.",
-		stateKey: "localOnlyProviders",
-		settingKey: "localOnlyProviders",
-	},
-	{
 		id: "hooks",
 		label: "Hooks",
 		description: "Enable lifecycle and tool hooks during task execution.",
@@ -162,7 +154,6 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		worktreesEnabled,
 		backgroundEditEnabled,
 		showFeatureTips,
-		localOnlyProviders,
 	} = useExtensionState()
 
 	// State lookup for mapped features
@@ -174,7 +165,6 @@ const FeatureSettingsSection = ({ renderSectionHeader }: FeatureSettingsSectionP
 		subagentsEnabled,
 		worktreesEnabled: worktreesEnabled?.user,
 		backgroundEditEnabled,
-		localOnlyProviders: localOnlyProviders ?? true,
 	}
 
 	// Visibility lookup for features with feature flags

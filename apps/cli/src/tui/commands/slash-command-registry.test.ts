@@ -26,19 +26,10 @@ describe("slash command registry", () => {
 		).toBe('/goal "goals/site design.md"');
 	});
 
-	it("hides account controls in Local only mode and restores them when disabled", () => {
+	it("does not expose an account command", () => {
 		expect(
-			resolveSlashCommand(
-				buildSlashCommandRegistry({}),
-				"account",
-			),
+			resolveSlashCommand(buildSlashCommandRegistry({}), "account"),
 		).toBeUndefined();
-		expect(
-			resolveSlashCommand(
-				buildSlashCommandRegistry({}),
-				"account",
-			)?.visible,
-		).toBe(true);
 	});
 	it("keeps TUI-local commands local even when runtime also advertises them", () => {
 		const registry = buildSlashCommandRegistry({
@@ -128,7 +119,6 @@ describe("slash command registry", () => {
 			expect.arrayContaining([
 				"settings",
 				"mcp",
-				"account",
 				"model",
 				"skills",
 				"quit",
@@ -334,16 +324,12 @@ describe("slash command registry", () => {
 		).toContain("settings");
 	});
 
-	it("always exposes the account command", () => {
+	it("does not expose an account command in system commands", () => {
 		const registry = buildSlashCommandRegistry({});
 
-		expect(resolveSlashCommand(registry, "account")).toMatchObject({
-			source: "tui",
-			execution: "local",
-			visible: true,
-		});
+		expect(resolveSlashCommand(registry, "account")).toBeUndefined();
 		expect(
 			getVisibleSystemSlashCommands(registry).map((command) => command.name),
-		).toContain("account");
+		).not.toContain("account");
 	});
 });

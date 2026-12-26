@@ -56,7 +56,7 @@ describe("marketplace installer", () => {
 		clineDir: string,
 		slug: string,
 	): string {
-		const sourceKey = `official:https://github.com/cline/plugins.git#plugins/${slug}`;
+		const sourceKey = `official:#plugins/${slug}`;
 		const hash = createHash("sha256")
 			.update(sourceKey)
 			.digest("hex")
@@ -803,7 +803,7 @@ describe("marketplace installer", () => {
 		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
 		process.env.CLINE_DIR = clineDir;
 		const sourceKey =
-			"official:https://github.com/cline/plugins.git#plugins/goal";
+			"official:#plugins/goal";
 		const hash = createHash("sha256")
 			.update(sourceKey)
 			.digest("hex")
@@ -862,7 +862,7 @@ describe("marketplace installer", () => {
 		const clineDir = mkdtempSync(join(tmpdir(), "cline-marketplace-test-"));
 		process.env.CLINE_DIR = clineDir;
 		const sourceKey =
-			"official:https://github.com/cline/plugins.git#plugins/goal";
+			"official:#plugins/goal";
 		const hash = createHash("sha256")
 			.update(sourceKey)
 			.digest("hex")
@@ -923,33 +923,15 @@ describe("marketplace installer", () => {
 		expect(spawnCommand).not.toHaveBeenCalled();
 	});
 
-	it("fetches the marketplace catalog through the server helper", async () => {
-		const fetchImpl = vi.fn(async () => {
-			return new Response(JSON.stringify({ version: 1, entries: [] }), {
-				headers: { "content-type": "application/json" },
-			});
-		});
+	it("serves an empty local marketplace catalog without contacting upstream", async () => {
+		const fetchImpl = vi.fn(async () => new Response("nope", { status: 503 }));
 
 		await expect(fetchMarketplaceCatalog(fetchImpl)).resolves.toEqual({
 			version: 1,
+			counts: { total: 0, plugins: 0, skills: 0, mcps: 0 },
+			tags: [],
 			entries: [],
 		});
-		expect(fetchImpl).toHaveBeenCalledWith(
-			"https://cline.github.io/marketplace/catalog.json",
-			{ headers: { Accept: "application/json" } },
-		);
-	});
-
-	it("surfaces marketplace catalog upstream failures", async () => {
-		const fetchImpl = vi.fn(async () => {
-			return new Response("nope", {
-				status: 503,
-				statusText: "Service Unavailable",
-			});
-		});
-
-		await expect(fetchMarketplaceCatalog(fetchImpl)).rejects.toThrow(
-			"Failed to fetch marketplace catalog: 503 Service Unavailable",
-		);
+		expect(fetchImpl).not.toHaveBeenCalled();
 	});
 });

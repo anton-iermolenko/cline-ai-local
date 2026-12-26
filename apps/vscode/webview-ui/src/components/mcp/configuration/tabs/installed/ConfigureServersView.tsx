@@ -5,10 +5,10 @@ import { McpServiceClient } from "@/services/grpc-client"
 import ServersToggleList from "./ServersToggleList"
 
 const ConfigureServersView = () => {
-	const { mcpServers: servers, navigateToSettings, remoteConfigSettings } = useExtensionState()
+	const { mcpServers: servers, navigateToSettings } = useExtensionState()
 
 	// Check if there are remote MCP servers configured
-	const hasRemoteMCPServers = remoteConfigSettings?.remoteMCPServers && remoteConfigSettings.remoteMCPServers.length > 0
+	const hasRemoteMCPServers = false
 
 	return (
 		<div style={{ padding: "16px 20px" }}>

@@ -12,7 +12,7 @@ import OnboardingView from "./components/onboarding/OnboardingView"
 
 // Mock component that mimics App behavior but works in Storybook
 const MockApp = () => {
-	const { showWelcome, showAnnouncement } = useExtensionState()
+	const { showWelcome } = useExtensionState()
 
 	return (
 		<HeroUIProvider>
@@ -20,9 +20,7 @@ const MockApp = () => {
 				<OnboardingView />
 			) : (
 				<ChatView
-					hideAnnouncement={() => {}}
 					isHidden={false}
-					showAnnouncement={showAnnouncement}
 					showHistoryView={() => {}}
 				/>
 			)}
@@ -255,7 +253,6 @@ const createMockState = (overrides: any = {}) => ({
 	apiConfiguration: mockApiConfiguration,
 	onboardingModels: undefined,
 	openRouterModels: STORYBOOK_OPENROUTER_MODELS,
-	showAnnouncement: false,
 	backgroundEditEnabled: false,
 	...overrides,
 })
@@ -381,7 +378,7 @@ export const Onboarding: Story = {
 }
 
 export const EmptyState: Story = {
-	decorators: [createStoryDecorator({ clineMessages: [], taskHistory: [], isNewUser: true, showAnnouncement: true })],
+	decorators: [createStoryDecorator({ clineMessages: [], taskHistory: [], isNewUser: true })],
 	parameters: {
 		docs: {
 			description: {
@@ -393,7 +390,7 @@ export const EmptyState: Story = {
 
 export const ReturnUser: Story = {
 	decorators: [
-		createStoryDecorator({ clineMessages: [], taskHistory: mockTaskHistory, isNewUser: true, showAnnouncement: false }),
+		createStoryDecorator({ clineMessages: [], taskHistory: mockTaskHistory, isNewUser: true }),
 	],
 	parameters: {
 		docs: {
