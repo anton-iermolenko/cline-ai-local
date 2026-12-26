@@ -88,7 +88,7 @@ export class E2ETestHelper {
 
 				try {
 					const title = await frame.title()
-					if (title.startsWith("Cline")) {
+					if (title.startsWith("Klynt")) {
 						this.cachedFrame = frame
 						return frame
 					}
@@ -109,7 +109,7 @@ export class E2ETestHelper {
 		await E2ETestHelper.waitUntil(async () => (await findSidebarFrame()) !== null, sidebarTimeoutMs)
 		const sidebar = await findSidebarFrame()
 		if (!sidebar) {
-			throw new Error("Cline sidebar detached before its application was ready")
+			throw new Error("Klynt sidebar detached before its application was ready")
 		}
 		// The frame title appears before React receives extension state. On cold
 		// macOS launches the document can stay blank longer than the 5s assertion

@@ -234,12 +234,6 @@ Module.prototype.require = function (id) {
 			getProviderConfigFields: () => [],
 			fetchClineRecommendedModels: async () => ({ recommended: [], free: [] }),
 			readGlobalSettings: () => ({ telemetryOptOut: false, ...readTestGlobalSettings() }),
-			isLocalOnlyProvidersEnabledGlobally: () => readTestGlobalSettings().localOnlyProviders !== false,
-			setLocalOnlyProvidersEnabledGlobally: (enabled) => {
-				const settingsPath = testGlobalSettingsPath()
-				fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
-				fs.writeFileSync(settingsPath, JSON.stringify({ ...readTestGlobalSettings(), localOnlyProviders: enabled }))
-			},
 			setTelemetryOptOutGlobally: () => undefined,
 			prepareRemoteConfigCoreIntegration: () => undefined,
 			createDefaultExecutors: () => ({}),

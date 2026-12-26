@@ -452,7 +452,7 @@ function resolveClineInvocation(): { command: string; argsPrefix: string[] } {
 	if (entry && /(?:^|[/\\])apps[/\\]cli[/\\]src[/\\]index\.ts$/.test(entry)) {
 		return { command: process.execPath, argsPrefix: [entry] };
 	}
-	return { command: "cline", argsPrefix: [] };
+	return { command: "klynt", argsPrefix: [] };
 }
 
 function isInsidePath(childPath: string, parentPath: string): boolean {
@@ -772,14 +772,14 @@ async function installSkill(
 	}
 	if (!isGlobalSkillInstalled(entry)) {
 		throw new Error(
-			`Skill install completed, but ${entry.name ?? entry.id} was not found in Cline's global skills directories.`,
+			`Skill install completed, but ${entry.name ?? entry.id} was not found in Klynt's global skills directories.`,
 		);
 	}
 	return {
 		id: entry.id,
 		type: entry.type,
 		status: "installed",
-		message: `Installed ${entry.name ?? entry.id} globally for Cline.`,
+		message: `Installed ${entry.name ?? entry.id} globally for Klynt.`,
 		output,
 	};
 }

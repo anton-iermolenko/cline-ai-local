@@ -19,7 +19,7 @@ import { getBlobStoreSettingsFromEnv } from "./shared/services/worker/worker"
 import { arePathsEqual } from "./utils/path"
 
 /**
- * Performs intialization for Cline that is common to all platforms.
+ * Performs intialization for Klynt that is common to all platforms.
  *
  * @param context
  * @returns The webview provider
@@ -31,8 +31,8 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 	Logger.subscribe((msg: string) => HostProvider.env.debugLog({ value: msg })) // Host debug logging
 
 	// Register the SDK early logger so diagnostic events from
-	// ProviderSettingsManager, RuntimeOAuthTokenManager, and Cline auth
-	// flow through Logger.debug → Cline output channel.
+	// ProviderSettingsManager, RuntimeOAuthTokenManager, and Klynt auth
+	// flow through Logger.debug → Klynt output channel.
 	// These components operate before/outside of ClineCore sessions, so the
 	// session-scoped logger can't reach them.
 	setSdkLogger({
@@ -50,7 +50,7 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 	try {
 		await StateManager.initialize(storageContext)
 	} catch (error) {
-		Logger.error("[Cline] CRITICAL: Failed to initialize StateManager:", error)
+		Logger.error("[Klynt] CRITICAL: Failed to initialize StateManager:", error)
 		HostProvider.window.showMessage({
 			type: ShowMessageType.ERROR,
 			message: "Failed to initialize storage. Please check logs for details or try restarting the client.",
@@ -84,7 +84,7 @@ export async function initialize(storageContext: StorageContext): Promise<Webvie
 
 /**
  * Checks if this workspace was opened from the worktree quick launch button.
- * If so, opens the Cline sidebar and clears the state.
+ * If so, opens the Klynt sidebar and clears the state.
  */
 async function checkWorktreeAutoOpen(stateManager: StateManager): Promise<void> {
 	try {
@@ -107,7 +107,7 @@ async function checkWorktreeAutoOpen(stateManager: StateManager): Promise<void> 
 		if (arePathsEqual(currentPath, worktreeAutoOpenPath)) {
 			// Clear the state first to prevent re-triggering
 			stateManager.setGlobalState("worktreeAutoOpenPath", undefined)
-			// Open the Cline sidebar
+			// Open the Klynt sidebar
 			await HostProvider.workspace.openClineSidebarPanel({})
 		}
 	} catch (error) {
@@ -116,7 +116,7 @@ async function checkWorktreeAutoOpen(stateManager: StateManager): Promise<void> 
 }
 
 /**
- * Performs cleanup when Cline is deactivated that is common to all platforms.
+ * Performs cleanup when Klynt is deactivated that is common to all platforms.
  */
 export async function tearDown(): Promise<void> {
 	try {
@@ -135,7 +135,7 @@ export async function tearDown(): Promise<void> {
 		try {
 			await StateManager.get().flushPendingState()
 		} catch (error) {
-			Logger.error("[Cline] Failed to flush pending state during teardown:", error)
+			Logger.error("[Klynt] Failed to flush pending state during teardown:", error)
 		}
 	}
 }

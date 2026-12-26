@@ -63,7 +63,7 @@ export const WelcomeSection: React.FC<WelcomeSectionProps> = ({ isVisible, showH
 									</button>
 								</TooltipTrigger>
 								<TooltipContent side="bottom">
-									View and manage git worktrees. Great for running parallel Cline tasks.
+									View and manage git worktrees. Great for running parallel Klynt tasks.
 								</TooltipContent>
 							</Tooltip>
 						)}

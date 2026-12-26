@@ -139,7 +139,7 @@ export async function executeComposioMetaTool(
 	} catch (error) {
 		return {
 			successful: false,
-			error: `Cline connectors request failed: ${error instanceof Error ? error.message : String(error)}`,
+			error: `Klynt connectors request failed: ${error instanceof Error ? error.message : String(error)}`,
 		};
 	}
 	const text = await response.text();
@@ -156,7 +156,7 @@ export async function executeComposioMetaTool(
 				: text.slice(0, 600);
 		return {
 			successful: false,
-			error: `Cline connectors proxy returned HTTP ${response.status} for ${slug}${preview ? `: ${preview}` : ""}`,
+			error: `Klynt connectors proxy returned HTTP ${response.status} for ${slug}${preview ? `: ${preview}` : ""}`,
 		};
 	}
 	return parsed ?? { successful: true };

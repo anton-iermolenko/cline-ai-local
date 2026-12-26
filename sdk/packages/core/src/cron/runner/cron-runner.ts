@@ -640,7 +640,7 @@ export class CronRunner {
 		const additional = mergeRulesForSystemPrompt(undefined, notes);
 		const metadata = await buildWorkspaceMetadata(workspaceRoot);
 		const base = buildClineSystemPrompt({
-			ide: "Cline Cron",
+			ide: "Klynt Cron",
 			workspaceRoot,
 			workspaceName: basename(workspaceRoot),
 			metadata,

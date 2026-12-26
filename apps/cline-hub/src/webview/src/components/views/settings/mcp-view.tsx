@@ -415,7 +415,7 @@ export function McpServersContent() {
 				title="MCP Servers"
 				meta={
 					<>
-						<CommandBadge>cline config mcp</CommandBadge>
+						<CommandBadge>klynt config mcp</CommandBadge>
 						<span className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
 							From settings file
 						</span>

@@ -64,7 +64,7 @@ export function resolveLaunchContext(
 		workspaceRoot;
 	if (!providerId || !modelId) {
 		throw new Error(
-			"No provider/model available. Start a session in another Cline client first, or set CLINE_PROVIDER and CLINE_MODEL.",
+			"No provider/model available. Start a session in another Klynt client first, or set CLINE_PROVIDER and CLINE_MODEL.",
 		);
 	}
 	return {

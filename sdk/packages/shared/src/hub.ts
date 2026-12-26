@@ -1132,12 +1132,12 @@ export function describeOutdatedHubSessions(counts: {
 }): string {
 	const sessions = counts.activeSessionCount;
 	if (typeof sessions !== "number" || sessions <= 0) {
-		return "active sessions from other Cline clients";
+		return "active sessions from other Klynt clients";
 	}
 	const sessionsPhrase = `${sessions} active session${sessions === 1 ? "" : "s"}`;
 	const clients = counts.participantClientCount;
 	if (typeof clients !== "number" || clients <= 0) {
 		return sessionsPhrase;
 	}
-	return `${sessionsPhrase} from ${clients} connected Cline client${clients === 1 ? "" : "s"}`;
+	return `${sessionsPhrase} from ${clients} connected Klynt client${clients === 1 ? "" : "s"}`;
 }

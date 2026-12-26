@@ -543,7 +543,7 @@ class DebugHarness {
 				if (frame.isDetached()) continue
 				try {
 					const title = await frame.title()
-					if (title.startsWith("Cline")) {
+					if (title.startsWith("Klynt")) {
 						this.sidebarFrame = frame
 						return frame
 					}
@@ -887,12 +887,12 @@ class DebugHarness {
 	async uiOpenSidebar(): Promise<any> {
 		if (!this.page) throw new Error("VSCode not running")
 		try {
-			await this.page.getByRole("tab", { name: /Cline/ }).locator("a").click()
+			await this.page.getByRole("tab", { name: /Klynt/ }).locator("a").click()
 		} catch {
 			// Activity bar might need a different approach
 			await this.page.keyboard.press("Meta+Shift+p")
 			await sleep(300)
-			await this.page.keyboard.type("Cline: Focus on Cline View")
+			await this.page.keyboard.type("Klynt: Focus on Klynt View")
 			await sleep(200)
 			await this.page.keyboard.press("Enter")
 		}

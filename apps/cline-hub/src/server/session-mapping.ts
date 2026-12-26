@@ -101,7 +101,7 @@ function summarizeClient(client: TrackedClient): {
 		normalizedType === "code-sidecar-observer" ||
 		normalizedType === "code-sidecar-list"
 	) {
-		return { key: "code-app", label: "Cline Desktop", name: "Cline Desktop" };
+		return { key: "code-app", label: "Klynt Desktop", name: "Klynt Desktop" };
 	}
 	return {
 		key: client.clientId,

@@ -26,7 +26,7 @@ export class TerminalRegistry {
 	static createTerminal(cwd?: string | vscode.Uri | undefined, shellPath?: string): TerminalInfo {
 		const terminalOptions: vscode.TerminalOptions = {
 			cwd,
-			name: "Cline",
+			name: "Klynt",
 			iconPath: new vscode.ThemeIcon(ExtensionRegistryInfo.iconId),
 			env: {
 				CLINE_ACTIVE: "true",

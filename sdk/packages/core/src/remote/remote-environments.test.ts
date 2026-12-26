@@ -789,7 +789,7 @@ describe("RemoteEnvironmentService", () => {
 		});
 
 		await expect(service.connect(profile.id)).rejects.toThrow(
-			"unsupported in SSH: no compatible Cline CLI binary",
+			"unsupported in SSH: no compatible Klynt CLI binary",
 		);
 		expect(invocations.some((invocation) => invocation.options.inputFile)).toBe(
 			false,

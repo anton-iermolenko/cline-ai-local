@@ -73,7 +73,7 @@ const primitivePageDetails = {
 	},
 	skill: {
 		title: "Skills",
-		description: "Install skills globally for Cline.",
+		description: "Install skills globally for Klynt.",
 		emptyInstalled: "No skills installed.",
 		emptyCatalog: "No skills match the current filters.",
 		icon: Zap,
@@ -97,9 +97,9 @@ const primitivePageDetails = {
 >;
 
 const primitiveCommands = {
-	mcp: "cline mcp install",
-	plugin: "cline plugin install",
-	skill: "cline skill add",
+	mcp: "klynt mcp install",
+	plugin: "klynt plugin install",
+	skill: "klynt skill add",
 } satisfies Record<MarketplacePrimitiveType, string>;
 
 export type MarketplaceLocalInstalledItem = {
@@ -203,7 +203,7 @@ function EntryDetails({
 						Environment setup needed
 					</p>
 					<p className="mt-1 text-xs leading-5 text-amber-800/80 dark:text-amber-100/80">
-						Add these values to your Cline/plugin environment after install.
+						Add these values to your Klynt plugin environment after install.
 					</p>
 					<div className="mt-3 grid gap-2">
 						{[...requiredEnv, ...optionalEnv].map((env) => (

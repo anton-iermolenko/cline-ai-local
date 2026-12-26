@@ -4,11 +4,6 @@ import { Logger } from "@/shared/services/Logger"
 import { DIFF_VIEW_URI_SCHEME } from "../VscodeDiffContentProvider"
 
 /**
- * Cline's GitHub avatar URL
- */
-const CLINE_AVATAR_URL = "https://avatars.githubusercontent.com/u/184127137"
-
-/**
  * VS Code implementation of CommentReviewController.
  *
  * Uses VS Code's Comment API to create inline comment threads on files.
@@ -25,7 +20,7 @@ export class VscodeCommentReviewController extends CommentReviewController imple
 	constructor() {
 		super()
 		// Create the comment controller
-		this.commentController = vscode.comments.createCommentController("cline-ai-review", "Cline AI Review")
+		this.commentController = vscode.comments.createCommentController("cline-ai-review", "Klynt Review")
 	}
 
 	/**
@@ -64,8 +59,7 @@ export class VscodeCommentReviewController extends CommentReviewController imple
 			body: new vscode.MarkdownString(comment.comment),
 			mode: vscode.CommentMode.Preview,
 			author: {
-				name: "Cline",
-				iconPath: vscode.Uri.parse(CLINE_AVATAR_URL),
+				name: "Klynt",
 			},
 		}
 
@@ -109,8 +103,7 @@ export class VscodeCommentReviewController extends CommentReviewController imple
 			body: new vscode.MarkdownString("_Thinking..._"),
 			mode: vscode.CommentMode.Preview,
 			author: {
-				name: "Cline",
-				iconPath: vscode.Uri.parse(CLINE_AVATAR_URL),
+				name: "Klynt",
 			},
 		}
 
@@ -179,8 +172,7 @@ export class VscodeCommentReviewController extends CommentReviewController imple
 			body: new vscode.MarkdownString(this.streamingContent || "_Thinking..._"),
 			mode: vscode.CommentMode.Preview,
 			author: {
-				name: "Cline",
-				iconPath: vscode.Uri.parse(CLINE_AVATAR_URL),
+				name: "Klynt",
 			},
 		}
 		// Create a new array to ensure VS Code detects the change
@@ -201,8 +193,7 @@ export class VscodeCommentReviewController extends CommentReviewController imple
 			body: new vscode.MarkdownString(finalContent),
 			mode: vscode.CommentMode.Preview,
 			author: {
-				name: "Cline",
-				iconPath: vscode.Uri.parse(CLINE_AVATAR_URL),
+				name: "Klynt",
 			},
 		}
 		this.streamingThread.comments = [commentObj]

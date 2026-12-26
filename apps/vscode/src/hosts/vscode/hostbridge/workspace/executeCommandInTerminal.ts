@@ -14,7 +14,7 @@ export async function executeCommandInTerminal(
 	try {
 		// Create terminal with fixed options
 		const terminalOptions: vscode.TerminalOptions = {
-			name: "Cline",
+			name: "Klynt",
 			iconPath: new vscode.ThemeIcon(ExtensionRegistryInfo.iconId),
 			env: {
 				CLINE_ACTIVE: "true",

@@ -350,7 +350,7 @@ export function ChannelsContent() {
 			<PageHeader
 				description={`${activeConnectors.length} connected. Start and manage connector channels for Klynt Hub.`}
 				title="Channels"
-				meta={<CommandBadge>cline connect</CommandBadge>}
+				meta={<CommandBadge>klynt connect</CommandBadge>}
 				actions={
 					<>
 						<Button

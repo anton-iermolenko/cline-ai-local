@@ -627,7 +627,7 @@ function App(props: TuiProps) {
 			showToast(
 				`The shared Klynt Hub was updated${
 					hubCoreVersion ? ` (core ${hubCoreVersion})` : ""
-				}. Run 'cline update' and restart when convenient.`,
+				}. Run 'klynt update' and restart when convenient.`,
 				"info",
 			);
 			return;
@@ -647,7 +647,7 @@ function App(props: TuiProps) {
 					return;
 				}
 				showToast(
-					"Hub still differs from this CLI. Run 'cline update' and restart when convenient.",
+					"Hub still differs from this CLI. Run 'klynt update' and restart when convenient.",
 					"info",
 				);
 				refocusTextareaRef.current();

@@ -535,7 +535,7 @@ export class RemoteEnvironmentService {
 		if (!localHelper || !(await this.dependencies.fileReadable(localHelper))) {
 			throw new Error(
 				`Remote target ${inspection.platform}/${inspection.arch} is unsupported in SSH: ` +
-					"no compatible Cline CLI binary is available. Build the Cline CLI for that target and set " +
+					"no compatible Klynt CLI binary is available. Build the Klynt CLI for that target and set " +
 					"CLINE_REMOTE_HELPER_BINARY; network installers are intentionally not used.",
 			);
 		}

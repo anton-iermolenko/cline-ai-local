@@ -734,7 +734,7 @@ function sdkToolToClineSayTool(toolName: string, input?: unknown): ClineSayTool 
 			const oldText = getStringField(parsedInput, "old_text") ?? getStringField(parsedInput, "old_str")
 			// `insert_line` inserts into an existing file (the SDK editor executor requires
 			// the file to already exist), so it is an edit — not a new-file creation. Without
-			// this the card mislabels a prepend/insert as "Cline wants to create a new file".
+			// this the card mislabels a prepend/insert as "Klynt wants to create a new file".
 			const insertLine = getNumberField(parsedInput, "insert_line")
 			const isEdit = toolName === "replace_in_file" || !!oldText || insertLine != null
 
@@ -995,7 +995,7 @@ function getApplyPatchString(input: unknown): string | undefined {
 
 /**
  * Split a multi-file apply_patch string into one ClineSayTool per file so each
- * "Cline wants to edit this file" row renders only that file's diff (cline#9904).
+ * "Klynt wants to edit this file" row renders only that file's diff (cline#9904).
  *
  * Returns [] for single-file (or unparseable) patches so callers keep the existing
  * single-message behavior — only genuinely multi-file patches are split.

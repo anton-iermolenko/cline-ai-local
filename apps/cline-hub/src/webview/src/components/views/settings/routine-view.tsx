@@ -879,7 +879,7 @@ export function RoutineSchedulesContent() {
 			<PageHeader
 				description="Scheduled jobs are run through the hub."
 				title="Schedules"
-				meta={<CommandBadge>cline schedule</CommandBadge>}
+				meta={<CommandBadge>klynt schedule</CommandBadge>}
 				actions={
 					<>
 						<Button
