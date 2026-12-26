@@ -68,7 +68,7 @@ def main():
     def api(path):
         request = Request(f"{api_base}/repos/{repo}/{path}", headers={
             "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ai-local-release-validation",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "klynt-release-validation",
         })
         with urlopen(request, timeout=30) as response:
             return json.load(response)

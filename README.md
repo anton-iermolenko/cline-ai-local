@@ -1,18 +1,18 @@
-<!-- AI Local fork introduction. Preserve the upstream README below its marker. -->
+<!-- Klynt introduction. Preserve the upstream README below its marker. -->
 <p align="center">
-  <img src="assets/branding/ai-local-banner.png" width="100%" alt="Cline / AI Local" />
+  <img src="assets/branding/klynt-banner.png" width="100%" alt="Klynt — Local-first coding agent" />
 </p>
 
 <p align="center">
-  <strong>Keep the thread. Follow the evidence. Finish the work.</strong>
+  <strong>Local-first coding agent.</strong>
 </p>
 
-**Cline / AI Local** adapts Cline's **CLI and VS Code extension** for sustained work with local models: clearer budgets, practical compaction, leaner tools, and reliable session recovery.
+**Klynt** is a local-first coding agent for your terminal and VS Code. Connect the model provider you already run — local or remote — and Klynt plans, edits, runs commands and tracks changes without an account or sign-in step.
 
-### What this fork provides
+### What Klynt provides
 
 - **See your context budget.** All Local-Only provider settings distinguish server-reported defaults from your overrides. See how instructions, compaction, preserved recent history, output, safety margin, and new work share the total context.
-- **Choose local hosting providers.** The **Local only** setting defaults on in VS Code and CLI. It disables error and usage reporting to Cline, Cline sign-in, account controls and subscription prompts. Switch it off to restore the full provider list and account features; saved configurations remain available.
+- **Choose your own model endpoint.** Connect a local server (Ollama, LM Studio, llama.cpp, vLLM, LiteLLM or another local endpoint) or an OpenAI/Anthropic-compatible provider. Keys stay on your machine and no account is required.
 - **Count requests before sending.** On ninfer-all, QEngine, Seppia, oMLX, vLLM and llama.cpp, native preflight counting measures prepared requests, keeping safety margins small and leaving more context available for useful work. oMLX serves MLX models on Apple Silicon Macs.
 - **Switch saved model profiles.** Default, Profile 1 and Compaction (Non-Thinking) are saved per provider, server and model. Compaction automatically uses its saved profile without switching chat settings. You can also select it for normal conversation, with thinking locked off.
 - **Compaction across local and compatible endpoints.** OpenAI Compatible and Anthropic Compatible use the same hierarchical history summaries with local estimates and an editable 2,048-token safety margin; native counters supply measurements where available. Recent exchanges and the latest human instruction are preserved. Balanced merges spread compression across history; targeted source checks can refresh missing or outdated details. The full recorded transcript remains available. [Technical approach](docs/compaction.md).
@@ -23,7 +23,7 @@
 - **Bootstrap your working setup.** The optional [bootstrap kit](bootstrap/README.md) supplies portable rules, explicitly requested Codex expert consultation and [notification templates](bootstrap/notifications/README.md). Add [SearXNG search](docs/sdk/web-research.mdx#searxng-plugin) for self-hosted research. Each integration is opt-in.
 - **Restore sessions more reliably.** Resume, Undo, checkpoints and edited messages preserve compaction state. Code-server logging and transport fixes improve stability across long sessions and recovery.
 
-The [fork modification inventory](docs/fork-differences.md) links these features and supporting fixes to their implementation and integration history.
+The [Klynt change inventory](docs/fork-differences.md) links these features and supporting fixes to their implementation and integration history.
 
 ### Run a goal with a persistent team
 
@@ -37,7 +37,7 @@ The coordinator assigns work and routes questions and reviews. Each worker has i
 
 Reopen the same goal file from the same project folder to resume the team. Add `--restart-role frontend` to start a fresh conversation for that role while retaining its worktree and tools. `/clear` returns to a regular chat. Goal integration stays local until you choose to push. The [goal teams guide](docs/cli/goal-team.md) covers setup, recovery and the task workflow.
 
-### Why this fork exists
+### Why Klynt exists
 
 It started with a [code-server logging recursion fix](https://github.com/cline/cline/pull/15066) and grew through everyday coding and research on local hardware. The focus is making context, memory and tools work together across sustained tasks.
 
@@ -64,19 +64,19 @@ The tradeoff favors a simple continuation context and fresh evidence over routin
 
 ![Rediscovery: detail decreases through summarization and merging, then can rise when the agent checks the source again. Without rediscovery, omitted detail remains outside the working context.](assets/docs/rediscovery.png)
 
-The working summaries are lossy; the saved transcript is retained separately. Designs described as lossless commonly preserve source records and retrieve selected detail into a smaller prompt. Archived evidence can still be stale, and either approach can miss relevant information. This fork includes bounded provenance and source references, but its ordinary continuation path does not depend on a general archive-search and summary-expansion system.
+The working summaries are lossy; the saved transcript is retained separately. Designs described as lossless commonly preserve source records and retrieve selected detail into a smaller prompt. Archived evidence can still be stale, and either approach can miss relevant information. Klynt includes bounded provenance and source references, but its ordinary continuation path does not depend on a general archive-search and summary-expansion system.
 
 See [the technical compaction guide](docs/compaction.md) for the map/merge algorithm, token limits, protected context, recovery behavior and tradeoffs. The [settings screenshot](assets/screenshots/local-model-settings.png) remains available as a UI reference.
 
 ### Builds and upstream
 
-On Linux amd64, install the CLI with `brew install anton-iermolenko/repack/cline-ai-local`. Download the matching VSIX and install it using **Install from VSIX** in VS Code or code-server. [Cline / AI Local releases](https://github.com/anton-iermolenko/cline-ai-local/releases)
+On Linux amd64, install the Klynt CLI with `brew install anton-iermolenko/repack/klynt`. Download the matching VSIX and install it using **Install from VSIX** in VS Code or code-server. [Klynt releases](https://github.com/anton-iermolenko/klynt-ai-local/releases)
 
-Fork VSIX builds use the separate extension ID **`aiermolenko.klynt`**. They install independently of upstream Cline; migrate the settings you want before uninstalling the old extension. VS Code extension storage has a new identity, while the shared CLI/SDK data directory remains shared. [Identity and migration details](local/README.md#release-identity).
+Klynt VSIX builds use the extension ID **`aiermolenko.klynt`**. They install independently of upstream Cline; migrate the settings you want before uninstalling the old extension. VS Code extension storage has its own identity, while the legacy CLI/SDK data directory (`~/.cline`) and `CLINE_*` environment variables remain shared. [Identity and migration details](local/README.md#release-identity).
 
 CLI and extension builds share one committed SDK source and a **`year.month.release`** version, with source provenance, runtime fingerprints and artifact hashes. See [builds and releases](local/README.md), the [development workflow](LOCAL_DEVELOPMENT.md), and [branding assets](assets/branding/README.md).
 
-This fork continues integrating upstream Cline and preserves its authorship and license. The original README follows; its installation commands and product links describe **upstream Cline**, not this fork.
+Klynt is based on Cline, originally created by Cline Bot Inc. and contributors. Cline remains available under its original license. Klynt continues to preserve upstream authorship and license while reworking the CLI and VS Code extension for local models. The original README follows; its installation commands and product links describe **upstream Cline**, not Klynt.
 
 ---
 

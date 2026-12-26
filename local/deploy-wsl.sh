@@ -14,35 +14,35 @@ if record.get("sourceBranch") != "local-main" or record.get("sourceCommit") != s
 release = json.loads(pathlib.Path(sys.argv[3]).read_text())
 package = json.loads((pathlib.Path(sys.argv[1]).parent / "package.json").read_text())
 if record.get("forkVersion") != release["version"] or package["version"] != release["version"]:
-    raise SystemExit("CLI package does not match the current AI Local release")
+    raise SystemExit("CLI package does not match the current Klynt release")
 PY
 version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$package_dir/package.json")
 release=${2:-$version-local-$(date -u +%Y%m%dT%H%M%SZ)}
 [[ $release =~ ^[a-zA-Z0-9._-]+$ ]] || exit 1
-[[ -x "$package_dir/bin/cline" ]] || { echo 'Compiled binary missing' >&2; exit 1; }
-base=/opt/cline-local
+[[ -x "$package_dir/bin/klynt" ]] || { echo 'Compiled binary missing' >&2; exit 1; }
+base=/opt/klynt-local
 mkdir -p "$base/releases" "$base/backup"
 [[ ! -e "$base/releases/$release" ]] || { echo 'Release already exists' >&2; exit 1; }
 cp -a "$package_dir" "$base/releases/$release"
 chown -R root:root "$base/releases/$release"
 chmod -R go-w "$base/releases/$release"
-sha256sum "$base/releases/$release/bin/cline" > "$base/releases/$release/SHA256SUMS"
+sha256sum "$base/releases/$release/bin/klynt" > "$base/releases/$release/SHA256SUMS"
 if [[ ! -e "$base/backup/original-launcher" && ! -L "$base/backup/original-launcher" ]]; then
     # Resolve the original relative npm symlink before storing it elsewhere.
-    if [[ -L /usr/local/bin/cline ]]; then
-        ln -s "$(readlink -f /usr/local/bin/cline)" "$base/backup/original-launcher"
-    elif [[ -e /usr/local/bin/cline ]]; then
-        cp -a /usr/local/bin/cline "$base/backup/original-launcher"
+    if [[ -L /usr/local/bin/klynt ]]; then
+        ln -s "$(readlink -f /usr/local/bin/klynt)" "$base/backup/original-launcher"
+    elif [[ -e /usr/local/bin/klynt ]]; then
+        cp -a /usr/local/bin/klynt "$base/backup/original-launcher"
     fi
 fi
 ln -s "releases/$release" "$base/current.new"
 mv -Tf "$base/current.new" "$base/current"
-cat > /usr/local/bin/cline.local-new <<'WRAPPER'
+cat > /usr/local/bin/klynt.local-new <<'WRAPPER'
 #!/bin/sh
 export CLINE_NO_AUTO_UPDATE=1
-exec /opt/cline-local/current/bin/cline "$@"
+exec /opt/klynt-local/current/bin/klynt "$@"
 WRAPPER
-chmod 755 /usr/local/bin/cline.local-new
-mv -Tf /usr/local/bin/cline.local-new /usr/local/bin/cline
+chmod 755 /usr/local/bin/klynt.local-new
+mv -Tf /usr/local/bin/klynt.local-new /usr/local/bin/klynt
 printf 'Installed %s\n' "$release"
-/usr/local/bin/cline --version
+/usr/local/bin/klynt --version

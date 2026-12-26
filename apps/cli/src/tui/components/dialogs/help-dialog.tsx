@@ -1,7 +1,9 @@
 // @jsxImportSource @opentui/react
 import type { ChoiceContext } from "@opentui-ui/dialog";
 import { useDialogKeyboard } from "@opentui-ui/dialog/react";
+import { version } from "../../../../package.json";
 import { useDialogPalette } from "../../hooks/use-theme";
+import { KLYNT_CREDIT, KLYNT_REPOSITORY_URL, KLYNT_TAGLINE } from "../klynt-splash-static";
 
 type HelpRow =
 	| { kind: "heading"; id: string; text: string }
@@ -9,6 +11,11 @@ type HelpRow =
 	| { kind: "spacer"; id: string };
 
 const HELP_ROWS: HelpRow[] = [
+	{ kind: "heading", id: "h-brand", text: KLYNT_TAGLINE },
+	{ kind: "entry", id: "about-version", key: "Version", desc: `Klynt v${version}` },
+	{ kind: "entry", id: "about-repo", key: "GitHub", desc: KLYNT_REPOSITORY_URL },
+	{ kind: "entry", id: "about-credit", key: "Credit", desc: KLYNT_CREDIT },
+	{ kind: "spacer", id: "s0" },
 	{ kind: "heading", id: "h-keys", text: "Keyboard Shortcuts" },
 	{
 		kind: "entry",
@@ -187,7 +194,7 @@ const HELP_ROWS: HelpRow[] = [
 		key: "/undo",
 		desc: "Restore to a previous checkpoint",
 	},
-	{ kind: "entry", id: "c-quit", key: "/quit", desc: "Exit Cline" },
+	{ kind: "entry", id: "c-quit", key: "/quit", desc: "Exit Klynt" },
 	{ kind: "entry", id: "c-help", key: "/help", desc: "Show this help" },
 
 	{ kind: "spacer", id: "s2" },
@@ -234,19 +241,19 @@ const HELP_ROWS: HelpRow[] = [
 	{
 		kind: "entry",
 		id: "w-connect",
-		key: "cline connect",
+		key: "klynt connect",
 		desc: "Set up messaging platform integrations",
 	},
 	{
 		kind: "entry",
 		id: "w-schedule",
-		key: "cline schedule",
+		key: "klynt schedule",
 		desc: "Create and manage scheduled cron tasks",
 	},
 	{
 		kind: "entry",
 		id: "w-mcp",
-		key: "cline mcp",
+		key: "klynt mcp",
 		desc: "Add, remove, and manage MCP servers",
 	},
 ];

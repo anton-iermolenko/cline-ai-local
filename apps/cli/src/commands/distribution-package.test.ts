@@ -47,12 +47,12 @@ describe("CLI distribution package shape", () => {
 				join(packageDir, "package.json"),
 				`${JSON.stringify(
 					{
-						name: "cline",
+						name: "klynt",
 						version: "1.2.3",
 						description: "CLI test package",
 						license: "Apache-2.0",
 						bin: {
-							cline: "./bin/cline",
+							klynt: "./bin/klynt",
 						},
 						scripts: {
 							postinstall: "node ./postinstall.mjs || true",
@@ -66,14 +66,14 @@ describe("CLI distribution package shape", () => {
 				)}\n`,
 			);
 			await writeFile(
-				join(packageDir, "bin", "cline"),
+				join(packageDir, "bin", "klynt"),
 				[
 					"#!/usr/bin/env node",
-					'console.log("cline wrapper smoke test");',
+					'console.log("klynt wrapper smoke test");',
 					"",
 				].join("\n"),
 			);
-			await chmod(join(packageDir, "bin", "cline"), 0o755);
+			await chmod(join(packageDir, "bin", "klynt"), 0o755);
 			await writeFile(
 				join(packageDir, "postinstall.mjs"),
 				"process.exit(0);\n",

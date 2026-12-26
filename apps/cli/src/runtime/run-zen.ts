@@ -64,7 +64,7 @@ export async function runZen(
 		address: hubUrl,
 		authToken: hubAuthToken,
 		clientType: "cli-zen",
-		displayName: "Cline CLI (zen)",
+		displayName: "Klynt CLI (zen)",
 		workspaceRoot,
 		cwd: config.cwd,
 	});

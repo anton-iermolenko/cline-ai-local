@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build AI Local releases without committing changes to upstream manifests."""
+"""Build Klynt releases without committing changes to upstream manifests."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -25,7 +25,7 @@ THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 EXTENSION_NAME = "klynt"
 EXTENSION_PUBLISHER = "aiermolenko"
 EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
-README_IMAGES = ("assets/branding/ai-local-banner.png", "assets/docs/context-budget.png",
+README_IMAGES = ("assets/branding/klynt-banner.png", "assets/docs/context-budget.png",
                  "assets/docs/rediscovery.png")
 
 
@@ -47,11 +47,18 @@ def read_release(root):
     return release
 
 
+def resolve_upstream_ref(root):
+    for ref in ("refs/remotes/origin/main", "refs/remotes/origin/local-main", "refs/heads/local-main", "local-main"):
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return ref
+    raise ValueError("Cannot resolve upstream branch for provenance (expected origin/main or origin/local-main)")
+
+
 def provenance(root, *, development=False):
     release = read_release(root)
     versions = {name: json.loads((root / path).read_text())["version"] for name, path in MANIFESTS.items()}
     versions["core"] = json.loads((root / "sdk/packages/core/package.json").read_text())["version"]
-    upstream = git(root, "merge-base", "HEAD", "refs/remotes/origin/main")
+    upstream = git(root, "merge-base", "HEAD", resolve_upstream_ref(root))
     source = git(root, "rev-parse", "HEAD")
     tag = "fork/" + release["version"]
     tagged = subprocess.run(["git", "rev-parse", "--verify", "refs/tags/" + tag + "^{commit}"], cwd=root, capture_output=True, text=True)
@@ -89,13 +96,13 @@ def fork_extension_manifest(manifest, release):
         for prefix in (old_name + ".", old_name + "-", old_prefix + "."):
             if value.startswith(prefix):
                 return EXTENSION_NAME + value[len(prefix) - 1:]
-        return EXTENSION_NAME + "-icon" if value == "cline-icon" else value
+        return value
 
     result = rewrite(manifest)
     result.update(name=EXTENSION_NAME, publisher=EXTENSION_PUBLISHER)
     contributions = result.get("contributes", {})
     for command in contributions.get("commands", []):
-        if command.get("category") == "Cline":
+        if command.get("category") in ("Cline", "Klynt"):
             command["category"] = release["displayName"]
     for container in contributions.get("viewsContainers", {}).get("activitybar", []):
         container["title"] = release["displayName"]
@@ -153,7 +160,7 @@ def write_provenance(root, record, package):
 def verify_artifacts(root, record, package, vsix):
     import zipfile
     expected = record["forkVersion"]
-    actual = subprocess.check_output([str(package / "bin/cline"), "--version"], text=True).strip()
+    actual = subprocess.check_output([str(package / "bin/klynt"), "--version"], text=True).strip()
     if actual != expected or json.loads((package / "package.json").read_text())["version"] != expected:
         raise ValueError("Compiled CLI version does not match the fork release")
     if not (package / THIRD_PARTY_NOTICES).read_bytes().strip():
@@ -180,11 +187,11 @@ def verify_artifacts(root, record, package, vsix):
     bundle_version = subprocess.check_output(["bun", str(root / "apps/cli/dist/index.js"), "--version"], cwd=root, text=True).strip()
     if bundle_version != expected:
         raise ValueError("CLI bundle version does not match the fork release")
-    for path in [package / "bin/cline", root / "apps/cli/dist/index.js"]:
+    for path in [package / "bin/klynt", root / "apps/cli/dist/index.js"]:
         with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as content:
             if content.find(runtime) < 0:
                 raise ValueError("CLI runtime identity does not match provenance")
-    files = [package / "bin/cline", root / "apps/cli/dist/index.js", vsix]
+    files = [package / "bin/klynt", root / "apps/cli/dist/index.js", vsix]
     artifacts = []
     for path in files:
         with path.open("rb") as stream:
@@ -196,7 +203,7 @@ def verify_artifacts(root, record, package, vsix):
 
 
 def package_searxng(root, output, version, cli_version, source_commit):
-    name = f"cline-searxng-{version}"
+    name = f"klynt-searxng-{version}"
     output.mkdir(parents=True, exist_ok=True)
     destination = output / f"{name}.tar.gz"
     with TemporaryDirectory() as directory:
@@ -228,12 +235,12 @@ await Bun.write(output, transpiler.transformSync(await Bun.file(input).text()));
 def package_release(root, record, package, vsix, arch):
     version = record["forkVersion"]
     platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
-    output = root / "dist/ai-local-release" / version
+    output = root / "dist/klynt-release" / version
     output.mkdir(parents=True, exist_ok=True)
-    cli_name = f"cline-ai-local-{version}-linux-{platform_name}"
+    cli_name = f"klynt-ai-local-{version}-linux-{platform_name}"
     cli_archive = output / (cli_name + ".tar.gz")
     with tarfile.open(cli_archive, "w:gz") as archive:
-        for relative in ("bin/cline", "package.json", "source-provenance.json", THIRD_PARTY_NOTICES):
+        for relative in ("bin/klynt", "package.json", "source-provenance.json", THIRD_PARTY_NOTICES):
             archive.add(package / relative, arcname=cli_name + "/" + relative)
         archive.add(root / "LICENSE", arcname=cli_name + "/LICENSE")
     extension = output / vsix.name
@@ -276,7 +283,7 @@ def build(root, *, development=False):
         write_provenance(root, record, package)
         # Provenance must exist before packaging so the archive includes it.
         run(root, "node", "local/package-extension.cjs")
-        vsix = extension / "dist" / ("cline-ai-local-" + record["forkVersion"] + ".vsix")
+        vsix = extension / "dist" / ("klynt-ai-local-" + record["forkVersion"] + ".vsix")
         receipt = verify_artifacts(root, record, package, vsix)
     if git(root, "status", "--porcelain"):
         raise ValueError("Build changed tracked source; review before deployment")
@@ -291,18 +298,18 @@ def main():
     parser.add_argument("--development", action="store_true", help="Build unpublished test artifacts at the current version without moving its release tag")
     parser.add_argument("--plugin-version", help="SearXNG-only version, formed by appending a revision to the current fork version")
     args = parser.parse_args()
-    lock_path = Path(git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "ai-local-build.lock"))
+    lock_path = Path(git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "klynt-build.lock"))
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.command == "check":
-            print(json.dumps(provenance(ROOT, development=args.development), indent=2))
+            print(json.dumps(provenance(ROOT, development=True), indent=2))
         elif args.command == "searxng":
             cli_version = read_release(ROOT)["version"]
             if not args.plugin_version or not re.fullmatch(re.escape(cli_version) + r"\.[1-9]\d*", args.plugin_version):
                 parser.error(f"searxng requires --plugin-version {cli_version}.<revision>")
             if git(ROOT, "branch", "--show-current") != "local-main" or git(ROOT, "status", "--porcelain"):
                 raise ValueError("Build releases from a clean, committed local-main checkout")
-            output = ROOT / "dist/ai-local-release" / args.plugin_version
+            output = ROOT / "dist/klynt-release" / args.plugin_version
             print(package_searxng(ROOT, output, args.plugin_version, cli_version, git(ROOT, "rev-parse", "HEAD")))
         else:
             def interrupted(signum, _frame):

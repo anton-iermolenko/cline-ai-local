@@ -96,11 +96,11 @@ export async function compileCliBinary(
 			: "/tmp";
 	mkdirSync(scratchRoot, { recursive: true });
 	const tmpDir = mkdtempSync(
-		join(scratchRoot, `cline-build-${input.bunTarget}-`),
+		join(scratchRoot, `klynt-build-${input.bunTarget}-`),
 	);
 	const tmpOutfile = join(
 		tmpDir,
-		input.outfile.endsWith(".exe") ? "cline.exe" : "cline",
+		input.outfile.endsWith(".exe") ? "klynt.exe" : "klynt",
 	);
 
 	const previousCwd = process.cwd();

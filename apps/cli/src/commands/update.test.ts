@@ -93,26 +93,26 @@ describe("getInstallationInfo", () => {
 	});
 
 	it("detects npm installs from the wrapper path passed to the compiled binary", () => {
-		const wrapperPath = createTempFile("lib/node_modules/cline/bin/cline");
+		const wrapperPath = createTempFile("lib/node_modules/klynt/bin/klynt");
 		process.env.CLINE_WRAPPER_PATH = wrapperPath;
 		process.argv = ["bun", "/$bunfs/root/cline", "update", "--verbose"];
 
 		expect(getInstallationInfo("1.2.3")).toEqual({
 			packageManager: PackageManager.NPM,
-			packageName: "cline",
-			updateCommand: "npm update -g cline --tag latest",
+			packageName: "klynt",
+			updateCommand: "npm update -g klynt --tag latest",
 		});
 	});
 
 	it("uses the nightly tag when the current CLI version is nightly", () => {
-		const wrapperPath = createTempFile("lib/node_modules/cline/bin/cline");
+		const wrapperPath = createTempFile("lib/node_modules/klynt/bin/klynt");
 		process.env.CLINE_WRAPPER_PATH = wrapperPath;
 		process.argv = ["bun", "/$bunfs/root/cline", "update", "--verbose"];
 
 		expect(getInstallationInfo("1.2.3-nightly.456")).toEqual({
 			packageManager: PackageManager.NPM,
-			packageName: "cline",
-			updateCommand: "npm update -g cline --tag nightly",
+			packageName: "klynt",
+			updateCommand: "npm update -g klynt --tag nightly",
 		});
 	});
 
@@ -120,15 +120,15 @@ describe("getInstallationInfo", () => {
 		// bun symlinks ~/.bun/bin/cline -> ~/.bun/install/global/node_modules/...,
 		// and realpathSync resolves through the symlink before detection runs.
 		const wrapperPath = createTempFile(
-			".bun/install/global/node_modules/cline/bin/cline",
+			".bun/install/global/node_modules/klynt/bin/klynt",
 		);
 		process.env.CLINE_WRAPPER_PATH = wrapperPath;
 		process.argv = ["bun", "/$bunfs/root/cline", "update", "--verbose"];
 
 		expect(getInstallationInfo("1.2.3")).toEqual({
 			packageManager: PackageManager.BUN,
-			packageName: "cline",
-			updateCommand: "bun add -g cline@latest",
+			packageName: "klynt",
+			updateCommand: "bun add -g klynt@latest",
 		});
 	});
 
@@ -138,7 +138,7 @@ describe("getInstallationInfo", () => {
 
 		expect(getInstallationInfo("1.2.3")).toEqual({
 			packageManager: PackageManager.UNKNOWN,
-			packageName: "cline",
+			packageName: "klynt",
 		});
 	});
 });
@@ -283,12 +283,12 @@ describe("deferred auto update", () => {
 		mockSpawn.mockReturnValue({ unref } as unknown as ChildProcess);
 
 		const outcome = await applyDeferredUpdate({
-			command: "npm update -g cline --tag latest --min-release-age=0",
+			command: "npm update -g klynt --tag latest --min-release-age=0",
 		});
 
 		expect(outcome).toBe("started");
 		expect(mockSpawn).toHaveBeenCalledWith(
-			"npm update -g cline --tag latest --min-release-age=0",
+			"npm update -g klynt --tag latest --min-release-age=0",
 			expect.objectContaining({
 				detached: true,
 				shell: true,
@@ -351,14 +351,14 @@ describe("withMinimumReleaseAgeBypass", () => {
 	it("adds the package-manager-specific cooldown bypass", () => {
 		expect(
 			withMinimumReleaseAgeBypass(
-				"npm update -g cline --tag latest",
+				"npm update -g klynt --tag latest",
 				PackageManager.NPM,
 			).command,
-		).toBe("npm update -g cline --tag latest --min-release-age=0");
+		).toBe("npm update -g klynt --tag latest --min-release-age=0");
 		expect(
-			withMinimumReleaseAgeBypass("bun add -g cline@latest", PackageManager.BUN)
+			withMinimumReleaseAgeBypass("bun add -g klynt@latest", PackageManager.BUN)
 				.command,
-		).toBe("bun add -g cline@latest --minimum-release-age=0");
+		).toBe("bun add -g klynt@latest --minimum-release-age=0");
 		expect(
 			withMinimumReleaseAgeBypass(
 				"yarn global add cline@latest",

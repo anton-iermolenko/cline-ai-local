@@ -112,7 +112,7 @@ describe("config view helpers", () => {
 		});
 
 		expect(getConfigPluginSections([clinePlugin, agentPlugin])).toEqual([
-			{ label: "Cline Plugins (1)", items: [clinePlugin] },
+			{ label: "Klynt Plugins (1)", items: [clinePlugin] },
 			{ label: "Agent Plugins (1)", items: [agentPlugin] },
 		]);
 	});

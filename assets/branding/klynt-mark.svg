@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Klynt app icon</title>
+  <desc id="desc">An ember-orange geometric K with a cream four-point flint spark at its junction on a deep charcoal rounded square.</desc>
+  <rect width="1024" height="1024" rx="232" ry="232" fill="#101216"/>
+  <g id="klynt-k" fill="#FF7A3D">
+    <rect x="252" y="252" width="156" height="520"/>
+    <polygon points="408,384 536,256 772,256 408,620"/>
+    <polygon points="408,640 536,768 772,768 408,404"/>
+  </g>
+  <path id="klynt-spark" d="M556 390 Q574 494 678 512 Q574 530 556 634 Q538 530 434 512 Q538 494 556 390 Z" fill="#FFF4E6"/>
+</svg>

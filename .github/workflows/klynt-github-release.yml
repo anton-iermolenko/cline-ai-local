@@ -1,4 +1,4 @@
-name: AI Local GitHub Release
+name: Klynt GitHub Release
 
 on:
   workflow_dispatch:
@@ -16,12 +16,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: ai-local-release-${{ inputs.release_tag || github.ref_name }}
+  group: klynt-release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   validate:
-    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
     environment:
       name: ci-quiet-period
       deployment: false
@@ -45,7 +45,7 @@ jobs:
 
   release:
     needs: validate
-    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(inputs.release_tag || github.ref_name, 'fork/')
     runs-on: ubuntu-24.04
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
@@ -84,17 +84,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cd "dist/ai-local-release/$VERSION"
+          cd "dist/klynt-release/$VERSION"
           sha256sum -c SHA256SUMS
-          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/ai-local-release-notes.md"
-          test -s "$RUNNER_TEMP/ai-local-release-notes.md"
+          git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/klynt-release-notes.md"
+          test -s "$RUNNER_TEMP/klynt-release-notes.md"
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Cline / AI Local $VERSION" \
-            --notes-file "$RUNNER_TEMP/ai-local-release-notes.md" \
-            "cline-ai-local-$VERSION-linux-amd64.tar.gz" "cline-ai-local-$VERSION.vsix" "cline-searxng-$VERSION.tar.gz" SHA256SUMS
+            --title "Klynt $VERSION" \
+            --notes-file "$RUNNER_TEMP/klynt-release-notes.md" \
+            "klynt-ai-local-$VERSION-linux-amd64.tar.gz" "klynt-ai-local-$VERSION.vsix" "klynt-searxng-$VERSION.tar.gz" SHA256SUMS
 
   searxng:
-    if: github.repository == 'anton-iermolenko/cline-ai-local' && startsWith(github.ref_name, 'searxng/')
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' && startsWith(github.ref_name, 'searxng/')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,9 +118,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=${GITHUB_REF_NAME#searxng/}
-          cd "dist/ai-local-release/$version"
-          sha256sum "cline-searxng-$version.tar.gz" > SHA256SUMS
+          cd "dist/klynt-release/$version"
+          sha256sum "klynt-searxng-$version.tar.gz" > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
-            --title "Cline SearXNG $version" \
-            --notes "Optional SearXNG plugin for Cline AI Local. See the archive's source-provenance.json for its matching CLI version." \
-            "cline-searxng-$version.tar.gz" SHA256SUMS
+            --title "Klynt SearXNG $version" \
+            --notes "Optional SearXNG plugin for Klynt. See the archive's source-provenance.json for its matching CLI version." \
+            "klynt-searxng-$version.tar.gz" SHA256SUMS

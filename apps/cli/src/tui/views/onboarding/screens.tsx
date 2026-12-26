@@ -693,10 +693,10 @@ export function OnboardingMainMenuScreen(props: {
 				marginTop={1}
 			>
 				<text fg={defaultFg}>
-					<strong>Welcome to Cline</strong>
+					<strong>Welcome to Klynt</strong>
 				</text>
 				<text fg="gray" marginTop={1}>
-					Connect a model provider to get started.
+					A local-first coding agent. Connect a provider — no account or sign-in needed.
 				</text>
 			</box>
 

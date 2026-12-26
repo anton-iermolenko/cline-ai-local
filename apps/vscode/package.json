@@ -1,7 +1,7 @@
 {
 	"name": "claude-dev",
-	"displayName": "Cline",
-	"description": "Autonomous coding agent right in your IDE, capable of creating/editing files, running commands, using the browser, and more with your permission every step of the way.",
+	"displayName": "Klynt",
+	"description": "Local-first coding agent for VS Code. Bring your own model endpoint — no account required.",
 	"version": "4.1.26",
 	"icon": "assets/icons/icon.png",
 	"engines": {
@@ -14,9 +14,9 @@
 	"publisher": "saoudrizwan",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/cline/cline"
+		"url": "https://github.com/anton-iermolenko/klynt-ai-local"
 	},
-	"homepage": "https://cline.bot",
+	"homepage": "https://github.com/anton-iermolenko/klynt-ai-local",
 	"categories": [
 		"AI",
 		"Chat",
@@ -26,19 +26,22 @@
 		"Testing"
 	],
 	"keywords": [
-		"cline",
-		"claude",
+		"klynt",
+		"local-first",
+		"local-models",
+		"ollama",
 		"dev",
 		"mcp",
-		"openrouter",
 		"coding",
 		"agent",
 		"autonomous",
-		"chatgpt",
-		"sonnet",
 		"ai",
-		"llama"
+		"llama",
+		"cli"
 	],
+	"bugs": {
+		"url": "https://github.com/anton-iermolenko/klynt-ai-local/issues"
+	},
 	"activationEvents": [
 		"onLanguage",
 		"onUri",
@@ -46,41 +49,32 @@
 	],
 	"main": "./dist/extension.js",
 	"contributes": {
-		"icons": {
-			"cline-icon": {
-				"description": "cline",
-				"default": {
-					"fontPath": "assets/icons/cline-bot.woff",
-					"fontCharacter": "\\e900"
-				}
-			}
-		},
 		"walkthroughs": [
 			{
 				"id": "ClineWalkthrough",
-				"title": "Meet Cline, your new coding partner",
-				"description": "Cline codes like a developer because it thinks like one. Here are 5 ways to put it to work:",
+				"title": "Meet Klynt, your local-first coding partner",
+				"description": "Klynt is a local-first coding agent for your terminal and VS Code. Here are 5 ways to put it to work:",
 				"steps": [
 					{
 						"id": "welcome",
 						"title": "Start with a Goal, Not Just a Prompt",
-						"description": "Tell Cline what you want to achieve. It plans, asks, and then codes, like a true partner.",
+						"description": "Tell Klynt what you want to achieve. It plans, asks, and then codes with you.",
 						"media": {
 							"markdown": "walkthrough/step1.md"
 						}
 					},
 					{
 						"id": "learn",
-						"title": "Let Cline Learn Your Codebase",
-						"description": "Point Cline to your project. It builds understanding to make smart, context-aware changes.",
+						"title": "Let Klynt Learn Your Codebase",
+						"description": "Point Klynt to your project. It builds understanding to make smart, context-aware changes.",
 						"media": {
 							"markdown": "walkthrough/step2.md"
 						}
 					},
 					{
 						"id": "advanced-features",
-						"title": "Always Use the Best AI Models",
-						"description": "Cline empowers you with State-of-the-Art AI, connecting to top models (Anthropic, Gemini, OpenAI & more).",
+						"title": "Bring Your Own Model",
+						"description": "Connect the local server or compatible endpoint you already run — no account required.",
 						"media": {
 							"markdown": "walkthrough/step3.md"
 						}
@@ -96,7 +90,7 @@
 					{
 						"id": "getting-started",
 						"title": "You're Always in Control",
-						"description": "Review Cline's plans and diffs. Approve changes before they happen. No surprises.",
+						"description": "Review Klynt's plans and diffs. Approve changes before they happen. No surprises.",
 						"media": {
 							"markdown": "walkthrough/step5.md"
 						},
@@ -111,7 +105,7 @@
 			"activitybar": [
 				{
 					"id": "claude-dev-ActivityBar",
-					"title": "Cline",
+					"title": "Klynt",
 					"icon": "assets/icons/icon.svg"
 				}
 			]
@@ -160,74 +154,74 @@
 			{
 				"command": "cline.dev.createTestTasks",
 				"title": "Create Test Tasks",
-				"category": "Cline",
+				"category": "Klynt",
 				"when": "cline.isDevMode"
 			},
 			{
 				"command": "cline.dev.expireMcpOAuthTokens",
 				"title": "Expire MCP OAuth Tokens (for testing)",
-				"category": "Cline",
+				"category": "Klynt",
 				"when": "cline.isDevMode"
 			},
 			{
 				"command": "cline.addToChat",
-				"title": "Add to Cline",
-				"category": "Cline"
+				"title": "Add to Klynt",
+				"category": "Klynt"
 			},
 			{
 				"command": "cline.addTerminalOutputToChat",
-				"title": "Add to Cline",
-				"category": "Cline"
+				"title": "Add to Klynt",
+				"category": "Klynt"
 			},
 			{
 				"command": "cline.focusChatInput",
 				"title": "Jump to Chat Input",
-				"category": "Cline"
+				"category": "Klynt"
 			},
 			{
 				"command": "cline.generateGitCommitMessage",
-				"title": "Generate Commit Message with Cline",
-				"category": "Cline",
-				"icon": "$(cline-icon)"
+				"title": "Generate Commit Message with Klynt",
+				"category": "Klynt",
+				"icon": "$(sparkle)"
 			},
 			{
 				"command": "cline.abortGitCommitMessage",
-				"title": "Generate Commit Message with Cline - Stop",
-				"category": "Cline",
+				"title": "Generate Commit Message with Klynt - Stop",
+				"category": "Klynt",
 				"icon": "$(debug-stop)"
 			},
 			{
 				"command": "cline.explainCode",
-				"title": "Explain with Cline",
-				"category": "Cline"
+				"title": "Explain with Klynt",
+				"category": "Klynt"
 			},
 			{
 				"command": "cline.improveCode",
-				"title": "Improve with Cline",
-				"category": "Cline"
+				"title": "Improve with Klynt",
+				"category": "Klynt"
 			},
 			{
 				"command": "cline.jupyterGenerateCell",
-				"title": "Generate Jupyter Cell with Cline",
-				"category": "Cline",
+				"title": "Generate Jupyter Cell with Klynt",
+				"category": "Klynt",
 				"icon": "$(sparkle)"
 			},
 			{
 				"command": "cline.jupyterExplainCell",
-				"title": "Explain Jupyter Cell with Cline",
-				"category": "Cline",
+				"title": "Explain Jupyter Cell with Klynt",
+				"category": "Klynt",
 				"icon": "$(question)"
 			},
 			{
 				"command": "cline.jupyterImproveCell",
-				"title": "Improve Jupyter Cell with Cline",
-				"category": "Cline",
+				"title": "Improve Jupyter Cell with Klynt",
+				"category": "Klynt",
 				"icon": "$(lightbulb)"
 			},
 			{
 				"command": "cline.openWalkthrough",
 				"title": "Open Walkthrough",
-				"category": "Cline"
+				"category": "Klynt"
 			}
 		],
 		"keybindings": [
@@ -336,13 +330,13 @@
 			]
 		},
 		"configuration": {
-			"title": "Cline",
+			"title": "Klynt",
 			"properties": {
 				"cline.pushNotifications.responseCompleted": {
 					"type": "boolean",
 					"default": false,
 					"scope": "window",
-					"markdownDescription": "Send a Home Assistant push notification when Cline finishes responding in this VS Code window. Uses the shared Cline CLI notification helper. Question and error notifications are controlled separately."
+					"markdownDescription": "Send a Home Assistant push notification when Klynt finishes responding in this VS Code window. Uses the shared Klynt CLI notification helper. Question and error notifications are controlled separately."
 				}
 			}
 		}

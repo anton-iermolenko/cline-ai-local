@@ -73,7 +73,7 @@ const SETTINGS_TABS: SettingsTab[] = [
 	{
 		id: "about",
 		name: "About",
-		tooltipText: "About Cline / AI Local",
+		tooltipText: "About Klynt",
 		headerText: "About",
 		icon: Info,
 	},

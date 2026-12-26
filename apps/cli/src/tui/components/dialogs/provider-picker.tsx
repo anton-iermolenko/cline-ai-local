@@ -840,7 +840,7 @@ export function OAuthApiKeyInputContent(
 			{saveError && <text fg="red">{saveError}</text>}
 
 			<text fg="gray">
-				Use an API key from your Cline dashboard instead of OAuth login. This
+				Use an API key from your provider dashboard instead of OAuth login. This
 				replaces any saved login tokens.
 			</text>
 

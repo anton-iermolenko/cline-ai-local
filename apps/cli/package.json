@@ -1,28 +1,27 @@
 {
 	"name": "@cline/cli",
-	"displayName": "cline",
+	"displayName": "Klynt",
 	"version": "3.0.74",
-	"description": "Autonomous coding agent CLI - capable of creating/editing files, running commands, using the browser, and more",
+	"description": "Local-first coding agent for the CLI. Bring your own model endpoint — no account required.",
 	"type": "module",
 	"publishConfig": {
 		"access": "public"
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/cline/cline.git",
+		"url": "git+https://github.com/anton-iermolenko/klynt-ai-local.git",
 		"directory": "apps/cli"
 	},
 	"keywords": [
-		"cline",
-		"claude",
+		"klynt",
+		"local-first",
+		"local-models",
+		"ollama",
 		"dev",
 		"mcp",
-		"openrouter",
 		"coding",
 		"agent",
 		"autonomous",
-		"chatgpt",
-		"sonnet",
 		"ai",
 		"llama",
 		"cli"
@@ -31,12 +30,12 @@
 		"name": "Cline Bot Inc."
 	},
 	"license": "Apache-2.0",
-	"homepage": "https://cline.bot",
+	"homepage": "https://github.com/anton-iermolenko/klynt-ai-local",
 	"bugs": {
-		"url": "https://github.com/cline/cline/issues"
+		"url": "https://github.com/anton-iermolenko/klynt-ai-local/issues"
 	},
 	"bin": {
-		"cline": "src/index.ts"
+		"klynt": "src/index.ts"
 	},
 	"engines": {
 		"node": ">=22"

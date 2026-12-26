@@ -226,14 +226,14 @@ export function ClineModelSelectorDialogContent(
 	const palette = useDialogPalette();
 	const [state, setState] = useState<ClineModelEntriesState>({
 		status: "loading",
-		message: "Loading Cline models...",
+		message: "Loading Klynt models...",
 	});
 	const generation = useRef(0);
 
 	const reload = useCallback(async () => {
 		const currentGeneration = generation.current + 1;
 		generation.current = currentGeneration;
-		setState({ status: "loading", message: "Loading Cline models..." });
+		setState({ status: "loading", message: "Loading Klynt models..." });
 		try {
 			const entries = await loadEntries();
 			if (generation.current === currentGeneration) {

@@ -578,13 +578,13 @@ function App(props: TuiProps) {
 					if (!update) {
 						// choice() resolves undefined on Esc; it does not reject.
 						showToast(
-							"The running Cline Hub stays on the older version. Run 'cline hub upgrade' once its sessions finish.",
+							"The running Klynt Hub stays on the older version. Run 'klynt hub upgrade' once its sessions finish.",
 							"info",
 						);
 						refocusTextareaRef.current();
 						return;
 					}
-					showToast("Updating the Cline Hub…", "info");
+					showToast("Updating the Klynt Hub…", "info");
 					try {
 						const result = await upgradeManagedHub({
 							force: true,
@@ -598,8 +598,8 @@ function App(props: TuiProps) {
 						} else {
 							showToast(
 								result.outcome === "replaced" || result.outcome === "started"
-									? "Cline Hub updated."
-									: "Cline Hub is already up to date.",
+									? "Klynt Hub updated."
+									: "Klynt Hub is already up to date.",
 								"success",
 							);
 						}
@@ -607,7 +607,7 @@ function App(props: TuiProps) {
 						showToast(
 							error instanceof Error && error.message
 								? error.message
-								: "Updating the Cline Hub failed. Run 'cline doctor fix' and try again.",
+								: "Updating the Klynt Hub failed. Run 'klynt doctor fix' and try again.",
 							"error",
 						);
 					}
@@ -625,7 +625,7 @@ function App(props: TuiProps) {
 			// observed Hub build, the watcher dedupes) says what changed and
 			// how to catch up without stealing focus.
 			showToast(
-				`The shared Cline Hub was updated${
+				`The shared Klynt Hub was updated${
 					hubCoreVersion ? ` (core ${hubCoreVersion})` : ""
 				}. Run 'cline update' and restart when convenient.`,
 				"info",

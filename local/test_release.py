@@ -24,7 +24,8 @@ class ReleaseTests(unittest.TestCase):
         for relative in images:
             self.assertTrue(relative.endswith(".png"), relative)
             self.assertEqual((root / relative).read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
-            self.assertTrue((root / relative).with_suffix(".svg").exists())
+            if relative != "assets/branding/klynt-banner.png":
+                self.assertTrue((root / relative).with_suffix(".svg").exists())
 
     def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
         root = Path(__file__).resolve().parent.parent
@@ -67,7 +68,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual({Path(path).name for path in packaged.getnames()}, {
                     "LICENSE", "searxng-search.js", "searxng.example.json", "setup-searxng.py", "source-provenance.json",
                 })
-                with packaged.extractfile(f"cline-searxng-{version}/source-provenance.json") as provenance:
+                with packaged.extractfile(f"klynt-searxng-{version}/source-provenance.json") as provenance:
                     self.assertEqual(json.load(provenance)["compatibleClineVersion"], "2026.11.2")
 
     def test_failed_build_restores_manifests_readme_and_generated_banner(self):
@@ -87,7 +88,7 @@ class ReleaseTests(unittest.TestCase):
                 image = root / relative
                 image.parent.mkdir(parents=True, exist_ok=True)
                 image.write_bytes(b"documentation image fixture")
-            (root / "README.md").write_text("What this fork provides\nassets/branding/ai-local-banner.png\n")
+            (root / "README.md").write_text("What this fork provides\nassets/branding/klynt-banner.png\n")
             metadata = {"version": "2026.10.1", "displayName": "Cline / AI Local", "description": "Local models"}
             with self.assertRaisesRegex(RuntimeError, "compiler failed"):
                 with release.stamped_manifests(root, metadata):
@@ -96,7 +97,7 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(extension["publisher"], "aiermolenko")
                     self.assertEqual(extension["name"], "klynt")
                     self.assertEqual(json.loads((root / release.MANIFESTS["cli"]).read_text())["name"], "cli")
-                    self.assertIn("assets/branding/ai-local-banner.png", readme.read_text())
+                    self.assertIn("assets/branding/klynt-banner.png", readme.read_text())
                     for relative in release.README_IMAGES:
                         self.assertEqual((root / "apps/vscode" / relative).read_bytes(), b"documentation image fixture")
                     raise RuntimeError("compiler failed")

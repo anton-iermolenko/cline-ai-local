@@ -18,7 +18,7 @@ import {
 	spawnKanbanInstallProcess,
 } from "./kanban";
 
-const DEFAULT_PACKAGE_NAME = "cline";
+const DEFAULT_PACKAGE_NAME = "klynt";
 
 type CliPackageName = typeof DEFAULT_PACKAGE_NAME;
 
@@ -351,7 +351,7 @@ async function otherCliClientsAttached(): Promise<boolean> {
 		url: discovery.url,
 		authToken: discovery.authToken,
 		clientType: "cli-update-check",
-		displayName: "cline update check",
+		displayName: "klynt update check",
 	});
 	try {
 		const reply = await client.command("client.list", {}, undefined, {
@@ -456,7 +456,7 @@ export async function checkForUpdates(
 	const currentVersion = version;
 	const includeKanban = options.includeKanban ?? true;
 	writeln(
-		`${c.cyan}Checking for updates${includeKanban ? " to Cline CLI and kanban" : ""}…${c.reset}`,
+		`${c.cyan}Checking for updates${includeKanban ? " to Klynt CLI and kanban" : ""}…${c.reset}`,
 	);
 
 	const { packageName, updateCommand, packageManager } =
@@ -542,7 +542,7 @@ export async function checkForUpdates(
 		if (cliUpdateAvailable && latestVersion) {
 			if (!updateCommand) {
 				writeln(
-					`${c.dim}Unable to determine Cline update command. Please update manually with your package manager.${c.reset}`,
+					`${c.dim}Unable to determine Klynt update command. Please update manually with your package manager.${c.reset}`,
 				);
 				hadFailure = true;
 			} else {
@@ -558,11 +558,11 @@ export async function checkForUpdates(
 					if (exitCode === 0) {
 						installedUpdates.push(`${packageName}@${latestVersion}`);
 						writeln(
-							`${c.dim}The update takes effect the next time cline starts.${c.reset}`,
+							`${c.dim}The update takes effect the next time klynt starts.${c.reset}`,
 						);
 					} else {
 						writeErr(
-							`Cline update failed (exit code ${exitCode}). Try running: ${manualUpdateCommand.command}`,
+							`Klynt update failed (exit code ${exitCode}). Try running: ${manualUpdateCommand.command}`,
 						);
 						hadFailure = true;
 					}
@@ -570,7 +570,7 @@ export async function checkForUpdates(
 					const message =
 						error instanceof Error ? error.message : String(error);
 					writeErr(
-						`Failed to run Cline update command ${manualUpdateCommand.command}: ${message}`,
+						`Failed to run Klynt update command ${manualUpdateCommand.command}: ${message}`,
 					);
 					hadFailure = true;
 				}

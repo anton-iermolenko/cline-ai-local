@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Binary resolver for Cline CLI.
+// Binary resolver for Klynt CLI.
 //
 // This script runs with Node.js (available everywhere npm is) and finds the
 // correct platform-specific compiled binary to execute. The compiled binary
@@ -8,7 +8,7 @@
 //
 // Resolution order:
 // 1. CLINE_BIN_PATH env var override
-// 2. Cached binary at bin/.cline (created by postinstall)
+// 2. Cached binary at bin/.klynt (created by postinstall)
 // 3. Walk up node_modules to find the platform-specific package
 
 const childProcess = require("child_process");
@@ -42,22 +42,22 @@ try {
 		caCerts.shouldWarnApiUnavailable(childEnv)
 	) {
 		console.warn(
-			`[cline] Node ${process.versions.node} cannot read the OS trust store (needs >= 22.15); ` +
+			`[klynt] Node ${process.versions.node} cannot read the OS trust store (needs >= 22.15); ` +
 				"corporate or self-signed CAs may fail TLS. Upgrade Node or set NODE_EXTRA_CA_CERTS.",
 		);
 	}
 	if (debug && outcome) {
 		if (outcome.action === "no-system-certs") {
 			console.warn(
-				"[cline] No OS trust anchors found; relying on the runtime's bundled CAs.",
+				"[klynt] No OS trust anchors found; relying on the runtime's bundled CAs.",
 			);
 		} else if (outcome.action === "write-failed") {
 			console.warn(
-				"[cline] Could not write the managed CA bundle; relying on the runtime's bundled CAs.",
+				"[klynt] Could not write the managed CA bundle; relying on the runtime's bundled CAs.",
 			);
 		} else {
 			console.warn(
-				`[cline] Trust: ${outcome.systemCertCount} OS + ${outcome.userCertCount} user CAs (${outcome.action}) -> ${outcome.path}`,
+				`[klynt] Trust: ${outcome.systemCertCount} OS + ${outcome.userCertCount} user CAs (${outcome.action}) -> ${outcome.path}`,
 			);
 		}
 	}
@@ -81,7 +81,7 @@ function run(target) {
 			(code === "UNKNOWN" || code === "EACCES" || code === "EPERM")
 		) {
 			console.error(
-				"\nWindows refused to start the Cline binary:\n  " +
+				"\nWindows refused to start the Klynt binary:\n  " +
 					target +
 					"\n\n" +
 					"This usually means an application control policy (Smart App Control,\n" +
@@ -92,7 +92,7 @@ function run(target) {
 					target +
 					'"\n\n' +
 					"If it was blocked by policy, allow the file or ask your administrator\n" +
-					"to trust it. See https://github.com/cline/cline/issues for known issues.",
+					"to trust it. See https://github.com/anton-iermolenko/klynt-ai-local/issues for known issues.",
 			);
 		}
 		process.exit(1);
@@ -114,7 +114,7 @@ if (envPath) {
 }
 
 // 2. Check cached binary
-const cached = path.join(scriptDir, ".cline");
+const cached = path.join(scriptDir, ".klynt");
 if (fs.existsSync(cached)) {
 	run(cached);
 }
@@ -140,7 +140,7 @@ if (!arch) {
 }
 
 const base = "@cline/cli-" + platform + "-" + arch;
-const binary = platform === "windows" ? "cline.exe" : "cline";
+const binary = platform === "windows" ? "klynt.exe" : "klynt";
 
 // Build fallback chain of package names to try
 const names = [base];
@@ -168,7 +168,7 @@ function findBinary(startDir) {
 const resolved = findBinary(scriptDir);
 if (!resolved) {
 	console.error(
-		"Could not find the Cline CLI binary for your platform.\n" +
+		"Could not find the Klynt CLI binary for your platform.\n" +
 			"Your platform: " +
 			os.platform() +
 			" " +
@@ -179,7 +179,7 @@ if (!resolved) {
 				return '"' + n + '"';
 			}).join(" or ") +
 			"\n\n" +
-			"Try reinstalling: npm install -g cline",
+			"Try reinstalling: npm install -g klynt",
 	);
 	process.exit(1);
 }

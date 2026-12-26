@@ -50,7 +50,7 @@ export const ExtensionRegistryInfo = {
 	version,
 	publisher,
 	commandPrefix: prefix,
-	iconId: Object.keys(contributes.icons)[0] ?? "cline-icon",
+	iconId: Object.keys((contributes as { icons?: Record<string, unknown> }).icons ?? {})[0] ?? "sparkle",
 	commands: ClineCommands,
 	views: ClineViewIds,
 }

@@ -70,6 +70,23 @@ describe("root option help text", () => {
 		);
 	});
 
+	it("prints Klynt identity, repository and credit in root help", () => {
+		let help = "";
+		const program = createProgram().configureHelp({ helpWidth: 500 }).configureOutput({
+			writeOut: (text) => {
+				help += text;
+			},
+		});
+		program.outputHelp();
+
+		expect(help).toContain("Usage: klynt");
+		expect(help).toContain("Klynt — local-first coding agent");
+		expect(help).toContain("Klynt CLI v");
+		expect(help).toContain("https://github.com/anton-iermolenko/klynt-ai-local");
+		expect(help).toContain("originally created by Cline Bot Inc. and contributors");
+		expect(help).not.toMatch(/cline\.bot|discord|reddit|x\.com|github\.com\/cline/i);
+	});
+
 	it("rejects --retries without a count", () => {
 		const program = createProgram().configureOutput({ writeErr: () => {} });
 

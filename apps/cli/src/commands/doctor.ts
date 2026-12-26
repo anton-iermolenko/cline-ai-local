@@ -668,7 +668,7 @@ export async function runDoctorCommand(
 		);
 		if (before.hubBuildMatches === false)
 			writeln(
-				"Hub build differs from this client. Disconnect attached sessions and run cline hub upgrade before using the new behavior.",
+				"Hub build differs from this client. Disconnect attached sessions and run klynt hub upgrade before using the new behavior.",
 			);
 		writeln(`hub url ${c.dim}${before.hubUrl ?? "none"}${c.reset}`);
 		writeln(

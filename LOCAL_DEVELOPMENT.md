@@ -65,7 +65,7 @@ policy when upstream adds or renames a workflow. Accessible issue/PR maintenance
 workflows remain enabled independently of CI.
 
 Keep the fork-specific **AI Local GitHub Release** workflow enabled on
-`anton-iermolenko/cline-ai-local`. It publishes CLI and VSIX assets to GitHub
+`anton-iermolenko/klynt-ai-local`. It publishes CLI and VSIX assets to GitHub
 Releases when an annotated fork release tag is pushed. Release validation reuses
 successful SDK, extension unit/integration and extension end-to-end runs for the
 exact tagged commit instead of starting another matrix. Failed, cancelled or

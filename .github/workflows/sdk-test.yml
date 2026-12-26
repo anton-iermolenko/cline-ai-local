@@ -14,7 +14,7 @@ on:
             - "bun.lock"
             - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
-            - ".github/workflows/ai-local-github-release.yml"
+            - ".github/workflows/klynt-github-release.yml"
             - "local/**"
     workflow_dispatch:
         inputs:
@@ -32,7 +32,7 @@ on:
             - "bun.lock"
             - "apps/examples/desktop-app/**"
             - ".github/workflows/sdk-test.yml"
-            - ".github/workflows/ai-local-github-release.yml"
+            - ".github/workflows/klynt-github-release.yml"
             - "local/**"
     workflow_call:
         inputs:

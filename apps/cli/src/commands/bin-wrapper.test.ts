@@ -12,14 +12,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const sourceWrapperPath = fileURLToPath(
-	new URL("../../bin/cline", import.meta.url),
+	new URL("../../bin/klynt", import.meta.url),
 );
 
 function createWrapperCopy(): string {
 	const dir = mkdtempSync(join(tmpdir(), "cline-bin-package-"));
 	const binDir = join(dir, "bin");
 	mkdirSync(binDir, { recursive: true });
-	const wrapperPath = join(binDir, "cline");
+	const wrapperPath = join(binDir, "klynt");
 	copyFileSync(sourceWrapperPath, wrapperPath);
 	chmodSync(wrapperPath, 0o755);
 	return wrapperPath;
@@ -44,7 +44,7 @@ function runWrapper(target: string, args: string[] = []) {
 	});
 }
 
-describe("bin/cline wrapper", () => {
+describe("bin/klynt wrapper", () => {
 	it("preserves the child process exit status", () => {
 		const target = createExecutableScript(`
 process.exit(Number(process.argv[2] ?? "0"));
@@ -66,7 +66,7 @@ console.log(process.env.CLINE_WRAPPER_PATH ?? "");
 
 		expect(result.error).toBeUndefined();
 		expect(result.status).toBe(0);
-		expect(result.stdout.trim()).toMatch(/bin[/\\]cline$/);
+		expect(result.stdout.trim()).toMatch(/bin[/\\]klynt$/);
 	});
 
 	it.skipIf(process.platform === "win32")(

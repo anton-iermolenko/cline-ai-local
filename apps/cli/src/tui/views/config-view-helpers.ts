@@ -142,7 +142,7 @@ export function getConfigPluginSections(
 		...(clinePlugins.length > 0
 			? [
 					{
-						label: `Cline Plugins (${clinePlugins.length})`,
+						label: `Klynt Plugins (${clinePlugins.length})`,
 						items: clinePlugins,
 					},
 				]

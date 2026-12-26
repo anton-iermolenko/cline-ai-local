@@ -14,7 +14,7 @@ on:
             - "local/**"
             - ".github/workflows/ext-vscode-test.yml"
             - ".github/workflows/ext-vscode-test-e2e.yml"
-            - ".github/workflows/ai-local-github-release.yml"
+            - ".github/workflows/klynt-github-release.yml"
     pull_request:
         types: [opened, reopened, synchronize, ready_for_review]
     workflow_dispatch:
@@ -67,7 +67,7 @@ jobs:
                           - 'local/**'
                           - '.github/workflows/ext-vscode-test.yml'
                           - '.github/workflows/ext-vscode-test-e2e.yml'
-                          - '.github/workflows/ai-local-github-release.yml'
+                          - '.github/workflows/klynt-github-release.yml'
                           # SDK source packages are local workspace symlinks (@cline/*), so SDK changes affect the build.
                           - 'sdk/packages/**'
                           - 'apps/vscode/buf.yaml'

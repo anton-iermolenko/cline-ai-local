@@ -3,8 +3,10 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
 	statSync,
+	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,7 +56,7 @@ function shouldBuildHubWebview(): boolean {
 }
 
 if (shouldBuildHubWebview()) {
-	console.log("Building Cline Hub webview...");
+	console.log("Building Klynt Hub webview...");
 	await $`bun -F @cline/cline-hub build:webview`.cwd(repoRoot);
 }
 
@@ -95,6 +97,26 @@ if (result.logs.length > 0) {
 	for (const log of result.logs) {
 		console.warn(log);
 	}
+}
+
+// Bun marks bundle output with `// @bun`, and its runtime decodes raw non-ASCII
+// bytes in those files as latin1. Escape non-ASCII code points so TUI glyphs and
+// user-facing copy survive the bundled CLI unchanged.
+const bundlePath = join(rootDir, "dist/index.js");
+const bundleSource = readFileSync(bundlePath, "utf8");
+if (/[^\x00-\x7f]/.test(bundleSource)) {
+	const asciiBundle = bundleSource.replace(/[^\x00-\x7f]/gu, (char) => {
+		const codePoint = char.codePointAt(0);
+		if (codePoint === undefined) return char;
+		if (codePoint <= 0xffff) {
+			return "\\u" + codePoint.toString(16).padStart(4, "0");
+		}
+		const offset = codePoint - 0x10000;
+		const high = 0xd800 + (offset >> 10);
+		const low = 0xdc00 + (offset & 0x3ff);
+		return "\\u" + high.toString(16) + "\\u" + low.toString(16);
+	});
+	writeFileSync(bundlePath, asciiBundle);
 }
 
 const corePluginRuntimePath = join(

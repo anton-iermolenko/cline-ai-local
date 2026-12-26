@@ -5,6 +5,7 @@ import {
 	CLI_COMPACTION_MODE_OPTION_DESCRIPTION,
 	parseCliCompactionMode,
 } from "../utils/compaction-mode";
+import { KLYNT_CREDIT, KLYNT_REPOSITORY_URL, KLYNT_TAGLINE } from "../tui/components/klynt-splash-static";
 import type { ParsedArgs } from "../utils/types";
 
 export { CommanderError };
@@ -110,8 +111,8 @@ export function addRootOptions(cmd: Command): Command {
 }
 
 export function createProgram(): Command {
-	const program = new Command("cline")
-		.description("Cline / AI Local CLI - AI coding assistant in your terminal")
+	const program = new Command("klynt")
+		.description("Local-first coding agent for the CLI")
 		.version(version, "-V, --version", "Output the version number")
 		.exitOverride() // don't call process.exit
 		.configureOutput({
@@ -120,6 +121,7 @@ export function createProgram(): Command {
 		})
 		.allowExcessArguments()
 		.enablePositionalOptions()
+		.addHelpText("after", () => `\n${KLYNT_TAGLINE}\nKlynt CLI v${version}\n${KLYNT_REPOSITORY_URL}\n${KLYNT_CREDIT}\n`)
 		.argument(
 			"[prompt]",
 			"Your prompt. Runs in yolo mode by default; pass --auto-approve false (or --act/--plan) to opt out.",

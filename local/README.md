@@ -1,4 +1,4 @@
-# Cline / AI Local builds and deployment
+# Klynt builds and deployment
 
 Both clients are built from the clean primary `local-main` checkout using the same committed SDK source. Develop and validate changes in temporary feature worktrees as described in [`LOCAL_DEVELOPMENT.md`](../LOCAL_DEVELOPMENT.md).
 
@@ -8,7 +8,7 @@ Both clients are built from the clean primary `local-main` checkout using the sa
 
 Upstream merges do not automatically create a fork release. Integrate, validate, choose the release number and commit. Push an annotated tag `fork/<version>` on that source commit to let GitHub Actions build, verify and publish both clients. A duplicate workstation package build is optional. Never move an existing release tag or reuse its version for another source commit. Rebuilds of the same tagged source must still retain their own artifact hashes and build time.
 
-The upstream CLI and extension manifests remain unchanged in committed source. The release helper temporarily stamps their version, display name and description during the build, and restores their exact original bytes on success, compiler failure or a handled interruption. The CLI keeps its package and executable names. Fork VSIX builds use the fixed identity **`aiermolenko.klynt`** (publisher `aiermolenko`, package `klynt`), with separate command, view and VS Code configuration namespaces. Callback URIs and walkthrough links derive from the active manifest identity.
+Klynt source manifests carry Klynt display names, descriptions and repository metadata. The release helper temporarily stamps the version and release metadata from `release.json` during the build, and restores their exact original bytes on success, compiler failure or a handled interruption. The CLI package name `@cline/cli` remains for compatibility while the executable and command are `klynt`. Klynt VSIX builds use the fixed identity **`aiermolenko.klynt`** (publisher `aiermolenko`, package `klynt`), with separate command, view and VS Code configuration namespaces. Callback URIs and walkthrough links derive from the active manifest identity.
 
 The new VSIX installs separately from upstream `saoudrizwan.claude-dev` and earlier fork builds that reused that ID. VS Code global/workspace extension storage and secrets belong to the new identity; they are not automatically copied. Carry over the settings you need before uninstalling the old extension. The notification setting is now `klynt.pushNotifications.responseCompleted`. CLI/SDK data still uses the existing shared Cline directory, so a separate extension ID does not create an independent SDK history or provider store. Installing, migrating data and uninstalling the old extension remain manual steps.
 
@@ -16,7 +16,7 @@ Do not edit source concurrently with a release build. The helper locks out a sec
 
 ## Hosted release packaging
 
-The **AI Local GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions waits for successful SDK/CLI Linux/Windows checks, extension unit/integration tests and extension end-to-end tests for that exact commit on `local-main` (or an explicit manual retry on the tag). It reuses those results instead of launching a duplicate test matrix. Missing, failed or cancelled checks block publication. After validation passes, packaging fetches only the release tag, `local-main` ancestry and upstream `main`, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
+The **Klynt GitHub Release** workflow is the normal release packager. After source validation, push integrated `local-main` and its annotated `fork/<version>` tag to `fork`. Actions waits for successful SDK/CLI Linux/Windows checks, extension unit/integration tests and extension end-to-end tests for that exact commit on `local-main` (or an explicit manual retry on the tag). It reuses those results instead of launching a duplicate test matrix. Missing, failed or cancelled checks block publication. After validation passes, packaging fetches only the release tag, `local-main` ancestry and upstream `main`, runs the release helper tests, builds and type-checks both clients, verifies their identity and hashes, and publishes the CLI archive, VSIX, SearXNG plugin and checksums to GitHub Releases. Publication is automatic after verification. Hand off the run URL while it builds; inspect failures or verify published artifacts when the run has completed.
 
 ## Optional workstation packaging
 
@@ -38,9 +38,9 @@ Artifacts:
 
 - Native CLI: `apps/cli/dist/cli-linux-<architecture>/`.
 - CLI bundle: `apps/cli/dist/index.js`, with its copied plugin runtime; smoke-tested with Bun, matching the repository CLI runner.
-- Extension: `apps/vscode/dist/cline-ai-local-<version>.vsix`.
+- Extension: `apps/vscode/dist/klynt-ai-local-<version>.vsix`.
 - Build receipt: `apps/vscode/dist/release-artifacts.json`.
-- GitHub assets: `dist/ai-local-release/<version>/` contains the native CLI archive, matching VSIX, optional SearXNG plugin archive and `SHA256SUMS`.
+- GitHub assets: `dist/klynt-release/<version>/` contains the native CLI archive, matching VSIX, optional SearXNG plugin archive and `SHA256SUMS`.
 
 For a SearXNG-only release compatible with the current CLI, append a plugin
 revision to the fork version and build it from clean `local-main`:
@@ -58,7 +58,7 @@ Matching `source-provenance.json` files accompany both clients and are included 
 After source validation, tag the exact integrated commit for hosted packaging, for example:
 
 ```sh
-git tag -a fork/2026.10.1 -m "Cline / AI Local 2026.10.1"
+git tag -a fork/2026.10.1 -m "Klynt 2026.10.1"
 ```
 
 For an explicitly requested local testing iteration at the current version, use
@@ -71,27 +71,27 @@ Push the integrated `local-main` branch and the annotated release tag to the for
 
 Release attempts for the same tag are serialized; pushing newer branch work does not automatically cancel a packaging job. If branch validation was superseded, manually rerun the required workflows on the exact release tag before retrying publication.
 
-If publication fails before a release is created, retry **AI Local GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication reads the tag annotation into a notes file so the GitHub CLI can use it with an explicit repository.
+If publication fails before a release is created, retry **Klynt GitHub Release** with its manual trigger on `local-main`, supplying the existing annotated tag as `release_tag`. The workflow checks out and verifies that exact tagged source; it does not move the tag. Publication reads the tag annotation into a notes file so the GitHub CLI can use it with an explicit repository.
 
 Install the released CLI on Linux amd64 through the [Homebrew tap](https://github.com/anton-iermolenko/homebrew-repack).
 
 ```sh
-brew install anton-iermolenko/repack/cline-ai-local
-brew upgrade anton-iermolenko/repack/cline-ai-local
+brew install anton-iermolenko/repack/klynt
+brew upgrade anton-iermolenko/repack/klynt
 ```
 
-The launcher remains `cline`. Install or replace the matching extension with **Install from VSIX**.
+The launcher and command are `klynt`. Install or replace the matching extension with **Install from VSIX**.
 
 ## Verify and deploy
 
 `verify-binary.py` exercises an isolated local mock API. Its optional `--live` mode reads the configured provider and sends real inference; use it only when a live check is intended.
 
 ```sh
-python3 local/verify-binary.py apps/cli/dist/cli-linux-x64/bin/cline
+python3 local/verify-binary.py apps/cli/dist/cli-linux-x64/bin/klynt
 sudo bash local/deploy-wsl.sh
 ```
 
-Deployment checks the source commit and matching fork release in provenance, copies the CLI package into `/opt/cline-local/releases/`, selects it atomically through `/opt/cline-local/current`, and installs a launcher with automatic updates disabled. Previous releases are retained. It does not restart active clients or the shared Hub. Activate a new Hub after active work has finished; select the prior release to roll back.
+Deployment checks the source commit and matching fork release in provenance, copies the CLI package into `/opt/klynt-local/releases/`, selects it atomically through `/opt/klynt-local/current`, and installs a launcher with automatic updates disabled. Previous releases are retained. It does not restart active clients or the shared Hub. Activate a new Hub after active work has finished; select the prior release to roll back.
 
 Install the matching VSIX into the intended editor host, keep marketplace updates disabled for this local build, and reload the editor after active work has finished. Model profiles, provider endpoints, notification settings and saved transcripts belong in user state, not source commits.
 

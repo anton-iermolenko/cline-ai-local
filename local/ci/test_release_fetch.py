@@ -8,7 +8,7 @@ import unittest
 
 class ReleaseFetchTests(unittest.TestCase):
     def test_fetches_release_history_and_main_without_other_branches(self):
-        with tempfile.TemporaryDirectory(prefix="ai-local-release-fetch-") as temp:
+        with tempfile.TemporaryDirectory(prefix="klynt-release-fetch-") as temp:
             root = Path(temp)
             source, remote, checkout = (root / name for name in ("source", "remote.git", "checkout"))
             env = dict(os.environ, GIT_AUTHOR_NAME="CI fixture", GIT_AUTHOR_EMAIL="ci@example.test",

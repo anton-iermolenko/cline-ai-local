@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the packaged SearXNG plugin for the current Cline user."""
+"""Register the packaged SearXNG plugin for the current Klynt user."""
 
 import argparse
 import json
@@ -20,9 +20,9 @@ def read_settings(path):
     except FileNotFoundError:
         return {}
     except ValueError as error:
-        raise ValueError(f"Invalid Cline global settings in {path}") from error
+        raise ValueError(f"Invalid Klynt global settings in {path}") from error
     if not isinstance(settings, dict):
-        raise ValueError(f"Cline global settings must be a JSON object in {path}")
+        raise ValueError(f"Klynt global settings must be a JSON object in {path}")
     return settings
 
 
@@ -32,7 +32,7 @@ def select_provider(path, force):
         return False
     tools = settings.setdefault("tools", {})
     if not isinstance(tools, dict) or not isinstance(tools.setdefault("web_search", {}), dict):
-        raise ValueError(f"Invalid Cline web_search settings in {path}")
+        raise ValueError(f"Invalid Klynt web_search settings in {path}")
     search = tools["web_search"]
     if settings.get("webSearchProvider") == "searxng" and "enabled" in search and not force:
         return True
@@ -52,10 +52,10 @@ def select_provider(path, force):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="cline-searxng", description=__doc__)
+    parser = argparse.ArgumentParser(prog="klynt-searxng", description=__doc__)
     parser.add_argument("plugin", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("command", nargs="?", choices=("install-plugin",),
-                        default="install-plugin", help="register the plugin for the current Cline user")
+                        default="install-plugin", help="register the plugin for the current Klynt user")
     parser.add_argument("--select", action="store_true", help="replace an existing search provider choice")
     args = parser.parse_args()
     cline_dir = configured_path("CLINE_DIR", Path.home() / ".cline")
@@ -69,15 +69,15 @@ def main():
             if entry.exists() or entry.is_symlink():
                 raise ValueError(f"Move the existing SearXNG plugin out of {entry} before installing the packaged copy.")
         read_settings(global_settings)
-        subprocess.run(["cline", "plugin", "install", str(args.plugin), "--force"], check=True)
+        subprocess.run(["klynt", "plugin", "install", str(args.plugin), "--force"], check=True)
         if select_provider(global_settings.resolve(), args.select):
-            print("SearXNG is selected for Cline web search.")
+            print("SearXNG is selected for Klynt web search.")
             if not connection.is_file():
                 print(f"Create {connection} with your private SearXNG connection settings. Web search will fail until it is configured.")
         else:
-            print("Kept the current search provider. Use cline-searxng install-plugin --select to select SearXNG.")
+            print("Kept the current search provider. Use klynt-searxng install-plugin --select to select SearXNG.")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
-        parser.exit(1, f"cline-searxng: {error}\n")
+        parser.exit(1, f"klynt-searxng: {error}\n")
 
 
 if __name__ == "__main__":

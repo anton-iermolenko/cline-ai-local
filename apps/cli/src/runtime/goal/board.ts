@@ -143,7 +143,7 @@ export class GoalBoard {
 			[
 				"# Goal work board",
 				"",
-				"Generated view of Cline's shared team board. Update through goal_task and goal_mission_log; this view is not an editable source.",
+				"Generated view of Klynt's shared team board. Update through goal_task and goal_mission_log; this view is not an editable source.",
 				"",
 				"| ID | Status | Owner | Work item | Dependencies | Latest result |",
 				"| --- | --- | --- | --- | --- | --- |",

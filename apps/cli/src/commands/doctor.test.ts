@@ -582,7 +582,7 @@ describe("doctor recent spawned processes", () => {
 
 		logSpawnedProcess({
 			component: "connector",
-			command: ["cline", "connect", "slack"],
+			command: ["klynt", "connect", "slack"],
 			childPid: 4242,
 		});
 		flushCliLoggerAdapters();
@@ -603,7 +603,7 @@ describe("doctor recent spawned processes", () => {
 				{
 					pid: 4242,
 					component: "connector",
-					command: "cline connect slack",
+					command: "klynt connect slack",
 				},
 			],
 		});

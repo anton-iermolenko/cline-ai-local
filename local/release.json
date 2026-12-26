@@ -1,6 +1,6 @@
 {
   "version": "2026.12.19",
-  "displayName": "Cline / AI Local",
-  "repository": "https://github.com/anton-iermolenko/cline-ai-local",
-  "description": "Built for local models, with clear budgets and profiles, session memory, focused research, and tracked execution."
+  "displayName": "Klynt",
+  "repository": "https://github.com/anton-iermolenko/klynt-ai-local",
+  "description": "Local-first coding agent for the CLI and VS Code. Bring your own model endpoint — no account required."
 }

@@ -83,7 +83,7 @@ if (!buildOptions.skipSdkBuild) {
 }
 
 const binaries: Record<string, string> = {};
-// Every platform's bundle, for the notices at the root of the cline wrapper package.
+// Every platform's bundle, for the notices at the root of the klynt wrapper package.
 const allBundleInputs = new Set<string>();
 
 function findFreePort(): Promise<number> {
@@ -176,7 +176,7 @@ for (const item of targets) {
 	const displayOs = item.os === "win32" ? "windows" : item.os;
 	const name = `@cline/cli-${displayOs}-${item.arch}`;
 	const dirName = `cli-${displayOs}-${item.arch}`;
-	const binaryName = item.os === "win32" ? "cline.exe" : "cline";
+	const binaryName = item.os === "win32" ? "klynt.exe" : "klynt";
 	const bunTarget = getBunTarget(item);
 
 	console.log(`\nBuilding ${name} (target: ${bunTarget})...`);
@@ -189,7 +189,7 @@ for (const item of targets) {
 		const { bundleInputs } = await compileCliBinary({ bunTarget, outfile });
 		for (const input of bundleInputs) allBundleInputs.add(input);
 		writeCliThirdPartyNotices({
-			product: "Cline CLI",
+			product: "Klynt CLI",
 			bundleInputs,
 			outFile: join(cliDir, `dist/${dirName}/THIRD_PARTY_NOTICES.txt`),
 		});
@@ -272,12 +272,12 @@ for (const item of targets) {
 			{
 				name,
 				version,
-				description: `Cline CLI binary for ${displayOs} ${item.arch}`,
+				description: `Klynt CLI binary for ${displayOs} ${item.arch}`,
 				os: [item.os],
 				cpu: [item.arch],
 				...(repository ? { repository } : {}),
 				bin: {
-					cline: `bin/${binaryName}`,
+					klynt: `bin/${binaryName}`,
 				},
 			},
 			null,
@@ -290,7 +290,7 @@ for (const item of targets) {
 }
 
 writeCliThirdPartyNotices({
-	product: "Cline CLI",
+	product: "Klynt CLI",
 	bundleInputs: [...allBundleInputs],
 	outFile: join(cliDir, "dist/THIRD_PARTY_NOTICES.txt"),
 });

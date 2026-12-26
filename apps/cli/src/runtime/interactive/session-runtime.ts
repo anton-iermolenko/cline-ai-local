@@ -524,7 +524,7 @@ export function createInteractiveSessionRuntime(input: {
 	};
 
 	const openGoal = async (file: string): Promise<OpenedGoal> => {
-		if (goalActivation) throw new Error("Cline is already opening a goal.");
+		if (goalActivation) throw new Error("Klynt is already opening a goal.");
 		const activate = async (): Promise<OpenedGoal> => {
 			await ensureReady();
 			const cwd = input.chatCommandState.cwd;

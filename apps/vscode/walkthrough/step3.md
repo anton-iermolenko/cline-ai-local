@@ -1,7 +1,5 @@
-# Always Use the Best Models
+# Bring your own model
 
-**Connect your keys for Anthropic (Claude), Google (Gemini), OpenAI (GPT), and other leading LLMs.**
+**Connect the local server or compatible endpoint you already run.**
 
-Cline puts you at the forefront of AI. Bring your own API keys for leading models like Anthropic (Claude), Google (Gemini), and OpenAI (GPT). Always leverage the most powerful State-of-the-Art (SOTA) capabilities, ensuring you control both cost and cutting-edge performance.
-
-![Cline Models Demo](https://storage.googleapis.com/cline_public_images/docs/assets/clines-models-hifi-3_compress.webp)
+Use Ollama, LM Studio, llama.cpp, vLLM, LiteLLM, or an OpenAI/Anthropic-compatible endpoint. No account or sign-in required.

@@ -1,6 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { useTheme } from "../hooks/use-theme";
-import { RobotAnimation } from "./robot-animation";
+import { KlyntAnimation } from "./klynt-animation";
 
 export function useMouseTracker() {
 	const [cursor, setCursor] = useState({ x: 0, y: 0 });
@@ -16,15 +15,10 @@ export function useMouseTracker() {
 	return { cursor, onMouseMove };
 }
 
-export function TrackedRobot(props: { cursorX?: number; cursorY?: number }) {
-	const defaultFg = useTheme().defaultForeground;
+export function TrackedRobot(_props: { cursorX?: number; cursorY?: number }) {
 	return (
 		<box width="100%" flexShrink={1} overflow="hidden">
-			<RobotAnimation
-				cursorX={props.cursorX ?? 0}
-				cursorY={props.cursorY ?? 0}
-				defaultColor={defaultFg}
-			/>
+			<KlyntAnimation />
 		</box>
 	);
 }

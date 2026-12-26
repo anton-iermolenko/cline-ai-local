@@ -30,7 +30,7 @@ const { values } = parseArgs({
 
 const dryRun = values["dry-run"] ?? false;
 const npmTag = values.tag ?? "latest";
-const wrapperPackageName = "cline";
+const wrapperPackageName = "klynt";
 
 const expectedPlatformPackages = [
 	"@cline/cli-darwin-arm64",
@@ -296,7 +296,7 @@ if (existsSync(licenseFrom)) {
 	await $`cp ${licenseFrom} ${join(mainPkgDir, "LICENSE")}`;
 }
 
-// One notices file for every platform binary, including the copy postinstall caches in bin/.cline.
+// One notices file for every platform binary, including the copy postinstall caches in bin/.klynt.
 await $`cp ${wrapperNotices} ${join(mainPkgDir, "THIRD_PARTY_NOTICES.txt")}`;
 
 // Copy README.md so the npm registry listing has the same landing page
@@ -339,7 +339,7 @@ const bugs = "bugs" in mainPkgRecord ? mainPkgRecord.bugs : undefined;
 const wrapperPackageJson = {
 	name: wrapperPackageName,
 	version,
-	description: description || "Cline CLI",
+	description: description || "Klynt CLI",
 	license: license || "Apache-2.0",
 	...(keywords ? { keywords } : {}),
 	...(author ? { author } : {}),
@@ -347,7 +347,7 @@ const wrapperPackageJson = {
 	...(bugs ? { bugs } : {}),
 	...(sourceRepository ? { repository: sourceRepository } : {}),
 	bin: {
-		cline: "./bin/cline",
+		klynt: "./bin/klynt",
 	},
 	scripts: {
 		postinstall: "node ./postinstall.mjs || true",

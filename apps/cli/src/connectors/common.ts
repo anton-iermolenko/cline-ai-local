@@ -334,7 +334,7 @@ export function writeJsonFile(path: string, value: unknown): void {
 /**
  * Atomically claim a connector state path for this process.
  *
- * Uses O_EXCL so two concurrent `cline connect` launches cannot both observe
+ * Uses O_EXCL so two concurrent `klynt connect` launches cannot both observe
  * "no running instance" and both proceed. Returns undefined when another live
  * connector already owns the path (or a concurrent claim won the race).
  */

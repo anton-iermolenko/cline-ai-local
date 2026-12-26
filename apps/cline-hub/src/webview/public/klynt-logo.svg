@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-labelledby="title desc">
+  <title id="title">Klynt</title>
+  <desc id="desc">Monochrome Klynt activity-bar glyph: geometric K with a four-point flint spark merged at the junction.</desc>
+  <path fill="currentColor" d="M2 2 H8 V7.077 L12.923 2.154 H22 L12.154 12 L22 21.846 H12.923 L8 16.923 V22 H2 Z"/>
+  <path fill="currentColor" d="M13.692 7.308 Q14.385 11.308 18.385 12 Q14.385 12.692 13.692 16.692 Q13 12.692 9 12 Q13 11.308 13.692 7.308 Z"/>
+</svg>

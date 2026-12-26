@@ -1,10 +1,10 @@
 {
 	"name": "@cline/shared",
 	"version": "0.2.0",
-	"description": "Shared utilities, types, and schemas for Cline packages",
+	"description": "Shared utilities, types, and schemas for Klynt packages",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/cline/cline",
+		"url": "https://github.com/anton-iermolenko/klynt-ai-local",
 		"directory": "sdk/packages/shared"
 	},
 	"type": "module",
