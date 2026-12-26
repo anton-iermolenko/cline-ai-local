@@ -1,5 +1,5 @@
-# Extend with MCP tools
+# Open a project
 
-**The Model Context Protocol connects Klynt to the tools you choose.**
+**Klynt reads your workspace and builds context locally.**
 
-Configure local or remote MCP servers to give Klynt additional context and tools for your project.
+Nothing leaves your machine unless your chosen model provider requires it.

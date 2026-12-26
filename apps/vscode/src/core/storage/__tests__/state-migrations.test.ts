@@ -59,14 +59,14 @@ describe("migrateWelcomeViewCompleted", () => {
 
 	it("detects an API key in the file-backed secrets.json (ENG-2346 regression)", async () => {
 		const { context, globalState } = makeContext()
-		writeDataFile("secrets.json", { openRouterApiKey: "sk-or-123" })
+		writeDataFile("secrets.json", { openAiApiKey: "sk-openai-123" })
 		await migrateWelcomeViewCompleted(context, dataDir)
 		expect(globalState.get("welcomeViewCompleted")).toBe(true)
 	})
 
 	it("detects keyless provider config in the file-backed globalState.json", async () => {
 		const { context, globalState } = makeContext()
-		writeDataFile("globalState.json", { awsRegion: "us-east-1" })
+		writeDataFile("globalState.json", { planModeOllamaModelId: "llama3.2" })
 		await migrateWelcomeViewCompleted(context, dataDir)
 		expect(globalState.get("welcomeViewCompleted")).toBe(true)
 	})
@@ -78,7 +78,22 @@ describe("migrateWelcomeViewCompleted", () => {
 		expect(globalState.get("welcomeViewCompleted")).toBe(true)
 	})
 
-	it("ignores non-provider secrets (authNonce, mcpOAuthSecrets)", async () => {
+	it("ignores legacy Cline account and removed-provider state so onboarding still appears", async () => {
+		const { context, globalState } = makeContext({
+			globalState: { actModeApiProvider: "cline", planModeApiProvider: "openrouter" },
+			secrets: { clineApiKey: "legacy-cline-key", clineAccountId: "acct-1" },
+		})
+		writeDataFile("secrets.json", {
+			"cline:clineAccountId": "acct-2",
+			openRouterApiKey: "sk-or-removed",
+			anthropicApiKey: "sk-ant-removed",
+		})
+		writeDataFile("globalState.json", { actModeApiProvider: "cline", planModeApiProvider: "openrouter" })
+		await migrateWelcomeViewCompleted(context, dataDir)
+		expect(globalState.get("welcomeViewCompleted")).toBe(false)
+	})
+
+	it("ignores non-kept secrets (authNonce, mcpOAuthSecrets)", async () => {
 		const { context, globalState } = makeContext()
 		writeDataFile("secrets.json", { authNonce: "nonce", mcpOAuthSecrets: "{}" })
 		await migrateWelcomeViewCompleted(context, dataDir)

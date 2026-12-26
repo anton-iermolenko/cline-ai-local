@@ -56,7 +56,7 @@ describe("fork extension identity", () => {
 		await openWalkthrough({} as never, {})
 		expect(fixture.executeCommand).toHaveBeenCalledWith(
 			"workbench.action.openWalkthrough",
-			"aiermolenko.klynt#ClineWalkthrough",
+			"aiermolenko.klynt#KlyntWalkthrough",
 		)
 	})
 

@@ -261,26 +261,21 @@ export class E2ETestHelper {
 	}
 
 	public async signin(webview: Frame): Promise<void> {
-		await webview.getByRole("button", { name: "Login to Cline" }).click({ delay: 100 })
-
-		// Verify start up page is no longer visible
-		await expect(webview.getByRole("button", { name: "Login to Cline" })).not.toBeVisible()
-
-		const closeButton = webview.getByRole("button", { name: "Close" })
-		let shouldCloseModal = false
-		try {
-			await closeButton.waitFor({ state: "visible", timeout: 5_000 })
-			shouldCloseModal = true
-		} catch {
-			// No blocking modal appeared after sign-in.
-		}
-		if (shouldCloseModal) {
-			await closeButton.click({ delay: 50 })
-		}
+		// Fresh test state opens the Klynt provider-first onboarding. Configure the
+		// default OpenAI Compatible provider against a local endpoint.
+		const welcome = webview.getByText("Welcome to Klynt")
+		await expect(welcome).toBeVisible()
+		await webview.getByPlaceholder("Enter base URL...").fill("http://127.0.0.1:9/v1")
+		await webview.getByRole("textbox", { name: "OpenAI Compatible API Key" }).fill("test-api-key")
+		await webview.getByPlaceholder("Enter Model ID...").fill("local-model")
+		const finishButton = webview.getByRole("button", { name: "Finish setup" })
+		await expect(finishButton).toBeEnabled()
+		await finishButton.click()
+		await expect(welcome).not.toBeVisible()
 	}
 
 	public static async openClineSidebar(page: Page): Promise<void> {
-		await page.getByRole("tab", { name: /Cline/ }).locator("a").click()
+		await page.getByRole("tab", { name: /Klynt/ }).locator("a").click()
 	}
 
 	public static async runCommandPalette(page: Page, command: string): Promise<void> {
@@ -395,11 +390,10 @@ export const e2e = test
 				// Create isolated Cline data directory for this test
 				const clineTestDir = mkdtempSync(path.join(os.tmpdir(), "cline-e2e-"))
 				const clineDataDir = path.join(clineTestDir, "data")
-				// This suite exercises mocked cloud authentication. Opt out in its
-				// isolated fixture; the product's Local-Only default stays enabled.
+				// Isolated fixture: start without any saved provider so onboarding runs.
 				const globalSettingsPath = path.join(clineDataDir, "settings", "global-settings.json")
 				mkdirSync(path.dirname(globalSettingsPath), { recursive: true })
-				writeFileSync(globalSettingsPath, JSON.stringify({ localOnlyProviders: false }))
+				writeFileSync(globalSettingsPath, JSON.stringify({}))
 
 				const app = await _electron.launch({
 					executablePath,

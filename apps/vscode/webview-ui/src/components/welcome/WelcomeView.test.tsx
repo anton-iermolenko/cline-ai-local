@@ -3,17 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import WelcomeView from "./WelcomeView"
 
 const mocks = vi.hoisted(() => ({
-	state: { localOnlyProviders: undefined as boolean | undefined, mode: "act", apiConfiguration: {} },
-	login: vi.fn().mockResolvedValue({}),
+	state: { mode: "act", apiConfiguration: {} },
 	complete: vi.fn().mockResolvedValue({}),
+	validateError: undefined as string | undefined,
 }))
 
 vi.mock("@/context/ExtensionStateContext", () => ({ useExtensionState: () => mocks.state }))
 vi.mock("@/services/grpc-client", () => ({
-	AccountServiceClient: { accountLoginClicked: mocks.login },
 	StateServiceClient: { setWelcomeViewCompleted: mocks.complete },
 }))
-vi.mock("@/utils/validate", () => ({ validateApiConfiguration: () => undefined }))
+vi.mock("@/utils/validate", () => ({ validateApiConfiguration: () => mocks.validateError }))
 vi.mock("@/components/settings/ApiOptions", () => ({
 	default: ({ showModelOptions }: { showModelOptions: boolean }) => (
 		<div>Provider settings {showModelOptions && "with models"}</div>
@@ -25,21 +24,31 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 			{children}
 		</button>
 	),
-	VSCodeLink: ({ children }: any) => <span>{children}</span>,
 }))
 
-describe("Local only onboarding", () => {
+describe("Klynt onboarding", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-		mocks.state.localOnlyProviders = undefined
+		mocks.validateError = undefined
 	})
-	it.each([true, undefined])("shows local setup and completes without login when the flag is %s", (flag) => {
-		mocks.state.localOnlyProviders = flag
+
+	it("shows Klynt provider-first copy without any Cline account or sign-in step", () => {
 		render(<WelcomeView />)
+		expect(screen.getByText("Welcome to Klynt")).toBeInTheDocument()
+		expect(screen.getByText(/no account or sign-in needed/)).toBeInTheDocument()
 		expect(screen.getByText("Provider settings with models")).toBeInTheDocument()
-		expect(screen.queryByText("Get Started for Free")).not.toBeInTheDocument()
-		fireEvent.click(screen.getByText("Let's go!"))
+		expect(screen.queryByText(/Cline account|Sign in to Cline|Cline Pass|Cline Credits/i)).not.toBeInTheDocument()
+	})
+
+	it("completes onboarding through the local provider setup", () => {
+		render(<WelcomeView />)
+		fireEvent.click(screen.getByText("Finish setup"))
 		expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ value: true }))
-		expect(mocks.login).not.toHaveBeenCalled()
+	})
+
+	it("disables finishing when configuration validation reports an error", () => {
+		mocks.validateError = "Base URL is required"
+		render(<WelcomeView />)
+		expect(screen.getByText("Finish setup")).toBeDisabled()
 	})
 })

@@ -10,10 +10,8 @@ import { validateApiConfiguration } from "@/utils/validate"
 const WelcomeView = memo(() => {
 	const { apiConfiguration, mode } = useExtensionState()
 	const [apiErrorMessage, setApiErrorMessage] = useState<string | undefined>(undefined)
-	const [showApiOptions, setShowApiOptions] = useState(false)
-	const [isLoading, setIsLoading] = useState(false)
 
-	const disableLetsGoButton = apiErrorMessage != null
+	const disableFinishButton = apiErrorMessage != null
 
 	const handleSubmit = async () => {
 		try {
@@ -42,14 +40,10 @@ const WelcomeView = memo(() => {
 				<p>Choose your local model server or compatible endpoint to get started. Keys stay on this machine.</p>
 
 				<div className="mt-4.5">
-					{true && (
-						<div>
-							<ApiOptions currentMode={mode} showModelOptions={true} />
-							<VSCodeButton className="mt-0.75" disabled={disableLetsGoButton} onClick={handleSubmit}>
-								Let's go!
-							</VSCodeButton>
-						</div>
-					)}
+					<ApiOptions currentMode={mode} showModelOptions={true} />
+					<VSCodeButton className="mt-0.75" disabled={disableFinishButton} onClick={handleSubmit}>
+						Finish setup
+					</VSCodeButton>
 				</div>
 			</div>
 		</div>

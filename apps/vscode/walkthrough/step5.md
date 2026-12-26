@@ -1,5 +1,5 @@
-# Stay in control
+# Plan, then act
 
-**Klynt shows every file read and every proposed diff.**
+**Start in Plan mode to shape the change, then switch to Act mode to apply it with tracked edits.**
 
 Review plans and diffs before changes are applied. Checkpoints let you restore earlier work, and approval prompts keep you in control.

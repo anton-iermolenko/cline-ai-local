@@ -51,46 +51,46 @@
 	"contributes": {
 		"walkthroughs": [
 			{
-				"id": "ClineWalkthrough",
-				"title": "Meet Klynt, your local-first coding partner",
-				"description": "Klynt is a local-first coding agent for your terminal and VS Code. Here are 5 ways to put it to work:",
+				"id": "KlyntWalkthrough",
+				"title": "Welcome to Klynt",
+				"description": "A local-first coding agent. Let's connect a model provider — no account or sign-in needed.",
 				"steps": [
 					{
 						"id": "welcome",
-						"title": "Start with a Goal, Not Just a Prompt",
-						"description": "Tell Klynt what you want to achieve. It plans, asks, and then codes with you.",
+						"title": "Welcome to Klynt",
+						"description": "A local-first coding agent. Let's connect a model provider — no account or sign-in needed.",
 						"media": {
 							"markdown": "walkthrough/step1.md"
 						}
 					},
 					{
-						"id": "learn",
-						"title": "Let Klynt Learn Your Codebase",
-						"description": "Point Klynt to your project. It builds understanding to make smart, context-aware changes.",
+						"id": "provider",
+						"title": "Choose your model provider",
+						"description": "Pick a local server (Ollama, LM Studio, llama.cpp/llama-swap) or a remote OpenAI/Anthropic-compatible endpoint.",
 						"media": {
 							"markdown": "walkthrough/step2.md"
 						}
 					},
 					{
-						"id": "advanced-features",
-						"title": "Bring Your Own Model",
-						"description": "Connect the local server or compatible endpoint you already run — no account required.",
+						"id": "endpoint",
+						"title": "Point Klynt at your endpoint",
+						"description": "Enter the base URL and API key for your provider. Keys stay on this machine.",
 						"media": {
 							"markdown": "walkthrough/step3.md"
 						}
 					},
 					{
-						"id": "mcp",
-						"title": "Extend with Powerful Tools (MCP)",
-						"description": "Connect to databases, APIs, and other external tools through MCP.",
+						"id": "project",
+						"title": "Open a project",
+						"description": "Klynt reads your workspace and builds context locally. Nothing leaves your machine unless your chosen provider requires it.",
 						"media": {
 							"markdown": "walkthrough/step4.md"
 						}
 					},
 					{
-						"id": "getting-started",
-						"title": "You're Always in Control",
-						"description": "Review Klynt's plans and diffs. Approve changes before they happen. No surprises.",
+						"id": "plan-act",
+						"title": "Plan, then act",
+						"description": "Start in Plan mode to shape the change, then switch to Act mode to apply it with tracked edits.",
 						"media": {
 							"markdown": "walkthrough/step5.md"
 						},
@@ -140,11 +140,6 @@
 				"command": "cline.historyButtonClicked",
 				"title": "History",
 				"icon": "$(history)"
-			},
-			{
-				"command": "cline.accountButtonClicked",
-				"title": "Account",
-				"icon": "$(account)"
 			},
 			{
 				"command": "cline.settingsButtonClicked",
@@ -220,7 +215,7 @@
 			},
 			{
 				"command": "cline.openWalkthrough",
-				"title": "Open Walkthrough",
+				"title": "Open Klynt Walkthrough",
 				"category": "Klynt"
 			}
 		],
@@ -261,11 +256,6 @@
 				{
 					"command": "cline.historyButtonClicked",
 					"group": "navigation@3",
-					"when": "view == claude-dev.SidebarProvider"
-				},
-				{
-					"command": "cline.accountButtonClicked",
-					"group": "navigation@5",
 					"when": "view == claude-dev.SidebarProvider"
 				},
 				{

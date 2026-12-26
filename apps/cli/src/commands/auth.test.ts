@@ -1,27 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-	getPersistedProviderApiKey,
-	normalizeAuthProviderId,
-} from "./auth";
-
-describe("saveOAuthProviderSettings", () => {
-	it("does not double-prefix persisted Cline OAuth tokens", () => {
-		expect(
-			getPersistedProviderApiKey("cline", {
-				provider: "cline",
-				auth: {
-					accessToken: "workos:oauth-access",
-				},
-			}),
-		).toBe("workos:oauth-access");
-	});
-});
+import { normalizeAuthProviderId } from "./auth";
 
 describe("normalizeAuthProviderId", () => {
-	it("keeps CLI-only codex shorthand in CLI parsing", () => {
-		expect(normalizeAuthProviderId("codex")).toBe("codex");
+	it("normalizes kept provider aliases", () => {
+		expect(normalizeAuthProviderId("openai")).toBe("openai-compatible");
+		expect(normalizeAuthProviderId("ollama")).toBe("ollama");
 	});
 });
 

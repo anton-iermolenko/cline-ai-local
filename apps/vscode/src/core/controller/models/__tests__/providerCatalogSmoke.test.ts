@@ -52,8 +52,20 @@ describe("provider model catalog backend smoke", () => {
 
 	it("lists local providers and round-trips committed selection", async () => {
 		const providers = await listProviders(controller, Empty.create())
-		expect(providers.providers.length).toBeGreaterThanOrEqual(4)
-		expect(providers.providers.some((provider) => provider.id === "openai-compatible")).toBe(true)
+		// R7 onboarding offers only the frozen local-first provider set.
+		expect(providers.providers.map((provider) => provider.id).sort()).toEqual([
+			"anthropic-compatible",
+			"litellm",
+			"llamacpp",
+			"lmstudio",
+			"ninfer-all",
+			"ollama",
+			"omlx",
+			"openai-compatible",
+			"qengine",
+			"seppia",
+			"vllm",
+		])
 
 		const models = await resolveProviderModels(controller, {
 			providerId: "openai-compatible",

@@ -1,5 +1,5 @@
-# Local-first context
+# Choose your model provider
 
-**Klynt starts with broad context and explores where needed.**
+**Pick a local server or a compatible endpoint.**
 
-Klynt reads your workspace and builds context locally. Nothing leaves your machine unless your chosen model provider requires it.
+Use Ollama, LM Studio, llama.cpp/llama-swap, vLLM, LiteLLM, or an OpenAI/Anthropic-compatible endpoint. You can change providers at any time from settings.

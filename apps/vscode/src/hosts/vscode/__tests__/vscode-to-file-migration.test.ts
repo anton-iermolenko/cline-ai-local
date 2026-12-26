@@ -530,14 +530,14 @@ describe("vscode-to-file-migration", () => {
 		it("should migrate secret keys", async () => {
 			const mockCtx = createMockVSCodeContext()
 			mockCtx._secretsStore.set("apiKey", "sk-test-123")
-			mockCtx._secretsStore.set("openRouterApiKey", "or-test-456")
+			mockCtx._secretsStore.set("openAiApiKey", "openai-test-key-456")
 
 			const result = await exportVSCodeStorageToSharedFiles(mockCtx as any, storageContext)
 
 			result.migrated.should.be.true()
 			result.secretsCount.should.equal(2)
 			storageContext.secrets.get("apiKey")!.should.equal("sk-test-123")
-			storageContext.secrets.get("openRouterApiKey")!.should.equal("or-test-456")
+			storageContext.secrets.get("openAiApiKey")!.should.equal("openai-test-key-456")
 		})
 
 		it("should NOT overwrite existing secrets in file store", async () => {
@@ -565,7 +565,7 @@ describe("vscode-to-file-migration", () => {
 
 		it("should continue even if a single secret read fails", async () => {
 			const mockCtx = createMockVSCodeContext()
-			mockCtx._secretsStore.set("openRouterApiKey", "or-key-123")
+			mockCtx._secretsStore.set("openAiApiKey", "openai-key-123")
 
 			// Make one secret read fail
 			const origGet = mockCtx.secrets.get.bind(mockCtx.secrets)
@@ -580,7 +580,7 @@ describe("vscode-to-file-migration", () => {
 
 			result.migrated.should.be.true()
 			result.secretsCount.should.equal(1)
-			storageContext.secrets.get("openRouterApiKey")!.should.equal("or-key-123")
+			storageContext.secrets.get("openAiApiKey")!.should.equal("openai-key-123")
 		})
 	})
 

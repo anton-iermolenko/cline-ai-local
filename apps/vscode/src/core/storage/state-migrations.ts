@@ -113,15 +113,21 @@ export async function migrateWelcomeViewCompleted(context: vscode.ExtensionConte
 			const actModeLmStudioModelId = context.globalState.get("actModeLmStudioModelId")
 			const fileGlobalState = readGlobalState(dataDir)
 			const fileSecrets: Record<string, string | undefined> = readSecrets(dataDir)
+			// Only kept local-provider credentials count. Legacy Cline account tokens
+			// and removed-provider keys must land on Klynt's provider onboarding.
+			const KEPT_LEGACY_SECRET_KEYS = ["apiKey", "openAiApiKey", "ollamaApiKey", "liteLlmApiKey"] as const
 			const hasFileBackedConfig =
 				fileGlobalState.welcomeViewCompleted === true ||
-				Object.entries(fileSecrets).some(([key, value]) => key !== "authNonce" && key !== "mcpOAuthSecrets" && !!value) ||
+				KEPT_LEGACY_SECRET_KEYS.some((key) => !!fileSecrets[key]) ||
 				[
+					fileGlobalState.openAiBaseUrl,
+					fileGlobalState.planModeOpenAiModelId,
+					fileGlobalState.actModeOpenAiModelId,
 					fileGlobalState.planModeOllamaModelId,
 					fileGlobalState.planModeLmStudioModelId,
 					fileGlobalState.actModeOllamaModelId,
 					fileGlobalState.actModeLmStudioModelId,
-				].some((value) => value !== undefined)
+				].some((value) => value !== undefined && String(value).trim() !== "")
 			const hasKey = [
 				apiKey,
 				openAiApiKey,

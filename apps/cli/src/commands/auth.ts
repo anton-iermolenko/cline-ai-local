@@ -27,11 +27,13 @@ export {
 };
 export type { OAuthCredentials };
 
+// Keep headless auth output free of ANSI styling (pipes, NO_COLOR, dumb terminals).
+const useColor = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && process.env.TERM !== "dumb";
 const c = {
-	reset: "\x1b[0m",
-	dim: "\x1b[2m",
-	cyan: "\x1b[36m",
-	green: "\x1b[32m",
+	reset: useColor ? "\x1b[0m" : "",
+	dim: useColor ? "\x1b[2m" : "",
+	cyan: useColor ? "\x1b[36m" : "",
+	green: useColor ? "\x1b[32m" : "",
 };
 
 type AuthIo = {

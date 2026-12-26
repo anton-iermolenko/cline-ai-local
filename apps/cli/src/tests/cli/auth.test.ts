@@ -24,25 +24,27 @@ import {
 	expectVisible,
 } from "../helpers/terminal.js";
 
-test.describe("cline auth (default Local-Only mode)", () => {
+test.describe("klynt auth (onboarding)", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["auth"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("unauthenticated"),
 	});
 
-	test("offers a provider connection and hides cloud sign-in", async ({
+	test("offers Klynt provider-first welcome without account steps", async ({
 		terminal,
 	}) => {
-		await expectVisible(terminal, "Bring your own provider");
+		await expectVisible(terminal, "Welcome to Klynt");
+		await expectVisible(terminal, "Choose a model provider");
 		await expectNotVisible(terminal, [
+			"Cline account",
 			"Sign in with Cline",
-			"Sign in with ChatGPT",
+			"Cline Pass",
 		]);
 	});
 });
 
-test.describe("cline auth (interactive screen)", () => {
+test.describe("klynt auth (interactive screen)", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["auth"] },
 		...TERMINAL_WIDE,
@@ -57,7 +59,7 @@ test.describe("cline auth (interactive screen)", () => {
 		await waitForAuthScreen(terminal);
 		terminal.keyDown();
 		terminal.keyUp();
-		await expectVisible(terminal, "Bring your own provider");
+		await expectVisible(terminal, "Choose a model provider");
 	});
 });
 
@@ -84,7 +86,7 @@ test.describe("cline auth --help", () => {
 // ---------------------------------------------------------------------------
 test.describe("cline auth --provider only (partial flags)", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["auth", "--provider", "openai"] },
+		program: { file: CLINE_BIN, args: ["auth", "--provider", "openai-compatible"] },
 		...TERMINAL_WIDE,
 		env: clineEnv("unauthenticated"),
 	});

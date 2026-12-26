@@ -8,40 +8,24 @@ import {
 	resolveProviderConfig,
 	saveLocalProviderSettings,
 } from "@cline/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isChatProviderModel } from "../../../utils/chat-models";
-import {
-	checkLocalCliInstalled,
-	getLocalCliInfo,
-	type LocalCliStatus,
-	type ProviderLocalCli,
-} from "../../../utils/local-cli";
 import { getPersistedProviderApiKey } from "../../../utils/provider-auth";
 import { listSelectableProviders } from "../../../utils/provider-catalog";
-import type { ClineModelPickerEntry } from "../../components/model-selector/cline-model-picker";
 import {
 	type SearchableItem,
 	useSearchableList,
 } from "../../components/searchable-list";
 import { useTheme } from "../../hooks/use-theme";
 import {
-	getDefaultAwsRegion,
 	type ProviderConfigValues,
-	resolveProviderConfigAwsRegion,
 	resolveProviderConfigAzure,
-	resolveProviderConfigSap,
 	updateProviderConfigValue,
 } from "../../utils/provider-config-values";
 import { getProviderSection } from "../../utils/provider-sections";
-import {
-	isOnboardingOAuthProviderId,
-	type OnboardingOAuthProviderId,
-	runOAuthAuthFlow,
-} from "./auth";
 import { FIELD_ORDER } from "./fields";
 import { useOnboardingKeyboard } from "./keyboard";
 import {
-	canContinueLocalCliSetup,
 	DEFAULT_THINKING_LEVEL_INDEX,
 	getMainMenuOptions,
 	type ModelEntry,
@@ -49,7 +33,6 @@ import {
 	type OnboardingStep,
 	type ProviderEntry,
 	type ReasoningEffort,
-	resolveProviderSetupRoute,
 	type ThinkingLevel,
 	toModelEntriesFromKnownModels,
 	toModelEntry,
@@ -74,17 +57,9 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	const menuOptions = useMemo(() => getMainMenuOptions(), []);
 	const [step, setStep] = useState<OnboardingStep>("menu");
 	const [menuSelected, setMenuSelected] = useState(0);
-	const [oauthProvider, setOauthProvider] = useState("");
-	const [authStatus, setAuthStatus] = useState("");
-	const [authUrl, setAuthUrl] = useState("");
-	const [authError, setAuthError] = useState("");
 	const [providerSaveError, setProviderSaveError] = useState("");
 	const [activeProviderId, setActiveProviderId] = useState("");
 	const [activeProviderName, setActiveProviderName] = useState("");
-	const localCli = useMemo(
-		() => getLocalCliInfo(activeProviderId),
-		[activeProviderId],
-	);
 	const [byoFields, setByoFields] = useState<ProviderConfigFields["fields"]>(
 		{},
 	);
@@ -92,19 +67,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	const [byoValues, setByoValues] = useState<ProviderConfigValues>({});
 	const [byoFocusedField, setByoFocusedField] =
 		useState<ProviderConfigFieldKey>("apiKey");
-	const [localCliStatus, setLocalCliStatus] = useState<
-		LocalCliStatus | undefined
-	>();
-	const [localCliChecking, setLocalCliChecking] = useState(false);
-	const localCliProbeRef = useRef(0);
-	const authAbortRef = useRef(false);
-
-	// Device code flow
-	const [deviceUserCode, setDeviceUserCode] = useState("");
-	const [deviceVerifyUrl, setDeviceVerifyUrl] = useState("");
-	const [deviceStatus, setDeviceStatus] = useState("");
-	const [deviceError, setDeviceError] = useState("");
-	const deviceAbortRef = useRef(false);
 
 	// Provider catalog
 	const [providers, setProviders] = useState<ProviderEntry[]>([]);
@@ -125,11 +87,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				key: p.id,
 				label: p.name,
 				section: getProviderSection(p),
-				detail: p.isOAuth
-					? "(OAuth)"
-					: p.isLocalAuth
-						? "(local CLI)"
-						: undefined,
 				searchText: `${p.name} ${p.id}`,
 				rightLabel: p.hasAuth ? "\u25cf" : undefined,
 				rightLabelColor: theme.accents.success,
@@ -174,9 +131,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	);
 
 	const modelList = useSearchableList(modelItems, createCustomModelItem);
-
-	const clineEntries: ClineModelPickerEntry[] = [];
-	const [clineModelSelected, setClineModelSelected] = useState(0);
 
 	// Thinking level
 	const [thinkingSelected, setThinkingSelected] = useState(
@@ -251,85 +205,10 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		[providers, loadModelsForProvider, providerSettingsManager],
 	);
 
-	const handleAuthComplete = useCallback(
-		(providerId: OnboardingOAuthProviderId) => {
-			transitionToModelPicker(providerId);
-		},
-		[transitionToModelPicker],
-	);
-
-	const resetAuth = useCallback(() => {
-		setAuthStatus("");
-		setAuthUrl("");
-		setAuthError("");
-		authAbortRef.current = false;
-	}, []);
-
-
-	const startOAuthFlow = useCallback(
-		(providerId: OnboardingOAuthProviderId) => {
-			resetAuth();
-			setOauthProvider(providerId);
-			setStep("oauth_pending");
-			setAuthStatus("Opening browser...");
-
-			runOAuthAuthFlow({
-				providerId,
-				providerSettingsManager,
-				isAborted: () => authAbortRef.current,
-				setStatus: setAuthStatus,
-				setAuthUrl,
-				setError: setAuthError,
-				onComplete: handleAuthComplete,
-
-			});
-		},
-		[
-			providerSettingsManager,
-			resetAuth,
-			handleAuthComplete,
-		],
-	);
-
-	const refreshLocalCliStatus = useCallback((provider: ProviderLocalCli) => {
-		// Probing spawns the provider's CLI, so a result can land long after the
-		// user moved on. Two local-CLI providers share this single status, so an
-		// unlabelled result could mark the selected provider ready off a probe of
-		// the previous one (or block it off a stale failure). Only the newest
-		// probe may write.
-		const probeId = ++localCliProbeRef.current;
-		const isCurrentProbe = () => localCliProbeRef.current === probeId;
-		setLocalCliStatus(undefined);
-		setLocalCliChecking(true);
-		checkLocalCliInstalled(provider)
-			.then((status) => {
-				if (isCurrentProbe()) setLocalCliStatus(status);
-			})
-			.finally(() => {
-				if (isCurrentProbe()) setLocalCliChecking(false);
-			});
-	}, []);
-
 	const selectProvider = useCallback(
 		(providerId: string) => {
 			const provider = providers.find((p) => p.id === providerId);
 			if (!provider) return;
-			if (provider.isOAuth) {
-				if (isOnboardingOAuthProviderId(provider.id)) {
-					startOAuthFlow(provider.id);
-				}
-				return;
-			}
-			if (resolveProviderSetupRoute(provider.id) === "local_cli") {
-				setActiveProviderId(provider.id);
-				setActiveProviderName(provider.name);
-				setStep("local_cli_setup");
-				// Only providers that name a CLI have something to probe; the
-				// rest reach the screen with readiness simply unknown.
-				const localCliProvider = getLocalCliInfo(provider.id);
-				if (localCliProvider) refreshLocalCliStatus(localCliProvider);
-				return;
-			}
 			const config = getProviderConfigFields(provider.id);
 			setActiveProviderId(provider.id);
 			setActiveProviderName(provider.name);
@@ -349,34 +228,8 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				initialValues.azureApiVersion =
 					existing?.azure?.apiVersion?.trim() ?? "";
 			}
-			if (config.fields.awsRegion) {
-				const existingProfile = existing?.aws?.profile?.trim() ?? "";
-				initialValues.awsRegion =
-					existing?.aws?.region?.trim() || getDefaultAwsRegion(existingProfile);
-			}
 			if (config.fields.apiKey) {
 				initialValues.apiKey = existing?.apiKey?.trim() ?? "";
-			}
-			if (config.fields.awsProfile) {
-				initialValues.awsProfile = existing?.aws?.profile?.trim() ?? "";
-			}
-			if (config.fields.sapClientId) {
-				initialValues.sapClientId = existing?.sap?.clientId?.trim() ?? "";
-			}
-			if (config.fields.sapClientSecret) {
-				initialValues.sapClientSecret =
-					existing?.sap?.clientSecret?.trim() ?? "";
-			}
-			if (config.fields.sapTokenUrl) {
-				initialValues.sapTokenUrl = existing?.sap?.tokenUrl?.trim() ?? "";
-			}
-			if (config.fields.sapResourceGroup) {
-				initialValues.sapResourceGroup =
-					existing?.sap?.resourceGroup?.trim() ?? "default";
-			}
-			if (config.fields.sapDeploymentId) {
-				initialValues.sapDeploymentId =
-					existing?.sap?.deploymentId?.trim() ?? "";
 			}
 			setByoValues(initialValues);
 			setProviderSaveError("");
@@ -388,52 +241,15 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 			setByoFocusedField(firstField ?? "apiKey");
 			setStep("byo_apikey");
 		},
-		[providers, startOAuthFlow, refreshLocalCliStatus, providerSettingsManager],
+		[providers, providerSettingsManager],
 	);
-
-	const recheckLocalCli = useCallback(() => {
-		if (localCli) {
-			refreshLocalCliStatus(localCli);
-		}
-	}, [localCli, refreshLocalCliStatus]);
-
-	const saveLocalCliConfig = useCallback(async () => {
-		if (!canContinueLocalCliSetup(localCli, localCliStatus)) {
-			return;
-		}
-		setProviderSaveError("");
-		try {
-			await saveLocalProviderSettings(providerSettingsManager, {
-				providerId: activeProviderId,
-			});
-			transitionToModelPicker(activeProviderId);
-		} catch (error) {
-			setProviderSaveError(
-				error instanceof Error ? error.message : String(error),
-			);
-		}
-	}, [
-		activeProviderId,
-		localCli,
-		localCliStatus,
-		providerSettingsManager,
-		transitionToModelPicker,
-	]);
 
 	const saveByoConfig = useCallback(async () => {
 		// No required-field validation. If credentials are missing or wrong,
 		// the provider's own auth response is the authoritative error and is
 		// surfaced by model discovery or the first turn.
 		const apiKey = byoValues.apiKey?.trim();
-		const awsProfile = byoValues.awsProfile?.trim();
 		const hasAzureFields = byoFields.azureApiVersion;
-		const hasAwsFields = byoFields.awsRegion || byoFields.awsProfile;
-		const hasSapFields =
-			byoFields.sapClientId ||
-			byoFields.sapClientSecret ||
-			byoFields.sapTokenUrl ||
-			byoFields.sapResourceGroup ||
-			byoFields.sapDeploymentId;
 
 		setProviderSaveError("");
 		try {
@@ -444,14 +260,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 				azure: hasAzureFields
 					? resolveProviderConfigAzure(byoValues)
 					: undefined,
-				aws: hasAwsFields
-					? {
-							region: resolveProviderConfigAwsRegion(byoValues),
-							authentication: apiKey ? "api-key" : "profile",
-							profile: apiKey ? undefined : awsProfile || undefined,
-						}
-					: undefined,
-				sap: hasSapFields ? resolveProviderConfigSap(byoValues) : undefined,
 			});
 			transitionToModelPicker(activeProviderId);
 		} catch (error) {
@@ -515,24 +323,6 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		completeModelSelection(modelId);
 	}, [customModelId, completeModelSelection]);
 
-	const saveClineModelSelection = useCallback(
-		(modelId: string, modelName: string) => {
-			const existing =
-				providerSettingsManager.getProviderSettings(activeProviderId);
-			providerSettingsManager.saveProviderSettings(
-				{
-					...(existing ?? { provider: activeProviderId }),
-					model: modelId,
-				},
-				{ setLastUsed: true },
-			);
-			setSelectedModelId(modelId);
-			setSelectedModelName(modelName);
-			setStep("done");
-		},
-		[activeProviderId, providerSettingsManager],
-	);
-
 	const saveThinkingLevel = useCallback(
 		(level: ThinkingLevel) => {
 			const existing =
@@ -584,14 +374,11 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	useOnboardingKeyboard({
 		step,
 		onExit: props.onExit,
-		oauthProvider,
 		activeProviderId,
 		menuOptions,
 		menuSelected,
 		providerList,
 		modelList,
-		clineEntries,
-		clineModelSelected,
 		thinkingSelected,
 		setStep,
 		setMenuSelected,
@@ -603,26 +390,9 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		byoFields,
 		byoFocusedField,
 		setByoFocusedField,
-		setDeviceUserCode,
-		setDeviceVerifyUrl,
-		setDeviceError,
-		setDeviceStatus,
-		setClineModelSelected,
 		setThinkingSelected,
-		abortOAuth: () => {
-			authAbortRef.current = true;
-		},
-		abortDeviceCode: () => {
-			deviceAbortRef.current = true;
-		},
-		resetAuth,
-		refreshLocalCliStatus: recheckLocalCli,
-		startOAuthFlow,
-		startDeviceCodeFlow: () => {},
 		selectProvider,
 		loadModelsForProvider,
-		saveClineModelSelection,
-		saveLocalCliConfig,
 		saveByoConfig,
 		saveModelSelection,
 		saveThinkingLevel,
@@ -631,23 +401,11 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 	return {
 		activeProviderName,
 		activeProviderId,
-		authError,
 		providerSaveError,
-		authStatus,
-		authUrl,
 		byoDescription,
 		byoFields,
 		byoFocusedField,
 		byoValues,
-		localCli,
-		localCliChecking,
-		localCliStatus,
-		clineEntries,
-		clineModelSelected,
-		deviceError,
-		deviceStatus,
-		deviceUserCode,
-		deviceVerifyUrl,
 		customModelError,
 		customModelId,
 		customModelTitle:
@@ -667,12 +425,9 @@ export function useOnboardingController(props: OnboardingControllerProps) {
 		modelItems,
 		modelList,
 		modelsLoading,
-		oauthProvider,
 		providerList,
 		providersLoading,
-		recommendedLoading: false,
 		saveByoConfig,
-		saveLocalCliConfig,
 		saveCustomModelId,
 		selectedModelName,
 		step,

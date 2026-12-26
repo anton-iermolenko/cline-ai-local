@@ -1,5 +1,5 @@
-# Plan before you act
+# Welcome to Klynt
 
-**Klynt explores your workspace and presents a clear plan.**
+**A local-first coding agent. Let's connect a model provider — no account or sign-in needed.**
 
-Start in Plan mode to shape the change. Klynt reads the project, asks clarifying questions, and outlines its approach before any code is written.
+Klynt plans, edits files, runs commands, and tracks changes with tools you approve.

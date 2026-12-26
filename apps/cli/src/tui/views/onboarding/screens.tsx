@@ -1,13 +1,9 @@
 import "opentui-spinner/react";
-import type { ReactNode } from "react";
 import type {
-	LocalCliStatus,
-	ProviderLocalCli,
-} from "../../../utils/local-cli";
-import {
-	ClineModelPicker,
-	type ClineModelPickerEntry,
-} from "../../components/model-selector/cline-model-picker";
+	ProviderConfigFieldKey,
+	ProviderConfigFieldRequirement,
+} from "@cline/core";
+import type { ReactNode } from "react";
 import {
 	type SearchableItem,
 	SearchableList,
@@ -20,11 +16,7 @@ import {
 import { useTheme } from "../../hooks/use-theme";
 import { getInputRuleColor, getUserMessageBackground } from "../../palette";
 import { FIELD_ORDER } from "./fields";
-import {
-	canContinueLocalCliSetup,
-	type MenuOption,
-	THINKING_LEVELS,
-} from "./model";
+import { type MenuOption, THINKING_LEVELS } from "./model";
 
 type MouseTrackerState = ReturnType<typeof useMouseTracker>;
 
@@ -97,162 +89,15 @@ export function OnboardingDoneScreen(props: { mouse: MouseTrackerState }) {
 			alignItems="center"
 			onMouseMove={props.mouse.onMouseMove}
 		>
-			<text fg={colors.success}>{"\u2714"} You're all set!</text>
+			<text fg={colors.success}>{"\u2714"} Klynt is ready</text>
 		</box>
 	);
 }
-
-export function OnboardingOAuthPendingScreen(props: {
-	authError: string;
-	authStatus: string;
-	authUrl: string;
-	compact: boolean;
-	contentWidth: number;
-	label: string;
-	mouse: MouseTrackerState;
-	oauthProvider: string;
-}) {
-	const defaultFg = useDefaultFg();
-	const colors = useOnboardingColors();
-	return (
-		<OnboardingFrame
-			compact={props.compact}
-			contentWidth={props.contentWidth}
-			mouse={props.mouse}
-		>
-			<box flexDirection="column" alignItems="center" gap={1}>
-				<text fg={defaultFg}>Signing in with {props.label}</text>
-
-				{!props.authError && (
-					<box flexDirection="row" gap={1} justifyContent="center">
-						<spinner name="dots" color={colors.accent} />
-						<text fg="gray">{props.authStatus}</text>
-					</box>
-				)}
-
-				{props.authError && (
-					<box flexDirection="column" alignItems="center" gap={1}>
-						<text fg="red">{props.authError}</text>
-						<text fg="gray">Esc to go back</text>
-					</box>
-				)}
-
-				{props.authUrl && !props.authError && (
-					<box
-						flexDirection="column"
-						border
-						borderStyle="rounded"
-						borderColor={colors.subtleBorder}
-						paddingX={2}
-						paddingY={1}
-						width={props.contentWidth}
-					>
-						<text fg="gray">If the browser didn't open:</text>
-						<text fg={colors.accent} marginTop={1} selectable>
-							<a href={props.authUrl}>{props.authUrl}</a>
-						</text>
-					</box>
-				)}
-
-				<text fg="gray">
-					<em>Esc to cancel, Ctrl+C to exit</em>
-				</text>
-			</box>
-		</OnboardingFrame>
-	);
-}
-
-export function OnboardingDeviceCodeScreen(props: {
-	compact: boolean;
-	contentWidth: number;
-	deviceError: string;
-	deviceStatus: string;
-	deviceUserCode: string;
-	deviceVerifyUrl: string;
-	label: string;
-	mouse: MouseTrackerState;
-}) {
-	const defaultFg = useDefaultFg();
-	const colors = useOnboardingColors();
-	return (
-		<OnboardingFrame
-			compact={props.compact}
-			contentWidth={props.contentWidth}
-			mouse={props.mouse}
-		>
-			<box flexDirection="column" alignItems="center" gap={1}>
-				<text fg={defaultFg}>Signing in with {props.label}</text>
-
-				{!props.deviceUserCode && !props.deviceError && (
-					<box flexDirection="row" gap={1} justifyContent="center">
-						<spinner name="dots" color={colors.accent} />
-						<text fg="gray">{props.deviceStatus}</text>
-					</box>
-				)}
-
-				{props.deviceError && (
-					<box flexDirection="column" alignItems="center" gap={1}>
-						<text fg="red">{props.deviceError}</text>
-						<text fg="gray">Esc to go back</text>
-					</box>
-				)}
-
-				{props.deviceUserCode && !props.deviceError && (
-					<box
-						flexDirection="column"
-						border
-						borderStyle="rounded"
-						borderColor={colors.accent}
-						paddingX={2}
-						paddingY={1}
-						width={props.contentWidth}
-						alignItems="center"
-						gap={1}
-					>
-						<text fg="gray">Your code:</text>
-						<text fg={defaultFg} selectable>
-							<strong>{props.deviceUserCode}</strong>
-						</text>
-						<text fg="gray" marginTop={1}>
-							Visit this URL and enter the code above:
-						</text>
-						<text fg={colors.accent} selectable>
-							<a href={props.deviceVerifyUrl}>{props.deviceVerifyUrl}</a>
-						</text>
-					</box>
-				)}
-
-				{props.deviceUserCode && !props.deviceError && (
-					<box flexDirection="row" gap={1} justifyContent="center">
-						<spinner name="dots" color={colors.accent} />
-						<text fg="gray">Waiting for sign-in...</text>
-					</box>
-				)}
-
-				<text fg="gray">
-					<em>Esc to cancel, Ctrl+C to exit</em>
-				</text>
-			</box>
-		</OnboardingFrame>
-	);
-}
-
-import type {
-	ProviderConfigFieldKey,
-	ProviderConfigFieldRequirement,
-} from "@cline/core";
 
 const DEFAULT_FIELD_LABELS: Partial<Record<ProviderConfigFieldKey, string>> = {
 	apiKey: "API key",
 	baseUrl: "Base URL",
 	azureApiVersion: "Azure API Version",
-	awsRegion: "AWS Region",
-	awsProfile: "AWS Profile Name",
-	sapClientId: "Client ID",
-	sapClientSecret: "Client Secret",
-	sapTokenUrl: "Token URL",
-	sapResourceGroup: "Resource Group",
-	sapDeploymentId: "Deployment ID",
 };
 
 const DEFAULT_FIELD_PLACEHOLDERS: Partial<
@@ -261,13 +106,6 @@ const DEFAULT_FIELD_PLACEHOLDERS: Partial<
 	apiKey: "Paste your API key here...",
 	baseUrl: "",
 	azureApiVersion: "2025-01-01-preview",
-	awsRegion: "us-east-1",
-	awsProfile: "default",
-	sapClientId: "sb-...|xsuaa_std!b...",
-	sapClientSecret: "SAP AI Core client secret",
-	sapTokenUrl: "https://<subdomain>.authentication.sap.hana.ondemand.com",
-	sapResourceGroup: "default",
-	sapDeploymentId: "",
 };
 
 export function OnboardingProviderConfigScreen(props: {
@@ -290,6 +128,10 @@ export function OnboardingProviderConfigScreen(props: {
 	const visibleFields = FIELD_ORDER.filter(
 		(key) => props.fields[key] !== undefined,
 	);
+	const helperCopy =
+		visibleFields.includes("baseUrl")
+			? "Enter the base URL and API key for your provider. Keys stay on this machine."
+			: "Enter the credentials for your provider. Keys stay on this machine.";
 
 	return (
 		<OnboardingFrame
@@ -298,6 +140,10 @@ export function OnboardingProviderConfigScreen(props: {
 			mouse={props.mouse}
 		>
 			<box flexDirection="column" gap={1} alignItems="center">
+				<text fg={defaultFg}>
+					<strong>Point Klynt at your endpoint</strong>
+				</text>
+				<text fg="gray">{helperCopy}</text>
 				<text fg={defaultFg}>{props.activeProviderName}</text>
 				{props.saveError && <text fg="red">{props.saveError}</text>}
 
@@ -357,74 +203,6 @@ export function OnboardingProviderConfigScreen(props: {
 	);
 }
 
-export function OnboardingLocalCliScreen(props: {
-	activeProviderName: string;
-	saveError?: string;
-	checking: boolean;
-	cli?: ProviderLocalCli;
-	compact: boolean;
-	contentWidth: number;
-	mouse: MouseTrackerState;
-	status?: LocalCliStatus;
-}) {
-	const defaultFg = useDefaultFg();
-	const colors = useOnboardingColors();
-	const installedStatus =
-		props.status?.installed === true ? props.status : undefined;
-	const canContinue = canContinueLocalCliSetup(props.cli, props.status);
-	return (
-		<OnboardingFrame
-			compact={props.compact}
-			contentWidth={props.contentWidth}
-			mouse={props.mouse}
-		>
-			<box flexDirection="column" gap={1} alignItems="center">
-				<text fg={defaultFg}>{props.activeProviderName}</text>
-				{props.saveError && <text fg="red">{props.saveError}</text>}
-
-				{props.checking && (
-					<box flexDirection="row" gap={1}>
-						<spinner name="dots" color="gray" />
-						<text fg="gray">Checking for {props.activeProviderName}...</text>
-					</box>
-				)}
-
-				{installedStatus && (
-					<box flexDirection="column" gap={1} alignItems="center">
-						<text fg={colors.success}>
-							{"\u25cf"} {props.activeProviderName} installed
-						</text>
-						<text fg="gray">{installedStatus.version}</text>
-					</box>
-				)}
-
-				{props.cli && props.status && !props.status.installed && (
-					<box flexDirection="column" gap={1} width={props.contentWidth}>
-						<text fg="yellow">{props.activeProviderName} was not found</text>
-						<text fg="gray">{props.status.reason}</text>
-						{props.cli.docsUrl && (
-							<box flexDirection="column">
-								<text fg="gray">Install {props.activeProviderName} from:</text>
-								<text fg={colors.accent} selectable>
-									{props.cli.docsUrl}
-								</text>
-							</box>
-						)}
-					</box>
-				)}
-
-				<text fg="gray">
-					<em>
-						{canContinue
-							? "Enter to continue, R to recheck, Esc to go back, Ctrl+C to exit"
-							: "R to recheck, Esc to go back, Ctrl+C to exit"}
-					</em>
-				</text>
-			</box>
-		</OnboardingFrame>
-	);
-}
-
 export function OnboardingProviderPickerScreen(props: {
 	compact: boolean;
 	contentWidth: number;
@@ -440,7 +218,11 @@ export function OnboardingProviderPickerScreen(props: {
 			mouse={props.mouse}
 		>
 			<text fg={defaultFg} paddingX={1}>
-				Choose a provider
+				<strong>Choose your model provider</strong>
+			</text>
+			<text fg="gray" paddingX={1}>
+				Pick a local server (Ollama, LM Studio, llama.cpp/llama-swap) or a
+				remote OpenAI/Anthropic-compatible endpoint.
 			</text>
 
 			{props.providersLoading ? (
@@ -468,41 +250,6 @@ export function OnboardingProviderPickerScreen(props: {
 	);
 }
 
-export function OnboardingClineModelScreen(props: {
-	clineEntries: ClineModelPickerEntry[];
-	clineModelSelected: number;
-	compact: boolean;
-	contentWidth: number;
-	mouse: MouseTrackerState;
-	recommendedLoading: boolean;
-}) {
-	const defaultFg = useDefaultFg();
-	return (
-		<OnboardingFrame
-			compact={props.compact}
-			contentWidth={props.contentWidth}
-			mouse={props.mouse}
-		>
-			<text fg={defaultFg} paddingX={1}>
-				<strong>Choose a model</strong>
-			</text>
-			<text fg="gray" paddingX={1}>
-				You can change this anytime
-			</text>
-
-			<ClineModelPicker
-				entries={props.clineEntries}
-				selected={props.clineModelSelected}
-				loading={props.recommendedLoading}
-			/>
-
-			<text fg="gray" paddingX={1}>
-				<em>↑/↓ navigate, Enter to select, Esc to go back, Ctrl+C to exit</em>
-			</text>
-		</OnboardingFrame>
-	);
-}
-
 export function OnboardingModelPickerScreen(props: {
 	activeProviderName: string;
 	compact: boolean;
@@ -510,7 +257,7 @@ export function OnboardingModelPickerScreen(props: {
 	modelList: SearchableListState;
 	modelsLoading: boolean;
 	mouse: MouseTrackerState;
-	onModelItemSelect: (item: SearchableItem) => void;
+	onModelItemSelect: (item: SearchableItem | undefined) => void;
 }) {
 	const defaultFg = useDefaultFg();
 	return (
@@ -602,7 +349,7 @@ export function OnboardingCustomModelIdScreen(props: {
 
 			<text fg="gray" paddingX={1}>
 				<em>
-					Enter to create, Esc to go back to model selection, Ctrl+C to exit
+					Enter to save, Esc to go back, Ctrl+C to exit
 				</em>
 			</text>
 		</OnboardingFrame>
@@ -696,7 +443,7 @@ export function OnboardingMainMenuScreen(props: {
 					<strong>Welcome to Klynt</strong>
 				</text>
 				<text fg="gray" marginTop={1}>
-					A local-first coding agent. Connect a provider — no account or sign-in needed.
+					A local-first coding agent. Let's connect a model provider — no account or sign-in needed.
 				</text>
 			</box>
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	canContinueLocalCliSetup,
 	getMainMenuOptions,
 	resolveProviderSetupRoute,
 	toModelEntriesFromKnownModels,
@@ -9,70 +8,73 @@ import {
 } from "./model";
 
 describe("onboarding model helpers", () => {
-	it("offers only local provider setup", () => {
-		expect(getMainMenuOptions().map((option) => option.value)).toEqual(["byo"]);
+	it("offers provider-first setup without account steps", () => {
+		const menu = getMainMenuOptions();
+		expect(menu.map((option) => option.value)).toEqual(["byo"]);
+		expect(menu[0]?.label).toBe("Choose a model provider");
 	});
 
-	it("maps provider catalog entries into onboarding provider entries", () => {
+	it("maps kept local provider catalog entries into onboarding provider entries", () => {
 		expect(
 			toProviderEntry({
-				id: "cline",
-				name: "Cline",
+				id: "openai-compatible",
+				name: "OpenAI Compatible",
 				apiKey: "",
-				oauthAccessTokenPresent: true,
+				capabilities: ["tools", "popular"],
 				models: 12,
-				defaultModelId: "openai/gpt-5.3-codex",
+				defaultModelId: "local-model",
 			}),
 		).toEqual({
-			id: "cline",
-			name: "Cline",
-			isOAuth: false,
-			isLocalAuth: false,
-			hasAuth: true,
+			id: "openai-compatible",
+			name: "OpenAI Compatible",
+			hasAuth: false,
+			capabilities: ["tools", "popular"],
 			models: 12,
-			defaultModelId: "openai/gpt-5.3-codex",
+			defaultModelId: "local-model",
 		});
 	});
 
-	it("treats API key providers as authenticated when an API key exists", () => {
+	it("treats configured providers as authenticated when an API key exists", () => {
 		expect(
 			toProviderEntry({
-				id: "anthropic",
-				name: "Anthropic",
+				id: "ollama",
+				name: "Ollama",
 				apiKey: "sk-test",
 				models: null,
 			}),
 		).toMatchObject({
-			id: "anthropic",
-			isOAuth: false,
-			isLocalAuth: false,
+			id: "ollama",
 			hasAuth: true,
 			models: null,
 		});
 	});
 
+	it("kept local providers use the configuration route", () => {
+		expect(resolveProviderSetupRoute("ollama")).toBe("api_key");
+		expect(resolveProviderSetupRoute("openai-compatible")).toBe("api_key");
+	});
 
 	it("maps model names and reasoning support strictly", () => {
 		expect(
 			toModelEntry({
-				id: "anthropic/claude-sonnet-4.6",
+				id: "local-model",
 				supportsReasoning: false,
 			}),
 		).toEqual({
-			id: "anthropic/claude-sonnet-4.6",
-			name: "anthropic/claude-sonnet-4.6",
+			id: "local-model",
+			name: "local-model",
 			supportsReasoning: false,
 		});
 
 		expect(
 			toModelEntry({
-				id: "openai/gpt-5.3-codex",
-				name: "GPT-5.3 Codex",
+				id: "qwen3-coder",
+				name: "Qwen3 Coder",
 				supportsReasoning: true,
 			}),
 		).toEqual({
-			id: "openai/gpt-5.3-codex",
-			name: "GPT-5.3 Codex",
+			id: "qwen3-coder",
+			name: "Qwen3 Coder",
 			supportsReasoning: true,
 		});
 	});
@@ -80,25 +82,25 @@ describe("onboarding model helpers", () => {
 	it("maps resolved known models into sorted onboarding model entries", () => {
 		expect(
 			toModelEntriesFromKnownModels({
-				"gpt-5.2": {
-					name: "GPT-5.2",
+				"model-b": {
+					name: "Model B",
 					capabilities: ["tools"],
 				},
-				"gpt-5.3-codex": {
-					name: "GPT-5.3 Codex",
+				"model-a": {
+					name: "Model A",
 					capabilities: ["tools", "reasoning"],
 				},
 			}),
 		).toEqual([
 			{
-				id: "gpt-5.2",
-				name: "GPT-5.2",
-				supportsReasoning: false,
+				id: "model-a",
+				name: "Model A",
+				supportsReasoning: true,
 			},
 			{
-				id: "gpt-5.3-codex",
-				name: "GPT-5.3 Codex",
-				supportsReasoning: true,
+				id: "model-b",
+				name: "Model B",
+				supportsReasoning: false,
 			},
 		]);
 	});
@@ -126,31 +128,5 @@ describe("onboarding model helpers", () => {
 				supportsReasoning: false,
 			},
 		]);
-	});
-
-});
-
-describe("local-auth setup routing", () => {
-	// A provider can declare `local-auth` without naming a CLI we can probe.
-	// Routing must follow the capability; the descriptor is only for probing.
-	// Otherwise it falls through to the API-key form, which renders no fields
-	// for a local-auth provider.
-;
-
-	it("routes OAuth and API-key providers unchanged", () => {
-		expect(resolveProviderSetupRoute("anthropic")).toBe("api_key");
-	});
-
-	// The probe only looks on PATH, while the runtime also accepts an explicit
-	// pathToClaudeCodeExecutable and a bundled platform binary. A PATH miss
-	// therefore means "not on PATH", not "unusable", so it must not block.
-	it("lets the user continue when the CLI is not found on PATH", () => {
-		const cli = { command: "claude", docsUrl: "https://example.invalid" };
-		expect(
-			canContinueLocalCliSetup(cli, {
-				installed: false,
-				reason: "The claude executable was not found on PATH.",
-			}),
-		).toBe(true);
 	});
 });

@@ -90,7 +90,7 @@ import { expect } from "@playwright/test"
 import { e2e } from "./utils/helpers"
 
 e2e("Test description", async ({ sidebar, helper, page }) => {
-  // Sign in to Cline
+  // Complete Klynt onboarding with a local provider
   await helper.signin(sidebar)
   
   // Test interactions

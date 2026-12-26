@@ -100,7 +100,7 @@ clicks "Login", the SDK:
 # 1. Click "Login" in the debugee's sidebar
 curl localhost:19229/api -d '{"method":"ui.open_sidebar"}'
 # Dismiss overlays first (see "Dismissing Promotional Overlays" below)
-curl localhost:19229/api -d '{"method":"ui.locator","params":{"text":"Login to Cline","frame":"sidebar","action":"click"}}'
+curl localhost:19229/api -d '{"method":"ui.locator","params":{"text":"Finish setup","frame":"sidebar","action":"click"}}'
 
 # 2. Check captured URLs to find the authorization URL
 curl localhost:19229/api -d '{"method":"oauth.captured_urls"}'
@@ -203,7 +203,7 @@ use VSCode commands via the command palette. These are registered in
 
 | Command | What it opens |
 |---------|--------------|
-| `cline.accountButtonClicked` | Account / sign-in view |
+| `cline.plusButtonClicked` | New task (chat) |
 | `cline.historyButtonClicked` | Task history view |
 | `cline.settingsButtonClicked` | Settings view |
 | `cline.mcpButtonClicked` | MCP servers view |
@@ -212,7 +212,7 @@ use VSCode commands via the command palette. These are registered in
 
 ```bash
 # Navigate to account view
-curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.accountButtonClicked"}}'
+curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.plusButtonClicked"}}'
 
 # Navigate to history view
 curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.historyButtonClicked"}}'
@@ -241,7 +241,7 @@ curl localhost:19229/api -d '{"method":"web.evaluate","params":{"expression":"do
 curl localhost:19229/api -d '{"method":"status"}'
 
 # 4. Navigate to the view you need
-curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.accountButtonClicked"}}'
+curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.plusButtonClicked"}}'
 
 # 5. Interact and verify
 curl localhost:19229/api -d '{"method":"ui.screenshot"}'
@@ -368,7 +368,7 @@ curl localhost:19229/api -d '{"method":"ext.resume"}'
 # Dismiss overlays, then click Login
 curl localhost:19229/api -d '{"method":"ui.open_sidebar"}'
 curl localhost:19229/api -d '{"method":"web.evaluate","params":{"expression":"document.querySelectorAll(\".sr-only\").forEach(el => el.parentElement?.click())"}}'
-curl localhost:19229/api -d '{"method":"ui.locator","params":{"text":"Login to Cline","frame":"sidebar","action":"click"}}'
+curl localhost:19229/api -d '{"method":"ui.locator","params":{"text":"Finish setup","frame":"sidebar","action":"click"}}'
 
 # Check what URL was captured
 curl localhost:19229/api -d '{"method":"oauth.captured_urls"}'
@@ -385,7 +385,7 @@ curl localhost:19229/api -d '{"method":"oauth.read_stored_token"}'
 ### 3. Navigate to Account view and check auth state
 
 ```bash
-curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.accountButtonClicked"}}'
+curl localhost:19229/api -d '{"method":"ui.command_palette","params":{"command":"cline.plusButtonClicked"}}'
 curl localhost:19229/api -d '{"method":"ui.screenshot"}'
 ```
 

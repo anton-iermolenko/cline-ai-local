@@ -15,12 +15,8 @@ import {
 
 export type OnboardingStep =
 	| "menu"
-	| "oauth_pending"
-	| "device_code"
 	| "byo_provider"
 	| "byo_apikey"
-	| "local_cli_setup"
-	| "cline_model"
 	| "model_picker"
 	| "custom_model_id"
 	| "thinking_level"
@@ -54,9 +50,9 @@ export interface MenuOption {
 
 export const MAIN_MENU: MenuOption[] = [
 	{
-		label: "Bring your own provider",
+		label: "Choose a model provider",
 		value: "byo",
-		detail: "Connect a local server or compatible endpoint",
+		detail: "Use a local server or compatible endpoint",
 		icon: "\u26b7",
 	},
 ];
@@ -83,10 +79,9 @@ export function canContinueLocalCliSetup(
 	_status: LocalCliStatus | undefined,
 ): boolean {
 	// The probe only looks on PATH, while the runtime also accepts an explicit
-	// pathToClaudeCodeExecutable and a bundled platform binary, and Codex falls
-	// back through `npx`. A PATH miss therefore means "not on PATH", not
-	// "unusable", so the screen reports it without blocking — a provider that
-	// really cannot start says so on the first turn, in its own words.
+	// pathToExecutable and a bundled platform binary; a PATH miss therefore
+	// means "not on PATH", not "unusable", so the screen reports it without
+	// blocking — a provider that really cannot start says so on the first turn.
 	return true;
 }
 
@@ -105,8 +100,6 @@ export interface OnboardingResult {
 export interface ProviderEntry {
 	id: string;
 	name: string;
-	isOAuth: boolean;
-	isLocalAuth: boolean;
 	hasAuth: boolean;
 	capabilities?: readonly string[];
 	models: number | null;
@@ -123,7 +116,6 @@ export interface ProviderCatalogItem {
 	id: string;
 	name: string;
 	apiKey?: string;
-	oauthAccessTokenPresent?: boolean;
 	capabilities?: readonly string[];
 	models: number | null;
 	defaultModelId?: string;
@@ -149,10 +141,7 @@ export function toProviderEntry(provider: ProviderCatalogItem): ProviderEntry {
 	return {
 		id: provider.id,
 		name: provider.name,
-		isOAuth: isOAuthProvider(provider.id),
-		isLocalAuth: isLocalAuthProvider(provider.id),
-		hasAuth:
-			Boolean(provider.apiKey) || provider.oauthAccessTokenPresent === true,
+		hasAuth: Boolean(provider.apiKey),
 		...(provider.capabilities ? { capabilities: provider.capabilities } : {}),
 		models: provider.models,
 		defaultModelId: provider.defaultModelId,
@@ -185,12 +174,4 @@ export function toModelEntriesFromKnownModels(
 			supportsReasoning: info.capabilities?.includes("reasoning") ?? false,
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-export function getOAuthProviderLabel(providerId: string): string {
-	return providerId;
-}
-
-export function shouldUseFeaturedClineModelPicker(_providerId: string): boolean {
-	return false;
 }

@@ -1,5 +1,5 @@
-# Bring your own model
+# Point Klynt at your endpoint
 
-**Connect the local server or compatible endpoint you already run.**
+**Enter the base URL and API key for your provider. Keys stay on this machine.**
 
-Use Ollama, LM Studio, llama.cpp, vLLM, LiteLLM, or an OpenAI/Anthropic-compatible endpoint. No account or sign-in required.
+Klynt talks only to the endpoint you configure. No account or sign-in is required.

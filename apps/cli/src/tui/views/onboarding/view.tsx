@@ -3,16 +3,12 @@ import { useTerminalDimensions } from "@opentui/react";
 import { useMouseTracker } from "../../components/tracked-robot";
 import { HOME_VIEW_MAX_WIDTH } from "../../types";
 import { useOnboardingController } from "./controller";
-import { getOAuthProviderLabel, type OnboardingResult } from "./model";
+import type { OnboardingResult } from "./model";
 import {
-	OnboardingClineModelScreen,
 	OnboardingCustomModelIdScreen,
-	OnboardingDeviceCodeScreen,
 	OnboardingDoneScreen,
-	OnboardingLocalCliScreen,
 	OnboardingMainMenuScreen,
 	OnboardingModelPickerScreen,
-	OnboardingOAuthPendingScreen,
 	OnboardingProviderConfigScreen,
 	OnboardingProviderPickerScreen,
 	OnboardingThinkingLevelScreen,
@@ -35,36 +31,6 @@ export function OnboardingView(props: OnboardingViewProps) {
 		return <OnboardingDoneScreen mouse={mouse} />;
 	}
 
-	if (state.step === "oauth_pending") {
-		return (
-			<OnboardingOAuthPendingScreen
-				authError={state.authError}
-				authStatus={state.authStatus}
-				authUrl={state.authUrl}
-				compact={compact}
-				contentWidth={contentWidth}
-				label={getOAuthProviderLabel(state.oauthProvider)}
-				mouse={mouse}
-				oauthProvider={state.oauthProvider}
-			/>
-		);
-	}
-
-	if (state.step === "device_code") {
-		return (
-			<OnboardingDeviceCodeScreen
-				compact={compact}
-				contentWidth={contentWidth}
-				deviceError={state.deviceError}
-				deviceStatus={state.deviceStatus}
-				deviceUserCode={state.deviceUserCode}
-				deviceVerifyUrl={state.deviceVerifyUrl}
-				label={getOAuthProviderLabel(state.oauthProvider)}
-				mouse={mouse}
-			/>
-		);
-	}
-
 	if (state.step === "byo_apikey") {
 		return (
 			<OnboardingProviderConfigScreen
@@ -83,21 +49,6 @@ export function OnboardingView(props: OnboardingViewProps) {
 		);
 	}
 
-	if (state.step === "local_cli_setup" && state.localCli) {
-		return (
-			<OnboardingLocalCliScreen
-				saveError={state.providerSaveError}
-				activeProviderName={state.activeProviderName}
-				checking={state.localCliChecking}
-				cli={state.localCli}
-				compact={compact}
-				contentWidth={contentWidth}
-				mouse={mouse}
-				status={state.localCliStatus}
-			/>
-		);
-	}
-
 	if (state.step === "byo_provider") {
 		return (
 			<OnboardingProviderPickerScreen
@@ -106,19 +57,6 @@ export function OnboardingView(props: OnboardingViewProps) {
 				mouse={mouse}
 				providerList={state.providerList}
 				providersLoading={state.providersLoading}
-			/>
-		);
-	}
-
-	if (state.step === "cline_model") {
-		return (
-			<OnboardingClineModelScreen
-				clineEntries={state.clineEntries}
-				clineModelSelected={state.clineModelSelected}
-				compact={compact}
-				contentWidth={contentWidth}
-				mouse={mouse}
-				recommendedLoading={state.recommendedLoading}
 			/>
 		);
 	}
