@@ -281,7 +281,7 @@ test.describe("cline auth --baseurl with non-OpenAI-compatible provider", () => 
 			args: [
 				"auth",
 				"--provider",
-				"anthropic",
+				"anthropic-compatible",
 				"--apikey",
 				"sk-ant-test",
 				"--modelid",

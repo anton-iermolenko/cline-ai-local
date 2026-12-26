@@ -58,20 +58,20 @@ test.describe("cline -c <dir> (short alias)", () => {
 	});
 });
 
-test.describe("cline --config (claude-sonnet-4.6)", () => {
+test.describe("cline --config (local OpenAI-compatible fixture)", () => {
 	test.use({
 		program: {
 			file: CLINE_BIN,
-			args: ["--config", "configs/claude-sonnet-4.6"],
+			args: ["--config", "configs/local-openai-compatible"],
 		},
 		...TERMINAL_WIDE,
-		env: clineEnv("claude-sonnet-4.6"),
+		env: clineEnv("local-openai-compatible"),
 	});
 
 	test("starts interactive mode with custom config directory", async ({
 		terminal,
 	}) => {
-		await expectVisible(terminal, "anthropic/claude-sonnet-4.6");
+		await expectVisible(terminal, "openai/gpt-5.3-codex");
 	});
 });
 
@@ -83,13 +83,13 @@ test.describe("cline --json (headless yolo mode)", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["--json", "--yolo", "tell me a joke"] },
 		...TERMINAL_WIDE,
-		env: clineEnv("unauthenticated"),
+		env: clineEnv("removed-provider"),
 	});
 
 	test("starts in headless yolo mode with JSON output", async ({
 		terminal,
 	}) => {
-		// Explicit yolo with --json should produce a JSON error line.
-		await expectVisible(terminal, /Unauthorized|Missing API key/i);
+		// Explicit yolo with --json should produce a JSON error line when only a removed provider is saved.
+		await expectVisible(terminal, /No provider is configured/i);
 	});
 });

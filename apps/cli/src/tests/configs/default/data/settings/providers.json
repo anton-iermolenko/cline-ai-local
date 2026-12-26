@@ -1,20 +1,27 @@
 {
 	"version": 1,
-	"lastUsedProvider": "cline",
+	"lastUsedProvider": "openai-compatible",
+	"modes": {},
 	"providers": {
-		"cline": {
+		"openai-compatible": {
 			"settings": {
-				"provider": "cline",
-				"auth": {
-					"accessToken": "workos:eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ0ZXN0SWQiLCJleHRlcm5hbF9pZCI6InRlc3RJZCIsImVtYWlsIjoidGVzdEBjbGluZS5ib3QiLCJuYW1lIjoiVGVzdCBVc2VyIiwiZXhwIjoxODk5NTc4OTI0LCJpYXQiOjE3NzMzNDQzODQsInNpZCI6InRlc3Qtc2Vzc2lvbi1pZCJ9.",
-					"refreshToken": "testRefreshToken",
-					"expiresAt": 1899578924000,
-					"accountId": "testId"
-				},
-				"model": "anthropic/claude-sonnet-4.6"
+				"provider": "openai-compatible",
+				"apiKey": "test-api-key",
+				"baseUrl": "https://api.example.com/api/v1",
+				"model": "openai/gpt-5.3-codex",
+				"localInference": {
+					"contextWindow": 200000,
+					"maxOutputTokens": 16000
+				}
 			},
 			"updatedAt": "2026-01-01T00:00:00.000Z",
-			"tokenSource": "oauth"
+			"tokenSource": "manual",
+			"localModelProfiles": {
+				"[\"f70c61c8d69f276d013c433d9f6cf7dbc820afd2c169367652dc7c66c71a9cd8\",\"anthropic/claude-sonnet-4\"]": {
+					"contextWindow": 200000,
+					"maxOutputTokens": 16000
+				}
+			}
 		}
 	}
 }

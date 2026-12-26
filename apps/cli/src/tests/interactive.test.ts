@@ -39,7 +39,7 @@ test.describe("cline interactive basics", () => {
 
 test.describe("cline interactive provider flag", () => {
 	test.use({
-		program: { file: CLINE_BIN, args: ["-P", "cline"] },
+		program: { file: CLINE_BIN, args: ["-P", "openai-compatible"] },
 		rows: 50,
 		columns: 120,
 		env: clineEnv("default"),

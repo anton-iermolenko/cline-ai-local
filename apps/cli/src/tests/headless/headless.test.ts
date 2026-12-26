@@ -25,17 +25,17 @@ import { expectExitCode, expectVisible } from "../helpers/terminal.js";
 // ---------------------------------------------------------------------------
 // cline -y "tell me a joke"
 // Golden path: prints only LLM output (no chrome), then exits 0.
-// Unauthenticated: prints "Not authenticated" and exits 1.
+// Without a usable provider: prints local-provider guidance and exits 1.
 // ---------------------------------------------------------------------------
-test.describe("cline -y (headless auth failure mode) - unauthenticated", () => {
+test.describe("cline -y (headless unconfigured provider) - removed provider saved", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["-y", "tell me a joke"] },
 		...TERMINAL_WIDE,
-		env: clineEnv("unauthenticated"),
+		env: clineEnv("removed-provider"),
 	});
 
-	test("prints Not authenticated and exits 1", async ({ terminal }) => {
-		await expectVisible(terminal, /Unauthorized|Missing API key/i);
+	test("prints local-provider guidance and exits 1", async ({ terminal }) => {
+		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
@@ -44,7 +44,7 @@ test.describe("cline -y (headless auth failure mode) - unauthenticated", () => {
 // echo "max paulus" | cline "print only the second word I gave you"
 // Piped stdin test - uses TUI harness with stdin pre-written
 // ---------------------------------------------------------------------------
-test.describe("piped stdin | cline - unauthenticated", () => {
+test.describe("piped stdin | cline - removed provider saved", () => {
 	test.use({
 		program: {
 			file: "sh",
@@ -54,11 +54,11 @@ test.describe("piped stdin | cline - unauthenticated", () => {
 			],
 		},
 		...TERMINAL_WIDE,
-		env: clineEnv("unauthenticated"),
+		env: clineEnv("removed-provider"),
 	});
 
-	test("prints Not Authenticated for piped stdin", async ({ terminal }) => {
-		await expectVisible(terminal, /Unauthorized|Missing API key/i);
+	test("prints local-provider guidance for piped stdin", async ({ terminal }) => {
+		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
@@ -67,18 +67,18 @@ test.describe("piped stdin | cline - unauthenticated", () => {
 // cline -y --verbose "tell me a joke" 2>&1
 // Golden path: prints model info, prompt, api request, reasoning, task_completion lines
 // ---------------------------------------------------------------------------
-test.describe("cline -y --verbose - unauthenticated", () => {
+test.describe("cline -y --verbose - removed provider saved", () => {
 	test.use({
 		program: {
 			file: "sh",
 			args: ["-c", `${CLINE_BIN} -y --verbose "tell me a joke" 2>&1`],
 		},
 		...TERMINAL_WIDE,
-		env: clineEnv("unauthenticated"),
+		env: clineEnv("removed-provider"),
 	});
 
-	test("shows verbose output or not-authenticated", async ({ terminal }) => {
-		await expectVisible(terminal, /Unauthorized|Missing API key/i);
+	test("prints local-provider guidance in verbose mode", async ({ terminal }) => {
+		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
@@ -87,16 +87,16 @@ test.describe("cline -y --verbose - unauthenticated", () => {
 // cline -y --json "tell me a joke"
 // Headless yolo with JSON output (one JSON object per line)
 // ---------------------------------------------------------------------------
-test.describe("cline -y --json - unauthenticated", () => {
+test.describe("cline -y --json - removed provider saved", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["-y", "--json", "tell me a joke"] },
 		...TERMINAL_WIDE,
-		env: clineEnv("unauthenticated"),
+		env: clineEnv("removed-provider"),
 	});
 
-	test("outputs JSON error for unauthenticated", async ({ terminal }) => {
+	test("outputs JSON error for a removed saved provider", async ({ terminal }) => {
 		await expectVisible(terminal, /"type":"error"/i);
-		await expectVisible(terminal, /Unauthorized|Missing API key/i);
+		await expectVisible(terminal, /No provider is configured/i);
 		await expectExitCode(terminal, EXIT_CODE_FAIL);
 	});
 });
@@ -237,7 +237,13 @@ test.describe("cline -m (model flag in headless) @live", () => {
 	test.use({
 		program: {
 			file: CLINE_BIN,
-			args: ["--act", "-m", "anthropic/claude-sonnet-4", "what model are you"],
+			args: [
+				"--act",
+				"--verbose",
+				"-m",
+				"anthropic/claude-sonnet-4",
+				"what model are you",
+			],
 		},
 		...TERMINAL_WIDE,
 		env: clineEnv("default", {
@@ -248,7 +254,8 @@ test.describe("cline -m (model flag in headless) @live", () => {
 	test("prints a message and exits 0 with --model flag", async ({
 		terminal,
 	}) => {
-		await expectVisible(terminal, /Cline/i);
+		await expectVisible(terminal, /model=anthropic\/claude-sonnet-4/);
+		await expectVisible(terminal, /Klynt/i);
 		await expectExitCode(terminal, EXIT_CODE_SUCCESS);
 	});
 });

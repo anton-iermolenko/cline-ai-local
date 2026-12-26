@@ -9,7 +9,7 @@ import { expectVisible } from "./helpers/terminal.js";
 test.describe("cline --version", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["--version"] },
-		env: clineEnv("claude-sonnet-4.6"),
+		env: clineEnv("local-openai-compatible"),
 	});
 
 	test("prints the version string", async ({ terminal }) => {
@@ -23,7 +23,7 @@ test.describe("cline --version", () => {
 test.describe("cline -V", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["-V"] },
-		env: clineEnv("claude-sonnet-4.6"),
+		env: clineEnv("local-openai-compatible"),
 	});
 
 	test("prints the version string with short flag", async ({ terminal }) => {
@@ -37,7 +37,7 @@ test.describe("cline -V", () => {
 test.describe("cline version subcommand", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["version"] },
-		env: clineEnv("claude-sonnet-4.6"),
+		env: clineEnv("local-openai-compatible"),
 	});
 
 	test("prints 'Cline CLI version:' message", async ({ terminal }) => {

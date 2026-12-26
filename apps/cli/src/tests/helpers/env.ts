@@ -3,10 +3,11 @@
 //
 // Usage:
 //   test.use({ env: clineEnv("default") });
-//   test.use({ env: clineEnv("claude-sonnet-4.6") });
+//   test.use({ env: clineEnv("local-openai-compatible") });
 //   test.use({ env: clineEnv("/absolute/path/to/config") });
 // ---------------------------------------------------------------------------
 
+import { randomInt } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,8 +30,9 @@ function createIsolatedClineDir(sourceDir: string): string {
 
 function nextHubPort(): string {
 	envCounter += 1;
-	const basePort = 30_000 + (process.pid % 10_000);
-	return String(basePort + (envCounter % 10_000));
+	// tui-test workers can share a pid (worker threads), so a pid-derived port
+	// collides across parallel workers. Pick a random port in 30000-50500.
+	return String(30_000 + randomInt(0, 20_000) + (envCounter % 500));
 }
 
 /**
@@ -57,7 +59,8 @@ export function clineEnv(
 	// ~/.cline/data/settings/providers.json while keeping all other settings
 	// (model, provider, global state) from the mock config directory.
 	const isRecording = effectiveVcrMode === "record";
-	const isAuthenticated = configDir !== "unauthenticated";
+	const isAuthenticated =
+		configDir !== "unauthenticated" && configDir !== "removed-provider";
 	const realProvidersFile =
 		isRecording && isAuthenticated
 			? path.join(os.homedir(), ".cline", "data", "settings", "providers.json")

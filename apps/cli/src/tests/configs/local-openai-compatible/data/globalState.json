@@ -1,0 +1,16 @@
+{
+	"remoteRulesToggles": {},
+	"remoteWorkflowToggles": {},
+	"welcomeViewCompleted": true,
+	"actModeApiProvider": "openai-compatible",
+	"planModeApiProvider": "openai-compatible",
+	"openAiHeaders": {},
+	"sapAiCoreUseOrchestrationMode": true,
+	"ocaMode": "internal",
+	"globalClineRulesToggles": {},
+	"globalWorkflowToggles": {},
+	"actModeOpenAiModelId": "openai/gpt-5.3-codex",
+	"planModeOpenAiModelId": "openai/gpt-5.3-codex",
+	"openAiBaseUrl": "https://api.example.com/api/v1",
+	"openAiModelId": "openai/gpt-5.3-codex"
+}

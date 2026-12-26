@@ -53,20 +53,20 @@ test.describe("cline history --config (default)", () => {
 	});
 });
 
-test.describe("cline history --config (claude-sonnet-4.6)", () => {
+test.describe("cline history --config (local OpenAI-compatible fixture)", () => {
 	test.use({
 		program: {
 			file: CLINE_BIN,
-			args: ["history", "--config", "configs/claude-sonnet-4.6"],
+			args: ["history", "--config", "configs/local-openai-compatible"],
 		},
 		...TERMINAL_WIDE,
-		env: clineEnv("claude-sonnet-4.6"),
+		env: clineEnv("local-openai-compatible"),
 	});
 
 	test("shows different history for different config directory", async ({
 		terminal,
 	}) => {
-		// The claude-sonnet-4.6 config has its own separate task history
+		// The local-openai-compatible config has its own separate task history
 		await expectVisible(terminal, /history|task/i);
 	});
 });
