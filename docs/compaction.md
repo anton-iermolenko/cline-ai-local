@@ -129,4 +129,4 @@ These mechanisms make targeted recovery possible without introducing a general a
 - [Shared native context allocation](../sdk/packages/shared/src/llms/local-model-budget.ts).
 - [Human-input provenance, source index and continuity brief](../sdk/packages/core/src/session/services/context-recovery.ts).
 - [Compaction persistence and restore](../sdk/packages/core/src/session/models/session-compaction.ts).
-- [SDK architecture](../sdk/ARCHITECTURE.md#9-context-compaction) and [fork modification inventory](fork-differences.md#memory-evidence-and-execution).
+- [SDK architecture](../sdk/ARCHITECTURE.md#9-context-compaction).

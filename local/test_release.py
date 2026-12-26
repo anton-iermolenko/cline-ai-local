@@ -17,7 +17,7 @@ spec.loader.exec_module(release)
 class ReleaseTests(unittest.TestCase):
     def test_fork_readme_images_are_packaged_rasters_with_retained_svg_sources(self):
         root = Path(__file__).resolve().parent.parent
-        introduction = (root / "README.md").read_text().split("<!-- BEGIN UPSTREAM CLINE README -->")[0]
+        introduction = (root / "README.md").read_text()
         images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", introduction)
         images += re.findall(r'<img\b[^>]*\bsrc="([^"]+)"', introduction)
         self.assertEqual(set(images), set(release.README_IMAGES))
@@ -30,7 +30,7 @@ class ReleaseTests(unittest.TestCase):
     def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
         root = Path(__file__).resolve().parent.parent
         original = json.loads((root / release.MANIFESTS["extension"]).read_text())
-        fork = release.fork_extension_manifest(original, {"displayName": "Cline / AI Local"})
+        fork = release.fork_extension_manifest(original, {"displayName": "Klynt"})
         release.verify_extension_identity(fork)
         self.assertEqual(fork["publisher"] + "." + fork["name"], "aiermolenko.klynt")
         self.assertEqual(original["name"], "claude-dev")
@@ -88,8 +88,8 @@ class ReleaseTests(unittest.TestCase):
                 image = root / relative
                 image.parent.mkdir(parents=True, exist_ok=True)
                 image.write_bytes(b"documentation image fixture")
-            (root / "README.md").write_text("What this fork provides\nassets/branding/klynt-banner.png\n")
-            metadata = {"version": "2026.10.1", "displayName": "Cline / AI Local", "description": "Local models"}
+            (root / "README.md").write_text("<!-- KLYNT_README -->\nLocal-first coding agent.\nassets/branding/klynt-banner.png\n")
+            metadata = {"version": "2026.10.1", "displayName": "Klynt", "description": "Local models"}
             with self.assertRaisesRegex(RuntimeError, "compiler failed"):
                 with release.stamped_manifests(root, metadata):
                     extension = json.loads((root / release.MANIFESTS["extension"]).read_text())
@@ -119,7 +119,7 @@ class ReleaseTests(unittest.TestCase):
                 image.parent.mkdir(parents=True, exist_ok=True)
                 image.write_bytes(b"fixture")
             original = (root / release.MANIFESTS["extension"]).read_bytes()
-            with release.stamped_manifests(root, {"version": "2026.12.3", "displayName": "Cline / AI Local", "description": "Local models"}):
+            with release.stamped_manifests(root, {"version": "2026.12.3", "displayName": "Klynt", "description": "Local models"}):
                 release.verify_extension_identity(json.loads((root / release.MANIFESTS["extension"]).read_text()))
             self.assertEqual((root / release.MANIFESTS["extension"]).read_bytes(), original)
             self.assertTrue(all(not (root / "apps/vscode" / relative).exists() for relative in release.README_IMAGES))
@@ -128,7 +128,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "local").mkdir()
-            (root / "local/release.json").write_text(json.dumps({"version": "2026.10.2", "displayName": "Cline / AI Local", "description": "Local models"}))
+            (root / "local/release.json").write_text(json.dumps({"version": "2026.10.2", "displayName": "Klynt", "description": "Local models"}))
             for name in [*release.MANIFESTS.values(), "sdk/packages/core/package.json"]:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)

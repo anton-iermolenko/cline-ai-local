@@ -1,6 +1,10 @@
 {
     "name": "@cline/packages",
     "private": true,
+    "license": "Apache-2.0",
+    "author": {
+        "name": "Anton Iermolenko"
+    },
     "workspaces": [
         "sdk/packages/*",
         "apps/*",

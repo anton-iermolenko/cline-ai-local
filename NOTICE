@@ -1,0 +1,10 @@
+Klynt
+Copyright 2026 Anton Iermolenko and Klynt contributors
+
+Klynt is derived from Cline, originally created by Cline Bot Inc. and contributors, and is a maintained derivative of Cline. Cline remains available under its original license.
+
+Portions of Klynt derive from Cline, which is licensed under the Apache License, Version 2.0. The original copyright notice is retained in this repository's `LICENSE` files:
+
+  Copyright 2026 Cline Bot Inc.
+
+Klynt's modifications are licensed under the Apache License, Version 2.0. See `LICENSE` for the full license text. Third-party component notices are generated during builds and shipped as `THIRD_PARTY_NOTICES.txt`.

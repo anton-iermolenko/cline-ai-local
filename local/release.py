@@ -25,8 +25,7 @@ THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 EXTENSION_NAME = "klynt"
 EXTENSION_PUBLISHER = "aiermolenko"
 EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
-README_IMAGES = ("assets/branding/klynt-banner.png", "assets/docs/context-budget.png",
-                 "assets/docs/rediscovery.png")
+README_IMAGES = ("assets/branding/klynt-banner.png",)
 
 
 def run(root, *args, env=None):
@@ -179,7 +178,7 @@ def verify_artifacts(root, record, package, vsix):
         for relative in README_IMAGES:
             if archive.read("extension/" + relative) != (root / relative).read_bytes():
                 raise ValueError(f"VSIX is missing its fork README image: {relative}")
-        if "What this fork provides" not in archive.read(next(name for name in archive.namelist() if name.lower() == "extension/readme.md")).decode():
+        if "<!-- KLYNT_README -->" not in archive.read(next(name for name in archive.namelist() if name.lower() == "extension/readme.md")).decode():
             raise ValueError("VSIX is missing the fork introduction")
         runtime = record["coreRuntimeBuildId"].encode()
         if runtime not in archive.read("extension/dist/extension.js"):
