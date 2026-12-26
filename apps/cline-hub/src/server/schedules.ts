@@ -130,7 +130,7 @@ export async function handleRoutineScheduleCommand(
 			...timing,
 			prompt,
 			modelSelection: {
-				providerId: asTrimmedString(args?.provider) ?? "cline",
+				providerId: asTrimmedString(args?.provider) ?? "openai-compatible",
 				modelId: asTrimmedString(args?.model) ?? CLINE_DEFAULT_MODEL_ID,
 			},
 			mode: readHubScheduleMode(args, "yolo"),
@@ -165,7 +165,7 @@ export async function handleRoutineScheduleCommand(
 			...timing,
 			prompt,
 			modelSelection: {
-				providerId: asTrimmedString(args?.provider) ?? "cline",
+				providerId: asTrimmedString(args?.provider) ?? "openai-compatible",
 				modelId: asTrimmedString(args?.model) ?? CLINE_DEFAULT_MODEL_ID,
 			},
 			...(mode === undefined ? {} : { mode }),

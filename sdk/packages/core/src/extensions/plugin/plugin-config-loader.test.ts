@@ -335,8 +335,10 @@ describe("plugin-config-loader", () => {
 		const workspace = await mkdtemp(
 			join(tmpdir(), "core-plugin-config-loader-workspace-"),
 		);
+		const previousClineDir = process.env.CLINE_DIR;
 		try {
 			process.env.HOME = home;
+			process.env.CLINE_DIR = join(home, ".cline");
 			setHomeDir(home);
 			const workspacePlugins = join(workspace, ".cline", "plugins");
 			const userPlugins = join(home, ".cline", "plugins");
@@ -362,6 +364,8 @@ describe("plugin-config-loader", () => {
 			expect(resolved).toContain(userPlugin);
 			expect(resolved).toContain(documentsPlugin);
 		} finally {
+			if (previousClineDir === undefined) delete process.env.CLINE_DIR;
+			else process.env.CLINE_DIR = previousClineDir;
 			await rm(home, { recursive: true, force: true });
 			await rm(workspace, { recursive: true, force: true });
 		}

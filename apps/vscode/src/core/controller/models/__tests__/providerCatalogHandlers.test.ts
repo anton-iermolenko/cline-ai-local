@@ -374,7 +374,7 @@ describe("provider model catalog handlers", () => {
 	it("commitModelSelection folds the SDK openai-compatible spelling to legacy openai state keys", async () => {
 		const { commitModelSelection } = await import("../commitModelSelection")
 		const providerId = parseProviderId("openai-compatible")
-		expect(providerId).toBe("openai")
+		expect(providerId).toBe("openai-compatible")
 		const store = makeStore({ providerId })
 		const stateManager: TestStateManager = {
 			setGlobalStateBatch: vi.fn(),
@@ -394,7 +394,7 @@ describe("provider model catalog handlers", () => {
 			overrides: undefined,
 		})
 		expect(stateManager.setGlobalStateBatch).toHaveBeenCalledWith({
-			actModeApiProvider: "openai" as never,
+			actModeApiProvider: "openai-compatible" as never,
 			actModeOpenAiModelId: "my-custom-model",
 		})
 	})

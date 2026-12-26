@@ -6,26 +6,27 @@ describe("getModeSpecificFields", () => {
 	it("returns undefined provider-specific fields when apiConfiguration is undefined", () => {
 		const fields = getModeSpecificFields(undefined, "plan")
 		expect(fields.apiProvider).toBeUndefined()
-		expect(fields.openRouterModelId).toBeUndefined()
-		expect(fields.clineModelId).toBeUndefined()
+		expect(fields.openAiModelId).toBeUndefined()
+		expect(fields.ollamaModelId).toBeUndefined()
+		expect(fields.liteLlmModelId).toBeUndefined()
 	})
 
-	it("isolates each provider's saved fields so cross-provider state does not leak", () => {
-		// Reproduces the original cline/openrouter conflation guard: even when
-		// the user has stale OpenRouter selection state and is now configured
-		// for Cline, Cline-specific fields stay undefined until the user
-		// commits a Cline selection.
+	it("isolates plan and act model selections", () => {
 		const apiConfiguration: ApiConfiguration = {
-			planModeApiProvider: "cline",
-			planModeOpenRouterModelId: "openrouter/some-model",
-			planModeOpenRouterModelInfo: { description: "stale OpenRouter model" },
-		} as ApiConfiguration
+			planModeApiProvider: "openai-compatible",
+			planModeOpenAiModelId: "plan-model",
+			actModeApiProvider: "ollama",
+			actModeOllamaModelId: "act-model",
+		}
 
-		const fields = getModeSpecificFields(apiConfiguration, "plan")
+		const planFields = getModeSpecificFields(apiConfiguration, "plan")
+		expect(planFields.apiProvider).toBe("openai-compatible")
+		expect(planFields.openAiModelId).toBe("plan-model")
+		expect(planFields.ollamaModelId).toBeUndefined()
 
-		expect(fields.apiProvider).toBe("cline")
-		expect(fields.openRouterModelId).toBe("openrouter/some-model")
-		expect(fields.clineModelId).toBeUndefined()
-		expect(fields.clineModelInfo).toBeUndefined()
+		const actFields = getModeSpecificFields(apiConfiguration, "act")
+		expect(actFields.apiProvider).toBe("ollama")
+		expect(actFields.ollamaModelId).toBe("act-model")
+		expect(actFields.openAiModelId).toBeUndefined()
 	})
 })

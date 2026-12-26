@@ -212,7 +212,7 @@ export interface ResolvedModelSelection extends ModelSelection {
 	 *  - "catalog"  — SDK catalog metadata (generated snapshot, registry, or live host cache).
 	 *  - "state"    — the mode-specific `*ModeModelInfo` snapshot persisted by
 	 *    the host at selection time. Authoritative for dynamic-list providers
-	 *    (openrouter, litellm, requesty, …) whose models are not in the static
+	 *    (litellm, …) whose models are not in the static
 	 *    catalog.
 	 *  - "fallback" — provider-safe defaults fabricated because nothing better
 	 *    was available. Consumers should treat a "fallback" resolution without

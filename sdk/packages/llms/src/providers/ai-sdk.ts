@@ -23,7 +23,6 @@ import {
 	formatMessagesForAiSdk,
 	GeneratedMediaSchema,
 	generatedMediaModalityFromMediaType,
-	modelProducesImages,
 	modelSupportsToolCalling,
 	parseJsonStream,
 	sanitizeSurrogates,
@@ -942,9 +941,7 @@ function buildRecoverableToolErrorMetadata(input: {
 function resolveAiSdkSystemPrompt(
 	request: GatewayStreamRequest,
 ): string | undefined {
-	return request.providerId === "openai-codex"
-		? undefined
-		: request.systemPrompt;
+	return request.systemPrompt;
 }
 
 function mapFinishReason(value: unknown): AgentModelFinishReason {
@@ -1989,8 +1986,7 @@ async function createProviderModule(
  * middleware (empty responses + pre-content network interruptions).
  *
  * All-empty turns (no text, no reasoning, no tool call) are a cross-provider
- * phenomenon: production observability shows them on hosted backends (openrouter,
- * cline, generic OpenAI-compatible endpoints), not just local Ollama. An
+ * phenomenon: production observability shows them on hosted backends (generic OpenAI-compatible endpoints), not just local Ollama. An
  * empty assistant turn is a hard failure in the agent runtime ("Model
  * returned empty response"), so a single transient flake kills the task.
  * The same observability shows mid-stream network deaths (UND_ERR_SOCKET,
@@ -2164,41 +2160,7 @@ function createAiSdkProvider(
 					context,
 					kind,
 				);
-				const googleImageProviderKey =
-					kind === "google"
-						? "google"
-						: kind === "vertex"
-							? "vertex"
-							: undefined;
-				const providerOptions =
-					context.provider.metadata?.imageTransport === "openrouter" &&
-					modelProducesImages(context.model)
-						? {
-								...composedProviderOptions,
-								openrouter: {
-									...((composedProviderOptions[
-										request.providerId as keyof typeof composedProviderOptions
-									] ??
-										composedProviderOptions.openaiCompatible ??
-										{}) as Record<string, unknown>),
-									// OpenRouter-compatible image generation uses chat
-									// completions under the hood and requires explicit output
-									// modalities.
-									modalities: ["image", "text"],
-								},
-							}
-						: googleImageProviderKey !== undefined &&
-								modelProducesImages(context.model) &&
-								!usesImageGenerationOperation(context.model)
-							? {
-									...composedProviderOptions,
-									[googleImageProviderKey]: {
-										...((composedProviderOptions[googleImageProviderKey] ??
-											{}) as Record<string, unknown>),
-										responseModalities: ["TEXT", "IMAGE"],
-									},
-								}
-							: composedProviderOptions;
+				const providerOptions = composedProviderOptions;
 				const modelOperation = context.model.operation ?? "language";
 				if (
 					modelOperation !== "language" &&

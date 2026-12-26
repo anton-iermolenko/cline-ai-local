@@ -1,4 +1,3 @@
-import { MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@cline/llms"
 import { describe, expect, it, vi } from "vitest"
 import type { EffectiveProviderConfig, ProviderConfigStore } from "@/sdk/model-catalog/contracts"
 import { parseProviderId } from "@/sdk/model-catalog/provider-id"
@@ -15,66 +14,36 @@ function makeStore(config: EffectiveProviderConfig): ProviderConfigStore {
 }
 
 describe("normalizeProviderSwitchModel", () => {
-	it("uses the SDK default when switching to DeepSeek with a stale Anthropic model id", () => {
-		const providerId = parseProviderId("deepseek")
-		const defaultModelId = MODEL_COLLECTIONS_BY_PROVIDER_ID.deepseek.provider.defaultModelId
+	it("clears a stale model id when switching to vllm with no concrete default", () => {
+		const providerId = parseProviderId("vllm")
 		const store = makeStore({ providerId })
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
+			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
+			{ actModeApiProvider: "vllm" as never, actModeApiModelId: undefined },
 		)
 
-		expect(normalized.actModeApiProvider).toBe("deepseek")
-		expect(normalized.actModeApiModelId).toBe(defaultModelId)
+		expect(normalized.actModeApiProvider).toBe("vllm")
+		expect(normalized.actModeApiModelId).toBeUndefined()
 	})
 
-	it("uses the SDK default when switching to Gemini with a stale DeepSeek model id", () => {
-		const providerId = parseProviderId("gemini")
-		const defaultModelId = MODEL_COLLECTIONS_BY_PROVIDER_ID.gemini.provider.defaultModelId
-		const store = makeStore({ providerId })
-
-		const normalized = normalizeProviderSwitchModel(
-			store,
-			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: "deepseek-v4-flash" },
-			{ actModeApiProvider: "gemini" as never, actModeApiModelId: undefined },
-		)
-
-		expect(normalized.actModeApiProvider).toBe("gemini")
-		expect(normalized.actModeApiModelId).toBe(defaultModelId)
-	})
-
-	it("restores a previously committed DeepSeek selection before falling back to SDK default", () => {
-		const providerId = parseProviderId("deepseek")
+	it("restores a previously committed provider selection before falling back to the SDK default", () => {
+		const providerId = parseProviderId("vllm")
 		const store = makeStore({ providerId })
 		vi.mocked(store.readSelection).mockReturnValue({
 			providerId,
-			modelId: "deepseek-v4-pro",
-			modelInfo: { name: "DeepSeek V4 Pro", contextWindow: 1_000_000, supportsPromptCache: true },
+			modelId: "local-selected-model",
+			modelInfo: { name: "Local selected model", contextWindow: 32_000, supportsPromptCache: false },
 		})
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
+			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
+			{ actModeApiProvider: "vllm" as never, actModeApiModelId: undefined },
 		)
 
-		expect(normalized.actModeApiModelId).toBe("deepseek-v4-pro")
-	})
-
-	it("keeps an already valid DeepSeek model id", () => {
-		const providerId = parseProviderId("deepseek")
-		const store = makeStore({ providerId })
-
-		const normalized = normalizeProviderSwitchModel(
-			store,
-			{ actModeApiProvider: "anthropic" as never, actModeApiModelId: "deepseek-v4-flash" },
-			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: undefined },
-		)
-
-		expect(normalized.actModeApiModelId).toBe("deepseek-v4-flash")
-		expect(store.readSelection).not.toHaveBeenCalled()
+		expect(normalized.actModeApiModelId).toBe("local-selected-model")
 	})
 
 	it("does not change model id when switching to a provider the SDK does not know", () => {
@@ -85,7 +54,7 @@ describe("normalizeProviderSwitchModel", () => {
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ actModeApiProvider: "deepseek" as never, actModeApiModelId: "deepseek-v4-flash" },
+			{ actModeApiProvider: "litellm" as never, actModeApiModelId: "stale-model-id" },
 			{ actModeApiProvider: "my-custom-provider" as never },
 		)
 
@@ -93,18 +62,17 @@ describe("normalizeProviderSwitchModel", () => {
 		expect(store.readSelection).not.toHaveBeenCalled()
 	})
 
-	it("normalizes plan mode independently", () => {
-		const providerId = parseProviderId("deepseek")
-		const defaultModelId = MODEL_COLLECTIONS_BY_PROVIDER_ID.deepseek.provider.defaultModelId
+	it("normalizes plan mode independently when no concrete default exists", () => {
+		const providerId = parseProviderId("vllm")
 		const store = makeStore({ providerId })
 
 		const normalized = normalizeProviderSwitchModel(
 			store,
-			{ planModeApiProvider: "anthropic" as never, planModeApiModelId: "claude-sonnet-4-5-20250929" },
-			{ planModeApiProvider: "deepseek" as never, planModeApiModelId: undefined },
+			{ planModeApiProvider: "llamacpp" as never, planModeApiModelId: "stale-plan-model" },
+			{ planModeApiProvider: "vllm" as never, planModeApiModelId: undefined },
 		)
 
-		expect(normalized.planModeApiProvider).toBe("deepseek")
-		expect(normalized.planModeApiModelId).toBe(defaultModelId)
+		expect(normalized.planModeApiProvider).toBe("vllm")
+		expect(normalized.planModeApiModelId).toBeUndefined()
 	})
 })

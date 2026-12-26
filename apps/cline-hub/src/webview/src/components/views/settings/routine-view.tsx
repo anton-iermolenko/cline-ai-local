@@ -231,7 +231,7 @@ function getScheduleProviderModel(schedule: RoutineSchedule): {
 		provider:
 			schedule.modelSelection?.providerId?.trim() ||
 			schedule.provider?.trim() ||
-			"cline",
+			"openai-compatible",
 		model:
 			schedule.modelSelection?.modelId?.trim() ||
 			schedule.model?.trim() ||
@@ -397,7 +397,7 @@ export function RoutineSchedulesContent() {
 		scheduleMinute: "0",
 		scheduleDays: ["MON", "TUE", "WED", "THU", "FRI"],
 		prompt: "Review PRs opened yesterday and summarize issues.",
-		provider: "cline",
+		provider: "openai-compatible",
 		model: CLINE_DEFAULT_MODEL_ID,
 		workspaceRoot: "",
 		systemPrompt: "",
@@ -699,7 +699,7 @@ export function RoutineSchedulesContent() {
 		const preferredProvider =
 			rememberedProvider && availableProviders.includes(rememberedProvider)
 				? rememberedProvider
-				: (availableProviders[0] ?? "cline");
+				: (availableProviders[0] ?? "openai-compatible");
 		const modelsForProvider = visibleProviderModels[preferredProvider] ?? [];
 		const rememberedModel =
 			lastModelSelection.lastModelByProvider[preferredProvider] ??
@@ -794,7 +794,7 @@ export function RoutineSchedulesContent() {
 			const provider =
 				normalizeProviderId(asTrimmedFormString(createForm.provider)) ||
 				availableProviders[0] ||
-				"cline";
+				"openai-compatible";
 			const model =
 				asTrimmedFormString(createForm.model) ||
 				(visibleProviderModels[provider] ?? [])[0] ||

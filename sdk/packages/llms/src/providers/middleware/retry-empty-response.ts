@@ -5,7 +5,7 @@
 // Background: providers intermittently return a response that finishes
 // normally but carries no content at all. This was first observed on local
 // backends (Ollama especially), but production observability shows hosted
-// backends (openrouter, cline, generic OpenAI-compatible endpoints) do the
+// backends (generic OpenAI-compatible endpoints) do the
 // same. In Cline's runtime an empty assistant turn is a hard failure ("Model
 // returned empty response"), so a single flaky generation kills the whole
 // task. The `ai-sdk-ollama` provider ships a "reliability" layer for this,

@@ -46,61 +46,23 @@ type ModelInfoKeys = {
 
 const providerConfigStateKeys: Record<ProviderSettingsPatchKey, Partial<Record<string, SecretKey | SettingsKey>>> = {
 	apiKey: {
-		anthropic: "apiKey",
-		openrouter: "openRouterApiKey",
 		openai: "openAiApiKey",
-		"openai-native": "openAiNativeApiKey",
-		"openai-codex": "openAiNativeApiKey",
-		bedrock: "awsBedrockApiKey",
-		gemini: "geminiApiKey",
-		deepseek: "deepSeekApiKey",
+		"openai-compatible": "openAiApiKey",
 		ollama: "ollamaApiKey",
-		requesty: "requestyApiKey",
-		together: "togetherApiKey",
-		fireworks: "fireworksApiKey",
-		qwen: "qwenApiKey",
-		"qwen-code": "qwenApiKey",
-		doubao: "doubaoApiKey",
-		mistral: "mistralApiKey",
+		lmstudio: "apiKey",
 		litellm: "liteLlmApiKey",
-		asksage: "asksageApiKey",
-		xai: "xaiApiKey",
-		moonshot: "moonshotApiKey",
-		zai: "zaiApiKey",
-		huggingface: "huggingFaceApiKey",
-		nebius: "nebiusApiKey",
-		sambanova: "sambanovaApiKey",
-		cerebras: "cerebrasApiKey",
-		groq: "groqApiKey",
-		baseten: "basetenApiKey",
-		"huawei-cloud-maas": "huaweiCloudMaasApiKey",
-		dify: "difyApiKey",
-		minimax: "minimaxApiKey",
-		hicap: "hicapApiKey",
-		aihubmix: "aihubmixApiKey",
-		nousresearch: "nousResearchApiKey",
-		"vercel-ai-gateway": "vercelAiGatewayApiKey",
-		wandb: "wandbApiKey",
-		oca: "ocaApiKey",
-		cline: "clineApiKey",
+		"anthropic-compatible": "apiKey",
 	},
 	baseUrl: {
-		anthropic: "anthropicBaseUrl",
 		openai: "openAiBaseUrl",
+		"openai-compatible": "openAiBaseUrl",
 		ollama: "ollamaBaseUrl",
 		lmstudio: "lmStudioBaseUrl",
-		gemini: "geminiBaseUrl",
-		requesty: "requestyBaseUrl",
-		asksage: "asksageApiUrl",
 		litellm: "liteLlmBaseUrl",
-		sapaicore: "sapAiCoreBaseUrl",
-		dify: "difyBaseUrl",
-		oca: "ocaBaseUrl",
-		aihubmix: "aihubmixBaseUrl",
 	},
-	apiLine: { qwen: "qwenApiLine", moonshot: "moonshotApiLine", zai: "zaiApiLine", minimax: "minimaxApiLine" },
-	headers: { openai: "openAiHeaders" },
-	region: { bedrock: "awsRegion", vertex: "vertexRegion" },
+	apiLine: {},
+	headers: { openai: "openAiHeaders", "openai-compatible": "openAiHeaders" },
+	region: {},
 	auth: {},
 	extras: {},
 	aws: {},
@@ -108,19 +70,9 @@ const providerConfigStateKeys: Record<ProviderSettingsPatchKey, Partial<Record<s
 }
 
 const modelInfoKeysByProvider: Partial<Record<string, ModelInfoKeys>> = {
-	openrouter: { plan: "planModeOpenRouterModelInfo", act: "actModeOpenRouterModelInfo" },
-	cline: { plan: "planModeClineModelInfo", act: "actModeClineModelInfo" },
 	openai: { plan: "planModeOpenAiModelInfo", act: "actModeOpenAiModelInfo" },
+	"openai-compatible": { plan: "planModeOpenAiModelInfo", act: "actModeOpenAiModelInfo" },
 	litellm: { plan: "planModeLiteLlmModelInfo", act: "actModeLiteLlmModelInfo" },
-	requesty: { plan: "planModeRequestyModelInfo", act: "actModeRequestyModelInfo" },
-	groq: { plan: "planModeGroqModelInfo", act: "actModeGroqModelInfo" },
-	baseten: { plan: "planModeBasetenModelInfo", act: "actModeBasetenModelInfo" },
-	huggingface: { plan: "planModeHuggingFaceModelInfo", act: "actModeHuggingFaceModelInfo" },
-	"huawei-cloud-maas": { plan: "planModeHuaweiCloudMaasModelInfo", act: "actModeHuaweiCloudMaasModelInfo" },
-	oca: { plan: "planModeOcaModelInfo", act: "actModeOcaModelInfo" },
-	aihubmix: { plan: "planModeAihubmixModelInfo", act: "actModeAihubmixModelInfo" },
-	hicap: { plan: "planModeHicapModelInfo", act: "actModeHicapModelInfo" },
-	"vercel-ai-gateway": { plan: "planModeVercelAiGatewayModelInfo", act: "actModeVercelAiGatewayModelInfo" },
 }
 
 // In-memory selection envelope for providers that have a mode-specific model
@@ -518,50 +470,6 @@ function writeStateFields(providerId: ProviderId, patch: ProviderConfigPatch): v
 		}
 	}
 
-	if (provider === "vertex" && "gcp" in patch) {
-		const gcp = patch.gcp
-		if (gcp === null || gcp === undefined) {
-			writeStateKey("vertexProjectId", undefined)
-			writeStateKey("vertexRegion", undefined)
-		} else {
-			if ("projectId" in gcp) writeStateKey("vertexProjectId", patchStringValue(gcp.projectId))
-			if ("region" in gcp) writeStateKey("vertexRegion", patchStringValue(gcp.region))
-		}
-	}
-
-	if (provider === "bedrock" && "aws" in patch) {
-		const aws = patch.aws
-		if (aws === null || aws === undefined) {
-			writeStateKey("awsAccessKey", undefined)
-			writeStateKey("awsSecretKey", undefined)
-			writeStateKey("awsSessionToken", undefined)
-			writeStateKey("awsAuthentication", undefined)
-			writeStateKey("awsProfile", undefined)
-			writeStateKey("awsBedrockUsePromptCache", undefined)
-			writeStateKey("awsBedrockEndpoint", undefined)
-		} else {
-			if ("accessKey" in aws) writeStateKey("awsAccessKey", patchStringValue(aws.accessKey))
-			if ("secretKey" in aws) writeStateKey("awsSecretKey", patchStringValue(aws.secretKey))
-			if ("sessionToken" in aws) writeStateKey("awsSessionToken", patchStringValue(aws.sessionToken))
-			if ("authentication" in aws) writeStateKey("awsAuthentication", patchStringValue(aws.authentication))
-			if ("profile" in aws) writeStateKey("awsProfile", patchStringValue(aws.profile))
-			if ("usePromptCache" in aws) writeStateKey("awsBedrockUsePromptCache", aws.usePromptCache)
-			if ("endpoint" in aws) writeStateKey("awsBedrockEndpoint", patchStringValue(aws.endpoint))
-			if ("customModelBaseId" in aws) {
-				const customModelBaseId = patchStringValue(aws.customModelBaseId)
-				writeStateKey("planModeAwsBedrockCustomModelBaseId", customModelBaseId)
-				writeStateKey("actModeAwsBedrockCustomModelBaseId", customModelBaseId)
-			}
-			if ("useCrossRegionInference" in aws) writeStateKey("awsUseCrossRegionInference", aws.useCrossRegionInference)
-			if ("useGlobalInference" in aws) writeStateKey("awsUseGlobalInference", aws.useGlobalInference)
-		}
-	}
-
-	if (provider === "cline" && "auth" in patch) {
-		writeStateKey("clineApiKey", patch.auth?.accessToken)
-		writeStateKey("clineAccountId", patch.auth?.accountId)
-	}
-
 	// Mirror the Ollama context window to the legacy state key so older
 	// readers (proto ApiConfiguration, webview display fallback) stay in sync
 	// with providers.json.
@@ -734,7 +642,7 @@ function writeProviderSettingsFields(providerId: ProviderId, patch: ProviderConf
 }
 
 function getModelIdKey(providerId: ProviderId, mode: Mode): keyof ApiConfiguration & SettingsKey {
-	return getProviderModelIdKey(providerForStorage(providerId) ?? "anthropic", mode) as keyof ApiConfiguration & SettingsKey
+	return getProviderModelIdKey(providerForStorage(providerId) ?? "openai-compatible", mode) as keyof ApiConfiguration & SettingsKey
 }
 
 function getModelInfoKey(providerId: ProviderId, mode: Mode): (keyof ApiConfiguration & SettingsKey) | undefined {

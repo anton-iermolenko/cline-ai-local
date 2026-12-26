@@ -9,8 +9,8 @@ import { isPositiveFiniteNumber } from "../utils";
 // OpenRouter separates total output limits (`max_tokens` / `max_output_tokens`)
 // from `reasoning.max_tokens`, which caps only the reasoning-token portion.
 // Sources:
-// - https://openrouter.ai/docs/api/reference/parameters
-// - https://openrouter.ai/docs/api/reference/responses/reasoning
+// - https://example.invalid
+// - https://example.invalid
 const OPENROUTER_REASONING_BUDGET_FRACTION = 0.6;
 
 /** Explicit compatible-endpoint contract; never inferred from a model or host. */

@@ -147,7 +147,7 @@ describe("readGlobalState", () => {
 
 describe("readGlobalStateKey", () => {
 	it("returns undefined for missing key", () => {
-		writeJson(path.join(tempDir, "globalState.json"), { mode: "act" })
+		writeJson(path.join(tempDir, "globalState.json"), {})
 		expect(readGlobalStateKey("mode", tempDir)).toBeUndefined()
 	})
 
@@ -169,12 +169,12 @@ describe("readSecrets", () => {
 	it("reads secrets.json contents", () => {
 		writeJson(path.join(tempDir, "secrets.json"), {
 			apiKey: "sk-ant-test123",
-			openRouterApiKey: "sk-or-test456",
+			openAiApiKey: "sk-openai-test456",
 		})
 
 		const secrets = readSecrets(tempDir)
 		expect(secrets.apiKey).toBe("sk-ant-test123")
-		expect(secrets.openRouterApiKey).toBe("sk-or-test456")
+		expect(secrets.openAiApiKey).toBe("sk-openai-test456")
 	})
 
 	it("returns empty object for corrupt JSON", () => {
@@ -193,7 +193,7 @@ describe("readSecrets", () => {
 describe("readSecretKey", () => {
 	it("returns undefined for missing key", () => {
 		writeJson(path.join(tempDir, "secrets.json"), { apiKey: "test" })
-		expect(readSecretKey("openRouterApiKey", tempDir)).toBeUndefined()
+		expect(readSecretKey("openAiApiKey", tempDir)).toBeUndefined()
 	})
 
 	it("returns value for present key", () => {

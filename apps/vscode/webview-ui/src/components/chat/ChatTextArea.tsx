@@ -1171,15 +1171,7 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 
 		// Get model display name
 		const modelDisplayName = useMemo(() => {
-			const {
-				vsCodeLmModelSelector,
-				togetherModelId,
-				lmStudioModelId,
-				ollamaModelId,
-				liteLlmModelId,
-				requestyModelId,
-				vercelAiGatewayModelId,
-			} = getModeSpecificFields(apiConfiguration, mode)
+			const { lmStudioModelId, ollamaModelId, liteLlmModelId } = getModeSpecificFields(apiConfiguration, mode)
 			const unknownModel = "unknown"
 
 			if (!apiConfiguration) {

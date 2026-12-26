@@ -144,19 +144,7 @@ function makeBaseConfig(overrides: Partial<CoreSessionConfig> = {}): CoreSession
 // ---------------------------------------------------------------------------
 
 describe("getDefaultModelIdForProvider", () => {
-	it("uses the SDK provider catalog for the Cline default model", () => {
-		expect(getDefaultModelIdForProvider("cline")).toBe(
-			LlmsModels.MODEL_COLLECTIONS_BY_PROVIDER_ID.cline.provider.defaultModelId,
-		)
-	})
-
-	it("uses the generated Gemini provider default", () => {
-		expect(getDefaultModelIdForProvider("gemini")).toBe(
-			LlmsModels.MODEL_COLLECTIONS_BY_PROVIDER_ID.gemini.provider.defaultModelId,
-		)
-	})
-
-	it("returns undefined for unknown providers", () => {
+it("returns undefined for unknown providers", () => {
 		expect(getDefaultModelIdForProvider("unknown-provider")).toBeUndefined()
 	})
 
@@ -277,12 +265,6 @@ describe("normalizeSdkBaseUrl", () => {
 		expect(normalizeSdkBaseUrl("openai", "https://example.com/v1")).toBe("https://example.com/v1")
 	})
 
-	it("inherits the AskSage default /server path when the custom URL has no path", () => {
-		expect(normalizeSdkBaseUrl("asksage", "https://asksage.internal.example")).toBe("https://asksage.internal.example/server")
-		expect(normalizeSdkBaseUrl("asksage", "https://asksage.internal.example/custom")).toBe(
-			"https://asksage.internal.example/custom",
-		)
-	})
 })
 
 // ---------------------------------------------------------------------------
@@ -401,25 +383,7 @@ describe("normalizeProviderReasoningSettings", () => {
 // ---------------------------------------------------------------------------
 
 describe("buildSessionConfig", () => {
-	it("resolves Cline OAuth credentials after defaulting to the Cline provider", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({} as any)
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "cline",
-			auth: {
-				accessToken: "workos:test-access-token",
-				refreshToken: "test-refresh-token",
-			},
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("cline")
-		expect(config.apiKey).toBe("workos:test-access-token")
-		expect(config.systemPrompt).toContain("# Workspace Configuration")
-		expect(config.systemPrompt).toContain(JSON.stringify("/tmp/workspace"))
-	})
-
-	it("resolves ClinePass from the shared Cline OAuth credentials", async () => {
+it("resolves ClinePass from the shared Cline OAuth credentials", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "cline") {
 				return undefined
@@ -441,29 +405,7 @@ describe("buildSessionConfig", () => {
 		expect(mocks.providerSettingsManager.getProviderSettings).toHaveBeenCalledWith("cline")
 	})
 
-	it("preserves explicit ClinePass API keys from state before OAuth storage", () => {
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "cline",
-			auth: { accessToken: "workos:stored-token" },
-		} as any)
-
-		expect(resolveApiKey("cline-pass", { clineApiKey: "workos:configured-token" } as any)).toBe("workos:configured-token")
-		expect(mocks.providerSettingsManager.getProviderSettings).not.toHaveBeenCalled()
-	})
-
-	it("preserves explicit Cline API keys from state before OAuth storage", () => {
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "cline",
-			auth: { accessToken: "workos:stored-token" },
-		} as any)
-
-		expect(resolveApiKey("cline", { clineApiKey: "workos:configured-cline-token" } as any)).toBe(
-			"workos:configured-cline-token",
-		)
-		expect(mocks.providerSettingsManager.getProviderSettings).not.toHaveBeenCalled()
-	})
-
-	it("resolves OpenAI Compatible API keys from migrated SDK provider settings", () => {
+it("resolves OpenAI Compatible API keys from migrated SDK provider settings", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "openai-compatible") {
 				return undefined
@@ -524,28 +466,7 @@ describe("buildSessionConfig", () => {
 		})
 	})
 
-	it("resolves the AskSage base URL from the legacy asksageApiUrl state field", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "asksage",
-			actModeApiModelId: "gpt-4o",
-			asksageApiKey: "asksage-key",
-			asksageApiUrl: "https://asksage.internal.example/server",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("asksage")
-		// Without this mapping the custom URL saved in legacy state was
-		// silently ignored and requests went to the builtin default
-		// (https://api.asksage.ai/server).
-		expect(config.baseUrl).toBe("https://asksage.internal.example/server")
-		expect(config.providerConfig).toMatchObject({
-			providerId: "asksage",
-			baseUrl: "https://asksage.internal.example/server",
-		})
-	})
-
-	it("falls back to the providers.json AskSage base URL when legacy state has none", async () => {
+it("falls back to the providers.json AskSage base URL when legacy state has none", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
 			if (providerId !== "asksage") {
 				return undefined
@@ -728,52 +649,7 @@ describe("buildSessionConfig", () => {
 		expect(mocks.providerSettingsManager.saveProviderSettings).not.toHaveBeenCalled()
 	})
 
-	it("forwards the regional API line from legacy state so the gateway can route to the regional endpoint", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "zai",
-			actModeApiModelId: "glm-5.2",
-			zaiApiKey: "zai-key",
-			zaiApiLine: "china",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("zai")
-		expect(config.providerConfig).toMatchObject({
-			providerId: "zai",
-			apiLine: "china",
-		})
-		// No explicit base URL: the SDK gateway resolves the China endpoint
-		// (open.bigmodel.cn) from apiLine; a pre-filled base URL would win
-		// over that resolution.
-		expect(config.baseUrl).toBeUndefined()
-	})
-
-	it("falls back to the providers.json apiLine when legacy state has none", async () => {
-		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
-			if (providerId !== "moonshot") {
-				return undefined
-			}
-			return {
-				provider: "moonshot",
-				apiKey: "moonshot-key",
-				apiLine: "china",
-			} as any
-		})
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "moonshot",
-			actModeApiModelId: "kimi-k3",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerConfig).toMatchObject({
-			providerId: "moonshot",
-			apiLine: "china",
-		})
-	})
-
-	// Regression test for cline/cline#13464: undici's default 5-minute
+// Regression test for cline/cline#13464: undici's default 5-minute
 	// idle-body timeout (UND_ERR_BODY_TIMEOUT) killed LM Studio requests
 	// mid-stream even while the local server was actively generating tokens.
 	it("gives LM Studio the fetch that ignores undici's idle timeouts", async () => {
@@ -796,48 +672,7 @@ describe("buildSessionConfig", () => {
 		expect((config.providerConfig as { fetch?: typeof fetch }).fetch).toBe(netModule.fetch)
 	})
 
-	it("inherits the base provider's legacy apiLine for coding variants", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "zai-coding-plan",
-			actModeApiModelId: "glm-5.2",
-			zaiApiKey: "zai-key",
-			zaiApiLine: "china",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerConfig).toMatchObject({
-			providerId: "zai-coding-plan",
-			apiLine: "china",
-		})
-	})
-
-	it("prefers the coding variant's own providers.json apiLine over the shared legacy field", async () => {
-		mocks.providerSettingsManager.getProviderSettings.mockImplementation((providerId?: string) => {
-			if (providerId !== "qwen-code") {
-				return undefined
-			}
-			return {
-				provider: "qwen-code",
-				apiKey: "qwen-code-key",
-				apiLine: "international",
-			} as any
-		})
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "qwen-code",
-			actModeApiModelId: "qwen3-coder-plus",
-			qwenApiLine: "china",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerConfig).toMatchObject({
-			providerId: "qwen-code",
-			apiLine: "international",
-		})
-	})
-
-	it("omits apiLine for unrecognized values", async () => {
+it("omits apiLine for unrecognized values", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "qwen",
 			actModeApiModelId: "qwen-plus-latest",
@@ -850,15 +685,7 @@ describe("buildSessionConfig", () => {
 		expect(config.providerConfig).not.toHaveProperty("apiLine")
 	})
 
-	it("exposes knownModels at the top level so manual compaction can budget against the model catalog", async () => {
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		const providerConfigKnownModels = (config.providerConfig as { knownModels?: Record<string, unknown> }).knownModels
-		expect(providerConfigKnownModels).toBeDefined()
-		expect(config.knownModels).toBe(providerConfigKnownModels)
-	})
-
-	it("resolves OpenAI Codex through the shared OAuth provider registry", async () => {
+it("resolves OpenAI Codex through the shared OAuth provider registry", async () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
 			provider: "openai-codex",
 			auth: {
@@ -936,27 +763,7 @@ describe("buildSessionConfig", () => {
 		expect(config.providerConfig).not.toHaveProperty("apiKey")
 	})
 
-	it("preserves rich SDK catalog entries without extension-side replacement", async () => {
-		const expectedModel = structuredClone((await LlmsModels.getModelsForProvider("anthropic"))["claude-sonnet-4-6"])
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "anthropic",
-			actModeApiModelId: "claude-sonnet-4-6",
-			apiKey: "anthropic-key",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		const knownModel = (config.providerConfig as any).knownModels["claude-sonnet-4-6"]
-
-		expect(knownModel).toEqual(expectedModel)
-		expect(knownModel.capabilities).toEqual(
-			expect.arrayContaining(["images", "files", "tools", "reasoning", "structured_output", "temperature", "prompt-cache"]),
-		)
-		expect(knownModel.pricing).toEqual(expectedModel.pricing)
-		expect(knownModel.releaseDate).toBe(expectedModel.releaseDate)
-		expect(knownModel.family).toBe(expectedModel.family)
-	})
-
-	it("injects cached LiteLLM max input tokens when the dynamic model is absent from the SDK registry", async () => {
+it("injects cached LiteLLM max input tokens when the dynamic model is absent from the SDK registry", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "litellm",
 			actModeLiteLlmModelId: "openai/grok-4.6",
@@ -1123,105 +930,7 @@ describe("buildSessionConfig", () => {
 		})
 	})
 
-	it("defaults tool-calling on for dynamic-list models without preserved SDK capabilities", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "openrouter",
-			actModeOpenRouterModelId: "mock/custom-model",
-			openRouterApiKey: "openrouter-key",
-			// Dynamic-list picker snapshot: legacy boolean flags but no SDK
-			// capability list. The reconstructed capabilities array must still
-			// carry "tools" — the SDK treats a populated list without it as
-			// "cannot call tools" and silently drops every tool from the session
-			// (the file-edit e2e regression).
-			actModeOpenRouterModelInfo: {
-				name: "Mock Custom Model",
-				contextWindow: 16_000,
-				supportsImages: true,
-				supportsPromptCache: true,
-				modalities: { input: ["text", "image"], output: ["text", "image"] },
-				inputPrice: 0,
-				outputPrice: 0,
-			},
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		const knownModel = (config.providerConfig as any).knownModels["mock/custom-model"]
-
-		expect(knownModel.capabilities).toEqual(expect.arrayContaining(["images", "prompt-cache", "tools"]))
-		expect(knownModel.modalities).toEqual({ input: ["text", "image"], output: ["text", "image"] })
-	})
-
-	it("defaults tool-calling on when the preserved capability list is defined but empty", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "openrouter",
-			actModeOpenRouterModelId: "mock/empty-capabilities-model",
-			openRouterApiKey: "openrouter-key",
-			// A capabilities field that round-tripped through a boundary
-			// defaulting the missing array to [] — same "no signal" state as
-			// an absent one (modelHasCapability treats both as unspecified).
-			// Before the fix, the strict `=== undefined` guard skipped the
-			// tools seeding, supportsReasoning populated the array, and the
-			// runtime gate silently dropped every tool definition (#13463).
-			actModeOpenRouterModelInfo: {
-				name: "Empty Capabilities Model",
-				contextWindow: 16_000,
-				// Required by the store's isModelInfo gate: without a boolean
-				// supportsPromptCache the state snapshot is rejected and the
-				// model never reaches knownModels at all.
-				supportsPromptCache: false,
-				supportsReasoning: true,
-				capabilities: [],
-			},
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		const knownModel = (config.providerConfig as any).knownModels["mock/empty-capabilities-model"]
-
-		expect(knownModel.capabilities).toEqual(expect.arrayContaining(["reasoning", "tools"]))
-	})
-
-	it("keeps legacy supportsTools=false authoritative for dynamic-list models", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "openrouter",
-			actModeOpenRouterModelId: "mock/no-tools-model",
-			openRouterApiKey: "openrouter-key",
-			actModeOpenRouterModelInfo: {
-				name: "No Tools",
-				supportsPromptCache: true,
-				supportsTools: false,
-			},
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		const knownModel = (config.providerConfig as any).knownModels["mock/no-tools-model"]
-
-		expect(knownModel.capabilities).toContain("prompt-cache")
-		expect(knownModel.capabilities).not.toContain("tools")
-	})
-
-	it("trusts a preserved SDK capability list instead of injecting tools", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "openrouter",
-			actModeOpenRouterModelId: "mock/media-model",
-			openRouterApiKey: "openrouter-key",
-			// A capability list preserved from the SDK catalog boundary is
-			// authoritative: when it omits "tools", the session must not
-			// re-enable tool calling.
-			actModeOpenRouterModelInfo: {
-				name: "Media Model",
-				supportsPromptCache: false,
-				capabilities: ["images"],
-			},
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-		const knownModel = (config.providerConfig as any).knownModels["mock/media-model"]
-
-		expect(knownModel.capabilities).toContain("images")
-		expect(knownModel.capabilities).not.toContain("tools")
-	})
-
-	it("keeps -1 OpenAI Compatible values out of request settings and fallback knownModels", async () => {
+it("keeps -1 OpenAI Compatible values out of request settings and fallback knownModels", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "openai",
 			actModeOpenAiModelId: "custom-reasoner",
@@ -1249,154 +958,7 @@ describe("buildSessionConfig", () => {
 		expect(knownModel).not.toHaveProperty("temperature", -1)
 	})
 
-	it("passes OCA reasoning effort from legacy mode settings to SDK sessions", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "oca",
-			actModeOcaModelId: "oca-reasoner",
-			ocaApiKey: "oca-key",
-			actModeOcaReasoningEffort: " HIGH ",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("oca")
-		expect(config.modelId).toBe("oca-reasoner")
-		expect(config.thinking).toBe(true)
-		expect(config.reasoningEffort).toBe("high")
-	})
-
-	it("lets legacy OCA none override stale provider reasoning settings", async () => {
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "oca",
-			reasoning: { enabled: true, effort: "medium" },
-		} as any)
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "oca",
-			actModeOcaModelId: "oca-reasoner",
-			ocaApiKey: "oca-key",
-			actModeOcaReasoningEffort: "none",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.thinking).toBe(false)
-		expect(config.reasoningEffort).toBeUndefined()
-	})
-
-	it("builds structured SAP AI Core config from legacy ApiConfiguration fields", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "sapaicore",
-			actModeApiModelId: "anthropic--claude-4.6-sonnet",
-			sapAiCoreClientId: "sap-client",
-			sapAiCoreClientSecret: "sap-secret",
-			sapAiCoreBaseUrl: " https://api.ai.example.aws.ml.hana.ondemand.com ",
-			sapAiCoreTokenUrl: " https://example.authentication.sap.hana.ondemand.com ",
-			sapAiResourceGroup: " default ",
-			sapAiCoreUseOrchestrationMode: false,
-			actModeSapAiCoreDeploymentId: " deployment-id ",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("sapaicore")
-		expect(config.modelId).toBe("anthropic--claude-4.6-sonnet")
-		expect(config.apiKey).toBe("")
-		expect(config.baseUrl).toBe("https://api.ai.example.aws.ml.hana.ondemand.com")
-		expect(config.providerConfig).toMatchObject({
-			providerId: "sapaicore",
-			modelId: "anthropic--claude-4.6-sonnet",
-			baseUrl: "https://api.ai.example.aws.ml.hana.ondemand.com",
-			sap: {
-				clientId: "sap-client",
-				clientSecret: "sap-secret",
-				tokenUrl: "https://example.authentication.sap.hana.ondemand.com",
-				resourceGroup: "default",
-				deploymentId: "deployment-id",
-				useOrchestrationMode: false,
-			},
-		})
-		expect(config.providerConfig).not.toHaveProperty("apiKey")
-	})
-
-	it("defaults SAP AI Core to orchestration mode and omits deployment id when mode is unset", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "sapaicore",
-			actModeApiModelId: "anthropic--claude-4.6-sonnet",
-			sapAiCoreClientId: "sap-client",
-			sapAiCoreClientSecret: "sap-secret",
-			sapAiCoreBaseUrl: "https://api.ai.example.aws.ml.hana.ondemand.com",
-			sapAiCoreTokenUrl: "https://example.authentication.sap.hana.ondemand.com",
-			sapAiResourceGroup: "default",
-			actModeSapAiCoreDeploymentId: "foundation-deployment-id",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerConfig).toMatchObject({
-			providerId: "sapaicore",
-			sap: {
-				clientId: "sap-client",
-				clientSecret: "sap-secret",
-				tokenUrl: "https://example.authentication.sap.hana.ondemand.com",
-				resourceGroup: "default",
-				useOrchestrationMode: true,
-			},
-		})
-		expect((config.providerConfig as any).sap).not.toHaveProperty("deploymentId")
-	})
-
-	it("omits SAP AI Core deployment id when orchestration mode is enabled", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "sapaicore",
-			actModeApiModelId: "anthropic--claude-4.6-sonnet",
-			sapAiCoreClientId: "sap-client",
-			sapAiCoreClientSecret: "sap-secret",
-			sapAiCoreBaseUrl: "https://api.ai.example.aws.ml.hana.ondemand.com",
-			sapAiCoreTokenUrl: "https://example.authentication.sap.hana.ondemand.com",
-			sapAiResourceGroup: "default",
-			sapAiCoreUseOrchestrationMode: true,
-			actModeSapAiCoreDeploymentId: "foundation-deployment-id",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect((config.providerConfig as any).sap).toMatchObject({
-			resourceGroup: "default",
-			useOrchestrationMode: true,
-		})
-		expect((config.providerConfig as any).sap).not.toHaveProperty("deploymentId")
-	})
-
-	it("falls back to legacy SAP-specific model fields when the generic model field is absent", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "sapaicore",
-			actModeSapAiCoreModelId: "anthropic--claude-3.5-sonnet",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("sapaicore")
-		expect(config.modelId).toBe("anthropic--claude-3.5-sonnet")
-	})
-
-	it("preserves an explicitly cleared SAP base URL so stored settings cannot fill it back in", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "sapaicore",
-			actModeApiModelId: "anthropic--claude-4.6-sonnet",
-			sapAiCoreBaseUrl: "   ",
-		} as any)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.baseUrl).toBe("")
-		expect(config.providerConfig).toMatchObject({
-			providerId: "sapaicore",
-			baseUrl: "",
-		})
-		expect(config.providerConfig).not.toHaveProperty("sap")
-	})
-
-	it("does not emit partial SAP overrides when SAP strings are absent", async () => {
+it("does not emit partial SAP overrides when SAP strings are absent", async () => {
 		mocks.stateManager.getApiConfiguration.mockReturnValue({
 			actModeApiProvider: "sapaicore",
 			actModeApiModelId: "anthropic--claude-4.6-sonnet",
@@ -1412,23 +974,7 @@ describe("buildSessionConfig", () => {
 		expect(config.providerConfig).not.toHaveProperty("sap")
 	})
 
-	it("uses ClinePass model storage and omits empty nested apiKey so SDK OAuth can fill it", async () => {
-		mocks.stateManager.getApiConfiguration.mockReturnValue({
-			actModeApiProvider: "cline-pass",
-			actModeClinePassModelId: "cline-pass/glm-5.2",
-		} as any)
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue(undefined)
-
-		const config = await buildSessionConfig({ cwd: "/tmp/workspace" })
-
-		expect(config.providerId).toBe("cline-pass")
-		expect(config.modelId).toBe("cline-pass/glm-5.2")
-		expect(config.apiKey).toBe("")
-		expect(config.providerConfig).toMatchObject({ providerId: "cline-pass", modelId: "cline-pass/glm-5.2" })
-		expect(config.providerConfig).not.toHaveProperty("apiKey")
-	})
-
-	it("enables agentic SDK compaction when global useAutoCondense is true", async () => {
+it("enables agentic SDK compaction when global useAutoCondense is true", async () => {
 		mocks.stateManager.getGlobalSettingsKey.mockImplementation((key: string) => {
 			if (key === "useAutoCondense") {
 				return true

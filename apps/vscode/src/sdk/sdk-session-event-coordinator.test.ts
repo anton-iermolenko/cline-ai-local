@@ -245,46 +245,7 @@ describe("SdkSessionEventCoordinator", () => {
 		})
 	})
 
-	it("zeros usage and api request message cost for free Cline models", async () => {
-		const { coordinator, options, event } = makeCoordinator({
-			isClineFreeModel: vi.fn().mockResolvedValue(true),
-			task: { taskId: "task-1" },
-			translation: {
-				messages: [
-					{
-						ts: 1,
-						type: "say",
-						say: "api_req_started",
-						text: JSON.stringify({ tokensIn: 10, tokensOut: 5, cost: 0.0016 }),
-					},
-				],
-				sessionEnded: false,
-				turnComplete: false,
-				usage: { tokensIn: 10, tokensOut: 5, totalCost: 0.0016 },
-			},
-		})
-
-		await coordinator.handleSessionEvent(event)
-
-		expect(options.messages.appendAndEmit).toHaveBeenCalledWith(
-			[
-				{
-					ts: 1,
-					type: "say",
-					say: "api_req_started",
-					text: JSON.stringify({ tokensIn: 10, tokensOut: 5, cost: 0 }),
-				},
-			],
-			event,
-		)
-		expect(options.taskHistory.updateTaskUsage).toHaveBeenCalledWith("task-1", {
-			tokensIn: 10,
-			tokensOut: 5,
-			totalCost: 0,
-		})
-	})
-
-	it("leaves mistake-limit recovery to the SDK callback instead of mutating tool-error events", async () => {
+it("leaves mistake-limit recovery to the SDK callback instead of mutating tool-error events", async () => {
 		const message: ClineMessage = { ts: 1, type: "say", say: "tool", text: "{}", partial: false }
 		const { coordinator, options, event } = makeCoordinator({
 			translation: {

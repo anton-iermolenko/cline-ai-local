@@ -27,7 +27,7 @@ export class HostProvider {
 	logToChannel: LogToChannel
 
 	// Returns a callback URL that will redirect to Cline.
-	// The path parameter specifies the route for the callback (e.g., "/auth", "/openrouter").
+	// The path parameter specifies the route for the callback (e.g., "/auth", "/callback").
 	// The optional preferredPort parameter hints that the provider should try to bind
 	// this specific port first (used to preserve OAuth client registrations across sessions).
 	getCallbackUrl: (path: string, preferredPort?: number) => Promise<string>

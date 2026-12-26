@@ -16,7 +16,7 @@ const ProviderKeyMap: Partial<Record<ApiProvider, string>> = {
 /**
  * Provider ids whose "default model" is not the SDK-declared catalog
  * default but a stored-on-`ApiConfiguration` slot belonging to another
- * provider. Dynamic-list providers (openrouter, cline, requesty, etc.)
+ * provider. Dynamic-list providers (local providers, etc.)
  * write their committed ModelInfo back to their own provider field, so
  * here we expose a stable id string that downstream code can use as a
  * pre-commit placeholder.
@@ -43,7 +43,7 @@ export function getProviderModelIdKey(provider: ApiProvider | string, mode: "act
 		return `${mode}Mode${keySuffix}` as SettingsKey
 	}
 
-	// For providers without a specific key (anthropic, gemini, bedrock, etc.),
+	// For providers without a specific key (local providers, etc.),
 	// they use the generic actModeApiModelId/planModeApiModelId
 	return `${mode}ModeApiModelId`
 }

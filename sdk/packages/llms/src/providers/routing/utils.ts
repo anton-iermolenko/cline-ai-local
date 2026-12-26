@@ -21,7 +21,7 @@ export function createEphemeralCacheControl() {
  *
  * Providers served by `@ai-sdk/openai-compatible` (the `openai-compatible`
  * options target: the generic `openai-compatible` provider, gateways such as
- * `vercel-ai-gateway`, and user-defined ids) read `providerOptions[<name>]`
+ * and user-defined ids) read `providerOptions[<name>]`
  * and its camelCase alias, and since `@ai-sdk/openai-compatible` 3.0.30 they
  * log a deprecation warning on every stream chunk for a hyphenated raw name
  * (`providerOptions key 'openai-compatible'`, `Use 'openaiCompatible'
@@ -38,7 +38,7 @@ export function toProviderOptionsBucket(providerId: string): string {
 
 /**
  * Target the AI SDK provider-name bucket for the provider id and, when
- * distinct, its camelCase alias bucket (e.g. `openai-codex` +
+ * distinct, its camelCase alias bucket (e.g. provider id +
  * `openaiCodex`). Hyphenated openai-compatible ids collapse to the alias
  * alone (see `toProviderOptionsBucket`).
  *

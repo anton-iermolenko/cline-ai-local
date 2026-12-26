@@ -28,16 +28,7 @@ export interface PortableReasoningWire {
  * maps, so the gateway leaves the level to them.
  */
 const VERBATIM_REASONING_ADAPTERS = new Set<AiSdkProviderOptionsTarget>([
-	"cline",
 	"openai-compatible",
-]);
-
-const NON_PORTABLE_REASONING_PROVIDERS = new Set([
-	"claude-code",
-	"dify",
-	"mistral",
-	"opencode",
-	"sapaicore",
 ]);
 
 /**
@@ -70,10 +61,9 @@ function snapToAdvertisedEffort(
  * from the model id, instead of forwarding it. The guess can be a level the
  * model rejects.
  */
-const LOWEST_LEVEL_DISABLE_ADAPTERS = new Set<AiSdkProviderOptionsTarget>([
-	"google",
-	"vertex",
-]);
+const LOWEST_LEVEL_DISABLE_ADAPTERS = new Set<AiSdkProviderOptionsTarget>();
+
+const NON_PORTABLE_REASONING_PROVIDERS = new Set<string>();
 
 /**
  * Send a disable only to models that accept one: "none" when the catalog

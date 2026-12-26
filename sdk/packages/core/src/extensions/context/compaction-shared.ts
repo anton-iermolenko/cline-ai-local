@@ -947,13 +947,6 @@ export function resolveSummarizerConfig(options: {
 }): ProviderConfig {
 	const summarizer = options.summarizer;
 	const withSummarizerDefaults = (config: ProviderConfig): ProviderConfig => {
-		if (config.providerId === "openai-codex") {
-			const { maxOutputTokens: _maxOutputTokens, ...rest } = config;
-			return {
-				...rest,
-				thinking: false,
-			};
-		}
 		const summaryTokens = Math.min(
 			options.summaryTokens ?? resolveSummaryMaxOutputTokens(config),
 			config.localInference?.profileId === "p2"

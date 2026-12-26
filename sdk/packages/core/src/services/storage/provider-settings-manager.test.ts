@@ -210,8 +210,9 @@ describe("ProviderSettingsManager", () => {
 			JSON.stringify(
 				{
 					mode: "act",
-					actModeApiProvider: "anthropic",
-					actModeApiModelId: "claude-sonnet-4-6",
+					actModeApiProvider: "openai",
+					actModeOpenAiModelId: "local-model",
+					openAiBaseUrl: "http://localhost:8000/v1",
 				},
 				null,
 				2,
@@ -219,17 +220,18 @@ describe("ProviderSettingsManager", () => {
 		);
 		writeFileSync(
 			path.join(tempDir, "secrets.json"),
-			JSON.stringify({ apiKey: "legacy-key" }, null, 2),
+			JSON.stringify({ openAiApiKey: "legacy-key" }, null, 2),
 		);
 
 		const manager = new ProviderSettingsManager({ filePath, dataDir: tempDir });
 
 		expect(manager.getLastUsedProviderSettings()).toEqual({
-			provider: "anthropic",
-			model: "claude-sonnet-4-6",
+			provider: "openai-compatible",
+			model: "local-model",
 			apiKey: "legacy-key",
+			baseUrl: "http://localhost:8000/v1",
 		});
-		expect(manager.read().providers.anthropic?.tokenSource).toBe("migration");
+		expect(manager.read().providers["openai-compatible"]?.tokenSource).toBe("migration");
 	});
 
 	it("registers migrated custom providers during manager construction", async () => {

@@ -1105,7 +1105,7 @@ export async function getLocalTranscriptionModels(
 	} catch {
 		return { providerId: id, models: [] };
 	}
-	if (route.transport === "vercel-ai-gateway") {
+	if (route.transport === "gateway") {
 		return {
 			providerId: id,
 			models: toSortedProviderModels(

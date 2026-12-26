@@ -34,8 +34,8 @@ function makeBaseConfig(
 	overrides: Partial<CoreSessionConfig> = {},
 ): CoreSessionConfig {
 	return {
-		providerId: "anthropic",
-		modelId: "claude-sonnet-4-6",
+		providerId: "openai-compatible",
+		modelId: "local-model",
 		apiKey: "key",
 		systemPrompt: "test",
 		cwd: process.cwd(),
@@ -84,23 +84,7 @@ describe("DefaultRuntimeBuilder", () => {
 		expect(names).not.toContain("spawn_agent");
 	});
 
-	it("enables provider web search by default without a local executor", async () => {
-		const settingsRoot = mkdtempSync(join(tmpdir(), "cline-model-tools-"));
-		tempDirs.push(settingsRoot);
-		process.env.CLINE_GLOBAL_SETTINGS_PATH = join(
-			settingsRoot,
-			"global-settings.json",
-		);
-
-		const runtime = await new DefaultRuntimeBuilder().build({
-			config: makeBaseConfig(),
-		});
-
-		expect(runtime.modelTools).toEqual([{ name: "web_search" }]);
-		expect(runtime.tools.some((tool) => tool.name === "web_search")).toBe(
-			false,
-		);
-	});
+;
 
 	it("excludes provider web search in yolo mode", async () => {
 		const settingsRoot = mkdtempSync(join(tmpdir(), "cline-model-tools-"));
@@ -136,22 +120,7 @@ describe("DefaultRuntimeBuilder", () => {
 		expect(runtime.modelTools).not.toContainEqual({ name: "web_search" });
 	});
 
-	it("requests provider image generation for supported language models", async () => {
-		const runtime = await new DefaultRuntimeBuilder().build({
-			config: makeBaseConfig({
-				providerId: "openai-native",
-				modelId: "gpt-5.4",
-			}),
-		});
-
-		expect(runtime.modelTools).toContainEqual({
-			name: "image_generation",
-			outputFormat: "png",
-		});
-		expect(runtime.tools.some((tool) => tool.name === "image_generation")).toBe(
-			false,
-		);
-	});
+;
 
 	it("forwards runtime logger for downstream agent creation", async () => {
 		const logger = {
@@ -172,6 +141,8 @@ describe("DefaultRuntimeBuilder", () => {
 		const tempHome = mkdtempSync(join(tmpdir(), "cline-agent-home-"));
 		const workspaceRoot = mkdtempSync(join(tmpdir(), "cline-agent-workspace-"));
 		tempDirs.push(tempHome, workspaceRoot);
+		const previousClineDir = process.env.CLINE_DIR;
+		process.env.CLINE_DIR = join(tempHome, ".cline");
 		setHomeDir(tempHome);
 
 		const globalAgentsDir = join(tempHome, ".cline", "agents");
@@ -182,7 +153,7 @@ describe("DefaultRuntimeBuilder", () => {
 name: code-reviewer
 description: Reviews code for quality and best practices
 tools: Execute_Command, Read_File
-modelId: anthropic/claude-sonnet-4.6
+modelId: openai-compatible/local-model
 ---
 You are a code reviewer.`,
 			"utf8",
@@ -206,6 +177,8 @@ You are a code reviewer.`,
 			'Use the "code-reviewer" subagent',
 		);
 		expect(runtime.tools.map((tool) => tool.name)).toContain("spawn_agent");
+		if (previousClineDir === undefined) delete process.env.CLINE_DIR;
+		else process.env.CLINE_DIR = previousClineDir;
 	});
 
 	it("does not register root skills when only configured agents declare skills", async () => {
@@ -423,8 +396,8 @@ Use the review guidance.`,
 				toolRoutingRules: [
 					{
 						mode: "act",
-						providerIdIncludes: ["anthropic"],
-						modelIdIncludes: ["claude"],
+						providerIdIncludes: ["openai-compatible"],
+						modelIdIncludes: ["local-model"],
 						enableTools: ["apply_patch"],
 						disableTools: ["editor"],
 					},

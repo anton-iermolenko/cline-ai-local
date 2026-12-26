@@ -35,8 +35,8 @@ function asMs(value: unknown): number | undefined {
 
 /** opencode provider ids that differ from Cline's for the same vendor. */
 const OPENCODE_TO_CLINE_PROVIDER: Record<string, string> = {
-	openai: "openai-native",
-	google: "gemini",
+	openai: "openai-compatible",
+	google: "openai-compatible",
 };
 
 function toClineProviderId(providerId: string): string {

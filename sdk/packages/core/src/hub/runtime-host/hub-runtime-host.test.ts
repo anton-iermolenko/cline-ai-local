@@ -1,6 +1,5 @@
 import type { AgentToolContext, HubEventEnvelope } from "@cline/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { version as corePackageVersion } from "../../../package.json";
 import { createSessionCompactionState } from "../../session/models/session-compaction";
 import { SessionSource } from "../../types/common";
 import type { HubTransportContext } from "../server/handlers/context";
@@ -103,6 +102,8 @@ describe("HubRuntimeHost", () => {
 		const started = await host.startSession({
 			config: {
 				...createConfig(),
+				providerId: "openai-compatible",
+				modelId: "local-model",
 				agentPluginPaths: ["./portable-plugin"],
 			},
 			source: SessionSource.CLI,
@@ -135,8 +136,8 @@ describe("HubRuntimeHost", () => {
 			workspaceRoot: "/tmp/project",
 			cwd: "/tmp/project",
 			sessionConfig: expect.objectContaining({
-				providerId: "cline",
-				modelId: "anthropic/claude-haiku-4.5",
+				providerId: "openai-compatible",
+				modelId: "local-model",
 				cwd: "/tmp/project",
 				workspaceRoot: "/tmp/project",
 				systemPrompt: "system",
@@ -146,18 +147,6 @@ describe("HubRuntimeHost", () => {
 				enableTools: true,
 				enableSpawnAgent: true,
 				enableAgentTeams: true,
-				headers: expect.objectContaining({
-					"HTTP-Referer": "https://cline.bot",
-					"X-Title": "Cline",
-					"User-Agent": "Cline/3.0.38",
-					"X-IS-MULTIROOT": "false",
-					"X-CLIENT-TYPE": "cline-cli",
-					"X-CLIENT-VERSION": "3.0.38",
-					"X-PLATFORM": "cli",
-					"X-PLATFORM-VERSION": "3.0.38",
-					"X-CORE-VERSION": corePackageVersion,
-					"X-Task-ID": expect.any(String),
-				}),
 			}),
 			metadata: expect.objectContaining({
 				source: SessionSource.CLI,

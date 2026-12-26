@@ -211,44 +211,7 @@ describe("buildSdkProviderConfig", () => {
 		expect(config.timeoutMs).toBe(45000)
 	})
 
-	it("attaches the Cline surface headers for Cline billing providers", () => {
-		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
-			provider: "cline",
-			apiKey: "cline-token",
-		})
-
-		const providerConfig = buildSdkProviderConfig(
-			{
-				actModeApiProvider: "cline" as never,
-				actModeApiModelId: "deepseek/deepseek-v4-flash",
-			},
-			"act",
-			{
-				client: {
-					name: "VSCode Extension",
-					version: "4.1.16",
-					platform: "Visual Studio Code",
-					platformVersion: "1.109.0",
-					isMultiRoot: false,
-				},
-			},
-		)
-
-		expect(providerConfig.headers).toMatchObject({
-			"HTTP-Referer": "https://cline.bot",
-			"X-Title": "Cline",
-			"User-Agent": "Cline/4.1.16",
-			"X-IS-MULTIROOT": "false",
-			"X-CLIENT-TYPE": "VSCode Extension",
-			"X-CLIENT-VERSION": "4.1.16",
-			"X-PLATFORM": "Visual Studio Code",
-			"X-PLATFORM-VERSION": "1.109.0",
-		})
-		// A standalone handler is not a task, so no task id is claimed.
-		expect(providerConfig.headers && "X-Task-ID" in providerConfig.headers).toBe(false)
-	})
-
-	it("does not attach Cline surface headers to other providers, but keeps their stored headers", () => {
+it("does not attach Cline surface headers to other providers, but keeps their stored headers", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
 			provider: "anthropic",
 			apiKey: "sk-ant",

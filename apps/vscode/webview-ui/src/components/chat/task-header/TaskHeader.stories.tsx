@@ -246,7 +246,7 @@ export const HighTokenUsage: Story = {
 			apiConfiguration: {
 				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
-				actModeOpenRouterModelInfo: {
+				actModeOpenAiModelInfo: {
 					contextWindow: 200000,
 					maxTokens: 8000,
 					supportsPromptCache: true,

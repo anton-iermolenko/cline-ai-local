@@ -177,20 +177,7 @@ describe("createProviderConfigStore", () => {
 		expect(secondRead).not.toBe(firstRead)
 	})
 
-	it("clears string fields from providers.json when they are written as empty strings", async () => {
-		const { createProviderConfigStore } = await import("./store")
-		mocks.setProviderSettings({ gemini: { provider: "gemini", apiKey: "existing-key", baseUrl: "https://custom.example" } })
-		mocks.setApiConfiguration({ geminiApiKey: "existing-key", geminiBaseUrl: "https://custom.example" })
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("gemini")
-
-		store.write(providerId, { baseUrl: "" })
-
-		expect(mocks.getSavedProviderSettings("gemini")).toEqual({ provider: "gemini", apiKey: "existing-key" })
-		expect(store.read(providerId).baseUrl).toBeUndefined()
-	})
-
-	// Pasted API keys can carry invisible clipboard artifacts (surrounding
+// Pasted API keys can carry invisible clipboard artifacts (surrounding
 	// whitespace, newlines, zero-width characters). The masked key field hides
 	// them from the user and the provider rejects the key with a 401 that
 	// looks identical to a genuinely wrong key, so the write boundary must
@@ -198,26 +185,26 @@ describe("createProviderConfigStore", () => {
 	it("sanitizes pasted API keys before writing to both stores", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		const store = createProviderConfigStore()
-		const providerId = parseProviderId("mistral")
+		const providerId = parseProviderId("litellm")
 
-		store.write(providerId, { apiKey: " \u200b\ufeffmistral-key\u200d \n" })
+		store.write(providerId, { apiKey: " \u200b\ufefflitellm-key\u200d \n" })
 
-		expect(mocks.getApiConfiguration().mistralApiKey).toBe("mistral-key")
-		expect(mocks.getSavedProviderSettings("mistral")).toEqual({ provider: "mistral", apiKey: "mistral-key" })
-		expect(store.read(providerId).apiKey).toBe("mistral-key")
+		expect(mocks.getApiConfiguration().liteLlmApiKey).toBe("litellm-key")
+		expect(mocks.getSavedProviderSettings("litellm")).toEqual({ provider: "litellm", apiKey: "litellm-key" })
+		expect(store.read(providerId).apiKey).toBe("litellm-key")
 	})
 
 	it("treats a whitespace-only API key as a clear", async () => {
 		const { createProviderConfigStore } = await import("./store")
-		mocks.setProviderSettings({ mistral: { provider: "mistral", apiKey: "existing-key" } })
-		mocks.setApiConfiguration({ mistralApiKey: "existing-key" })
+		mocks.setProviderSettings({ litellm: { provider: "litellm", apiKey: "existing-key" } })
+		mocks.setApiConfiguration({ liteLlmApiKey: "existing-key" })
 		const store = createProviderConfigStore()
-		const providerId = parseProviderId("mistral")
+		const providerId = parseProviderId("litellm")
 
 		store.write(providerId, { apiKey: " \n " })
 
-		expect(mocks.getApiConfiguration().mistralApiKey).toBeUndefined()
-		expect(mocks.getSavedProviderSettings("mistral")).toEqual({ provider: "mistral" })
+		expect(mocks.getApiConfiguration().liteLlmApiKey).toBeUndefined()
+		expect(mocks.getSavedProviderSettings("litellm")).toEqual({ provider: "litellm" })
 		expect(store.read(providerId).apiKey).toBeUndefined()
 	})
 
@@ -282,26 +269,6 @@ describe("createProviderConfigStore", () => {
 		expect(mocks.getSaveProviderSettingsMock().mock.calls.at(-1)?.[1]?.tokenSource).toBeUndefined()
 	})
 
-	// Changing the regional API line in the settings UI goes through
-	// store.write. It must land in providers.json (the CLI and desktop app
-	// bake the regional base URL from its stored apiLine) AND mirror to the
-	// legacy state key (the VS Code session factory's resolveApiLine reads
-	// legacy state first).
-	it.each([
-		["qwen", "qwenApiLine"],
-		["moonshot", "moonshotApiLine"],
-	] as const)("mirrors %s apiLine writes to both providers.json and the legacy state key", async (provider, legacyKey) => {
-		const { createProviderConfigStore } = await import("./store")
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId(provider)
-
-		store.write(providerId, { apiLine: "china" })
-
-		expect(mocks.getSavedProviderSettings(provider)).toMatchObject({ provider, apiLine: "china" })
-		expect(mocks.getApiConfiguration()[legacyKey]).toBe("china")
-		expect(store.read(providerId).apiLine).toBe("china")
-	})
-
 	it("round-trips commitSelection then readSelection for provider-specific model info", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		const store = createProviderConfigStore()
@@ -350,8 +317,6 @@ describe("createProviderConfigStore", () => {
 
 	it.each([
 		["litellm", "actModeLiteLlmModelInfo"],
-		["baseten", "actModeBasetenModelInfo"],
-		["hicap", "actModeHicapModelInfo"],
 	] as const)("keeps a persisted %s private-catalog snapshot authoritative after reload", async (provider, modelInfoKey) => {
 		const { createProviderConfigStore } = await import("./store")
 		const store = createProviderConfigStore()
@@ -501,25 +466,7 @@ describe("createProviderConfigStore", () => {
 		expectResolvedSelection(store.readSelection(deepSeekProviderId, "act"), deepSeekSelection, modelInfoB)
 	})
 
-	it("handles normalized nousResearch provider casing for writes and selections", async () => {
-		const { createProviderConfigStore } = await import("./store")
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("nousResearch")
-		const selection = selectionFromModelInfo(providerId, "nousresearch/hermes-4-70b", modelInfoA)
-
-		const written = store.write(providerId, { apiKey: "nous-key" })
-		store.commitSelection(providerId, "act", selection)
-
-		expect(written).toEqual({ providerId, apiKey: "nous-key" })
-		expectResolvedSelection(store.readSelection(providerId, "act"), selection, modelInfoA)
-		expect(mocks.getSavedProviderSettings("nousResearch")).toMatchObject({
-			provider: "nousResearch",
-			apiKey: "nous-key",
-			model: "nousresearch/hermes-4-70b",
-		})
-	})
-
-	it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
+it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		mocks.setProviderSettings({
 			"openai-compatible": {
@@ -1043,43 +990,7 @@ describe("createProviderConfigStore", () => {
 		})
 	})
 
-	it("writes Z.AI Coding Plan API keys only to provider-specific settings", async () => {
-		const { createProviderConfigStore } = await import("./store")
-		mocks.setApiConfiguration({ zaiApiKey: "shared-zai-key" })
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("zai-coding-plan")
-
-		const written = store.write(providerId, { apiKey: "coding-plan-key" })
-
-		expect(written).toEqual({ providerId, apiKey: "coding-plan-key" })
-		expect(mocks.getSavedProviderSettings("zai-coding-plan")).toMatchObject({
-			provider: "zai-coding-plan",
-			apiKey: "coding-plan-key",
-		})
-		expect(mocks.getApiConfiguration().zaiApiKey).toBe("shared-zai-key")
-	})
-
-	it("resolves a bare state modelId with fallback metadata and ignores a bare modelInfo", async () => {
-		const { createProviderConfigStore } = await import("./store")
-		const store = createProviderConfigStore()
-		const providerId = parseProviderId("openrouter")
-
-		// The mode-specific model id alone identifies the selection; commits
-		// whose resolution was pure fallback intentionally leave the state
-		// modelInfo snapshot unset.
-		mocks.setApiConfiguration({ actModeOpenRouterModelId: "anthropic/claude-sonnet-4" })
-		expect(store.readSelection(providerId, "act")).toMatchObject({
-			providerId,
-			modelId: "anthropic/claude-sonnet-4",
-			modelInfoSource: "fallback",
-		})
-
-		// A modelInfo snapshot without a model id is not a selection.
-		mocks.setApiConfiguration({ actModeOpenRouterModelInfo: modelInfoA })
-		expect(store.readSelection(providerId, "act")).toBeUndefined()
-	})
-
-	it("keeps Plan and Act selections independent and mirrors the latest selection to provider settings", async () => {
+it("keeps Plan and Act selections independent and mirrors the latest selection to provider settings", async () => {
 		const { createProviderConfigStore } = await import("./store")
 		mocks.setApiConfiguration({ planActSeparateModelsSetting: true })
 		const store = createProviderConfigStore()

@@ -106,18 +106,7 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-	it("uses StateManager DeepSeek API key over providers.json", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({ deepseek: { provider: "deepseek", apiKey: "provider-deepseek-key" } })
-		mocks.setApiConfiguration({ deepSeekApiKey: "state-deepseek-key" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("deepseek"))).toEqual({
-			providerId: parseProviderId("deepseek"),
-			apiKey: "state-deepseek-key",
-		})
-	})
-
-	it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
+it("reads migrated OpenAI Compatible settings from the SDK provider id", async () => {
 		const { buildEffectiveProviderConfig } = await import("./effective-config")
 		mocks.setProviderSettings({
 			"openai-compatible": {
@@ -136,55 +125,7 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-	it("reads normalized nousResearch API key from StateManager", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({ nousResearch: { provider: "nousResearch", apiKey: "provider-nous-key" } })
-		mocks.setApiConfiguration({ nousResearchApiKey: "state-nous-key" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("nousResearch"))).toEqual({
-			providerId: parseProviderId("nousResearch"),
-			apiKey: "state-nous-key",
-		})
-	})
-
-	it("carries Qwen apiLine from StateManager effective configuration", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({ qwen: { provider: "qwen", apiKey: "provider-qwen-key", apiLine: "china" } })
-		mocks.setApiConfiguration({ qwenApiKey: "state-qwen-key", qwenApiLine: "international" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("qwen"))).toEqual({
-			providerId: parseProviderId("qwen"),
-			apiKey: "state-qwen-key",
-			apiLine: "international",
-		})
-	})
-
-	it("reads the Z.AI Coding Plan API key from provider-specific settings", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({
-			"zai-coding-plan": { provider: "zai-coding-plan", apiKey: "provider-zai-coding-plan-key" },
-		})
-		mocks.setApiConfiguration({ zaiApiKey: "state-zai-key" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("zai-coding-plan"))).toEqual({
-			providerId: parseProviderId("zai-coding-plan"),
-			apiKey: "provider-zai-coding-plan-key",
-		})
-	})
-
-	it("does not reuse the legacy Z.AI API key for Z.AI Coding Plan", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setProviderSettings({
-			"zai-coding-plan": { provider: "zai-coding-plan" },
-		})
-		mocks.setApiConfiguration({ zaiApiKey: "state-zai-key" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("zai-coding-plan"))).toEqual({
-			providerId: parseProviderId("zai-coding-plan"),
-		})
-	})
-
-	it("respects remote-config-locked LiteLLM key already applied by StateManager", async () => {
+it("respects remote-config-locked LiteLLM key already applied by StateManager", async () => {
 		const { buildEffectiveProviderConfig } = await import("./effective-config")
 		mocks.setProviderSettings({
 			litellm: {
@@ -205,14 +146,4 @@ describe("buildEffectiveProviderConfig", () => {
 		})
 	})
 
-	it("keeps Cline account auth in the auth envelope", async () => {
-		const { buildEffectiveProviderConfig } = await import("./effective-config")
-		mocks.setApiConfiguration({ clineApiKey: "cline-access-token", clineAccountId: "account-123" })
-
-		expect(buildEffectiveProviderConfig(parseProviderId("cline"))).toEqual({
-			providerId: parseProviderId("cline"),
-			apiKey: "cline-access-token",
-			auth: { accessToken: "cline-access-token", accountId: "account-123" },
-		})
-	})
 })

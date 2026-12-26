@@ -75,27 +75,7 @@ describe("reshapeErrorForWebview - rejected credentials (errorClass auth)", () =
 		)
 	})
 
-	it("keeps the cline provider on the JSON path so the webview renders the sign-in card", () => {
-		const reshaped = reshapeErrorForWebview(
-			{ message: '{"status":401,"message":"Unauthorized"}' },
-			"cline",
-			undefined,
-			"auth",
-		)
-		expect(reshaped).toBe('{"status":401,"message":"Unauthorized"}')
-	})
-
-	it("keeps cline-pass on the JSON path as well", () => {
-		const reshaped = reshapeErrorForWebview(
-			{ message: '{"status":401,"message":"Unauthorized"}' },
-			"cline-pass",
-			undefined,
-			"auth",
-		)
-		expect(reshaped).toBe('{"status":401,"message":"Unauthorized"}')
-	})
-
-	it("does not rewrite unclassified errors", () => {
+it("does not rewrite unclassified errors", () => {
 		expect(reshapeErrorForWebview({ message: "boom" }, "mistral", undefined, "unknown")).toBe("boom")
 	})
 

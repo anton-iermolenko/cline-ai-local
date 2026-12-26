@@ -10,17 +10,6 @@ import type {
 } from "@cline/shared";
 import { modelRouteMatches } from "./model-facts";
 
-const IMAGE_LANGUAGE_OPERATION: GatewayModelOperationCapability = {
-	operation: "language",
-	outputModalities: ["text", "image"],
-};
-
-const IMAGE_GENERATION_OPERATION: GatewayModelOperationCapability = {
-	operation: "image-generation",
-	inputModalities: ["text", "image"],
-	outputModalities: ["image"],
-};
-
 interface BuiltinTranscriptionOperation {
 	transport: NonNullable<GatewayProviderMetadata["transcriptionTransport"]>;
 	modes: readonly ModelOperationMode[];
@@ -28,23 +17,12 @@ interface BuiltinTranscriptionOperation {
 }
 
 export const BUILTIN_TRANSCRIPTION_TRANSPORTS = {
-	"openai-native": {
-		transport: "openai-native",
-		modes: ["batch", "streaming"],
-		streamingModels: ["gpt-realtime-whisper"],
-	},
-	"vercel-ai-gateway": {
-		transport: "vercel-ai-gateway",
-		modes: ["batch", "streaming"],
-	},
 	elevenlabs: {
 		transport: "elevenlabs",
 		modes: ["batch", "streaming"],
 		streamingModels: ["scribe_v2_realtime"],
 	},
 	evroc: { transport: "openai-compatible", modes: ["batch"] },
-	groq: { transport: "openai-compatible", modes: ["batch"] },
-	mistral: { transport: "openai-compatible", modes: ["batch"] },
 	nearai: { transport: "openai-compatible", modes: ["batch"] },
 	"privatemode-ai": {
 		transport: "openai-compatible",
@@ -86,17 +64,7 @@ export function getBuiltinStreamingTranscriptionModels(
  */
 const BUILTIN_MEDIA_OPERATION_CAPABILITIES: Readonly<
 	Record<string, readonly GatewayModelOperationCapability[]>
-> = {
-	"openai-native": [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-	gemini: [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-	vertex: [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-	bedrock: [IMAGE_GENERATION_OPERATION],
-	openrouter: [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-	"vercel-ai-gateway": [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-	digitalocean: [IMAGE_GENERATION_OPERATION],
-	xai: [IMAGE_GENERATION_OPERATION],
-	cline: [IMAGE_LANGUAGE_OPERATION, IMAGE_GENERATION_OPERATION],
-};
+> = {};
 
 /**
  * Executable operation declarations keyed by provider ID.

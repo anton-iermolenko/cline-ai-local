@@ -15,9 +15,7 @@ export type {
 	ProviderModelFilter,
 } from "./models";
 export {
-	CODEX_EFFECTIVE_CONTEXT_WINDOW_PERCENT,
 	filterImageOutputModels,
-	filterOpenAICodexModels,
 	GENERATED_CLINE_RECOMMENDED_MODELS,
 	getAllProviders,
 	getGeneratedModelsForProvider,

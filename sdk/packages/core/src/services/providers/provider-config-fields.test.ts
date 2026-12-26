@@ -8,13 +8,7 @@ afterEach(() => {
 });
 
 describe("getProviderConfigFields", () => {
-	it("returns api-key auth with only apiKey for cloud providers", () => {
-		const result = getProviderConfigFields("anthropic");
-		expect(result.providerId).toBe("anthropic");
-		expect(result.authMethod).toBe("api-key");
-		expect(result.fields.apiKey).toEqual({});
-		expect(result.fields.baseUrl).toBeUndefined();
-	});
+;
 
 	it("returns api-key auth with apiKey + baseUrl for ollama", () => {
 		const result = getProviderConfigFields("ollama");
@@ -65,95 +59,29 @@ describe("getProviderConfigFields", () => {
 		);
 	});
 
-	it("returns oauth auth with no fields for cline", () => {
-		const result = getProviderConfigFields("cline");
-		expect(result.authMethod).toBe("oauth");
-		expect(result.fields).toEqual({});
-	});
+;
 
-	it("returns oauth auth with no fields for openai-codex", () => {
-		const result = getProviderConfigFields("openai-codex");
-		expect(result.authMethod).toBe("oauth");
-		expect(result.fields).toEqual({});
-	});
+;
 
-	it("returns local auth with no fields for openai-codex-cli", () => {
-		const result = getProviderConfigFields("openai-codex-cli");
-		expect(result.authMethod).toBe("local");
-		expect(result.fields).toEqual({});
-	});
+;
 
-	it("returns local auth with no fields for claude-code", () => {
-		const result = getProviderConfigFields("claude-code");
-		expect(result.authMethod).toBe("local");
-		expect(result.fields).toEqual({});
-	});
+;
 
-	it("returns api-key auth with apiKey, baseUrl, and Azure API version for OpenAI Compatible", () => {
+	it("returns api-key auth with a local default baseUrl for OpenAI Compatible", () => {
 		const result = getProviderConfigFields("openai-compatible");
 		expect(result.providerId).toBe("openai-compatible");
 		expect(result.authMethod).toBe("api-key");
-		expect(result.description).toMatch(/Azure AI Foundry/i);
 		expect(result.fields.apiKey).toEqual({});
 		expect(result.fields.baseUrl?.defaultValue).toBe(
-			"https://api.openai.com/v1",
+			"http://localhost:8000/v1",
 		);
-		expect(result.fields.azureApiVersion).toMatchObject({
-			label: "Azure API Version (optional)",
-			placeholder: "2025-01-01-preview",
-			optional: true,
-		});
 	});
 
-	it("returns Vertex GCP config fields with optional API key", () => {
-		const result = getProviderConfigFields("vertex");
-		expect(result.providerId).toBe("vertex");
-		expect(result.authMethod).toBe("api-key");
-		expect(result.description).toMatch(/Application Default Credentials/i);
-		expect(Object.keys(result.fields)).toEqual([
-			"gcpProjectId",
-			"gcpRegion",
-			"apiKey",
-		]);
-		expect(result.fields.gcpProjectId?.label).toBe("Google Cloud Project ID");
-		expect(result.fields.gcpRegion?.defaultValue).toBe("us-central1");
-		expect(result.fields.apiKey?.optional).toBe(true);
-	});
+;
 
-	it("returns api-key auth with awsRegion, apiKey, and awsProfile for bedrock", () => {
-		const result = getProviderConfigFields("bedrock");
-		expect(result.providerId).toBe("bedrock");
-		expect(result.authMethod).toBe("api-key");
-		expect(result.description).toMatch(/AWS region/i);
-		expect(Object.keys(result.fields)).toEqual([
-			"awsRegion",
-			"apiKey",
-			"awsProfile",
-		]);
-		expect(result.fields.awsRegion?.label).toBe("AWS Region");
-		expect(result.fields.awsRegion?.placeholder).toBe("us-east-1");
-		expect(result.fields.apiKey?.optional).toBe(true);
-		expect(result.fields.awsProfile?.optional).toBe(true);
-	});
+;
 
-	it("returns SAP AI Core client credential fields instead of a generic API key", () => {
-		const result = getProviderConfigFields("sapaicore");
-		expect(result.providerId).toBe("sapaicore");
-		expect(result.authMethod).toBe("api-key");
-		expect(result.description).toMatch(/not a generic API key/i);
-		expect(Object.keys(result.fields)).toEqual([
-			"baseUrl",
-			"sapClientId",
-			"sapClientSecret",
-			"sapTokenUrl",
-			"sapResourceGroup",
-			"sapDeploymentId",
-		]);
-		expect(result.fields.apiKey).toBeUndefined();
-		expect(result.fields.baseUrl?.label).toBe("AI Core Base URL");
-		expect(result.fields.sapResourceGroup?.optional).toBe(true);
-		expect(result.fields.sapDeploymentId?.optional).toBe(true);
-	});
+;
 
 	it("falls back to a single api-key field for unknown providers", () => {
 		const result = getProviderConfigFields("not-a-real-provider");

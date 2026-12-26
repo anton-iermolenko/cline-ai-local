@@ -88,7 +88,7 @@ export function resolveAudioTranscriptionRoute(
 		};
 	}
 
-	if (transport === "vercel-ai-gateway") {
+	if (transport === "gateway") {
 		const baseUrl = resolveVercelAiGatewayBaseUrl(
 			config.baseUrl ?? manifest.api,
 			DEFAULT_VERCEL_AI_GATEWAY_BASE_URL,
@@ -199,9 +199,9 @@ export async function createStreamingAudioTranscriptionSession(
 	if (route.transport === "elevenlabs") {
 		return createElevenLabsStreamingSession(request, route);
 	}
-	if (route.transport === "openai-native")
+	if (route.transport === "openai")
 		return createOpenAIStreamingSession(request, route);
-	if (route.transport !== "vercel-ai-gateway") {
+	if (route.transport !== "gateway") {
 		throw new Error(
 			`Provider "${request.providerConfig.providerId}" does not support browser streaming transcription`,
 		);
@@ -252,7 +252,7 @@ export async function createStreamingAudioTranscriptionSession(
 		expiresAfterSeconds,
 	});
 	return {
-		transport: "vercel-ai-gateway",
+		transport: "gateway",
 		modelId,
 		baseUrl: route.baseUrl,
 		token: result.token,
@@ -321,7 +321,7 @@ async function createOpenAIStreamingSession(
 	const url = new URL(`${route.baseUrl}/realtime?intent=transcription`);
 	url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
 	return {
-		transport: "openai-native",
+		transport: "openai",
 		token: result.value,
 		url: url.toString(),
 		baseUrl: route.baseUrl,
@@ -463,7 +463,7 @@ export async function transcribeAudio(
 		headers: request.providerConfig.headers,
 	};
 	const model =
-		route.transport === "vercel-ai-gateway"
+		route.transport === "gateway"
 			? createGateway(settings).transcriptionModel(modelId)
 			: createOpenAI(settings).transcription(modelId);
 	const result = await transcribe({

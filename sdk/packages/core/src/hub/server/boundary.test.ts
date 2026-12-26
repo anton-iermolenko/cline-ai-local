@@ -269,47 +269,9 @@ describe("HubServerTransport boundaries", () => {
 		}
 	});
 
-	it("recovers an empty cloud snapshot set from a fresh daemon", async () => {
-		const transport = createTransport({ eventLog: false, runQueue: false });
-		const listener = vi.fn();
-		try {
-			const unsubscribe = transport.subscribe("viewer", listener);
-			await Promise.resolve();
-			expect(listener).toHaveBeenCalledWith(
-				expect.objectContaining({
-					event: "cloud.event",
-					payload: expect.objectContaining({
-						serviceId: expect.any(String),
-						scopeGeneration: 0,
-						snapshots: [],
-					}),
-				}),
-			);
-			unsubscribe();
-		} finally {
-			await transport.stop();
-		}
-	});
+;
 
-	it("requires connection registration before cloud access even when another client id is known", async () => {
-		const transport = createTransport({ eventLog: false, runQueue: false });
-		try {
-			await transport.handleCommand({
-				version: "v1",
-				command: "client.register",
-				clientId: "registered",
-				payload: { clientType: "test" },
-			});
-			const reply = await transport.handleCommand(
-				{ version: "v1", command: "cloud.watch", clientId: "registered" },
-				null,
-			);
-			expect(reply.ok).toBe(false);
-			expect(reply.error?.code).toBe("client_not_registered");
-		} finally {
-			await transport.stop();
-		}
-	});
+;
 
 	it("continues publishing when one listener throws", () => {
 		const transport = createTransport();

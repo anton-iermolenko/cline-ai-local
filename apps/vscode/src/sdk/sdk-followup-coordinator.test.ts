@@ -567,20 +567,7 @@ describe("SdkFollowupCoordinator", () => {
 		)
 	})
 
-	it("emits auth errors when resume fails because the cline provider is unauthenticated", async () => {
-		const task = makeTask("task-1")
-		const { coordinator, options } = makeCoordinator({ task })
-		options.sessionConfigBuilder.build.mockRejectedValue(new Error("missing api key"))
-		options.isClineManagedProviderActive.mockReturnValue(true)
-
-		await coordinator.askResponse("continue")
-
-		expect(options.emitClineAuthError).toHaveBeenCalledOnce()
-		expect(options.onResumeFailed).toHaveBeenCalledOnce()
-		expect(options.postStateToWebview).toHaveBeenCalledOnce()
-	})
-
-	it("reports resume failures so the turn phase does not stay stuck in streaming", async () => {
+it("reports resume failures so the turn phase does not stay stuck in streaming", async () => {
 		const task = makeTask("task-1")
 		const { coordinator, options } = makeCoordinator({ task })
 		options.sessions.startNewSession.mockRejectedValue(new Error("session start failed"))

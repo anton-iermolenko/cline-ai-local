@@ -86,7 +86,7 @@ type Story = StoryObj<typeof MockApp>
 const createApiConfig = (overrides: Partial<ApiConfiguration> = {}): ApiConfiguration => ({
 	actModeApiProvider: "openai-compatible",
 	actModeApiModelId: "claude-3-5-sonnet-20241022",
-	actModeOpenRouterModelInfo: {
+	actModeOpenAiModelInfo: {
 		maxTokens: 8000,
 		contextWindow: 200000,
 		supportsPromptCache: true,

@@ -70,13 +70,6 @@ const TOOL_NAME_TO_FLAG: Record<
 
 export const DEFAULT_MODEL_TOOL_ROUTING_RULES: ToolRoutingRule[] = [
 	{
-		name: "openai-native-use-apply-patch",
-		mode: "act",
-		providerIdIncludes: ["openai-native"],
-		enableTools: ["apply_patch"],
-		disableTools: ["editor"],
-	},
-	{
 		name: "codex-and-gpt-use-apply-patch",
 		mode: "act",
 		modelIdIncludes: ["codex", "gpt"],

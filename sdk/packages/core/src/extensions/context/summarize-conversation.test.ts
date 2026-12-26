@@ -302,30 +302,6 @@ describe("summarizeConversation", () => {
 		);
 	});
 
-	it.each([
-		"claude-code",
-		"openai-codex-cli",
-		"opencode",
-		"dify",
-	])("refuses %s before starting its native agent, including routed connections", async (providerId) => {
-		for (const connection of [
-			{ ...config, providerId },
-			{
-				...config,
-				providerId: "custom-agent",
-				providerConfig: {
-					...config,
-					providerId: "custom-agent",
-					routingProviderId: providerId,
-				},
-			},
-		]) {
-			await expect(
-				summarizeConversation({ messages, config: connection }),
-			).rejects.toThrow("text-only model connection");
-		}
-		expect(createHandlerMock).not.toHaveBeenCalled();
-	});
 
 	it("rejects empty and unbudgetable context before requesting a summary", async () => {
 		await expect(

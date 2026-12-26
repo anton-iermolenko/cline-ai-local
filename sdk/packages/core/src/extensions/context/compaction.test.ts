@@ -1560,25 +1560,7 @@ describe("createContextCompactionPrepareTurn", () => {
 		expect(mergedText).toContain("\n...");
 	});
 
-	it("does not add unsupported max output tokens to Codex OAuth summarizer requests", () => {
-		const codexConfig = resolveSummarizerConfig({
-			activeProviderConfig: {
-				providerId: "openai-codex",
-				modelId: "gpt-5.4",
-				maxOutputTokens: 16_000,
-			},
-		});
-		const anthropicConfig = resolveSummarizerConfig({
-			activeProviderConfig: {
-				providerId: "anthropic",
-				modelId: "claude-sonnet",
-			},
-		});
-
-		expect(codexConfig).not.toHaveProperty("maxOutputTokens");
-		expect(codexConfig.thinking).toBe(false);
-		expect(anthropicConfig.maxOutputTokens).toBe(8_192);
-	});
+;
 
 	it("resolves the summarizer output budget from explicit config, else the default clamped by model metadata", () => {
 		// An explicit value is user/product intent and wins as-is (the gateway

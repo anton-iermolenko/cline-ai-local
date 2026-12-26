@@ -318,7 +318,7 @@ export class CodexImportAdapter implements SessionImportAdapter {
 				role: "assistant",
 				content: assistantBlocks,
 				...(currentModel
-					? { modelInfo: { id: currentModel, provider: "openai-native" } }
+					? { modelInfo: { id: currentModel, provider: "openai-compatible" } }
 					: {}),
 				...(pendingMetrics ? { metrics: pendingMetrics } : {}),
 				...(assistantTs ? { ts: assistantTs } : {}),
@@ -500,7 +500,7 @@ export class CodexImportAdapter implements SessionImportAdapter {
 				truncateForDisplay(meta.firstUserText, 120) ??
 				"Untitled session",
 			...(prompt ? { prompt } : {}),
-			provider: "openai-native",
+			provider: "openai-compatible",
 			model: currentModel ?? "gpt-5",
 			cwd: meta.cwd,
 			...(meta.gitBranch ? { gitBranch: meta.gitBranch } : {}),

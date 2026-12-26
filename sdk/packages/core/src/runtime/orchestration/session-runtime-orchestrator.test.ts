@@ -882,19 +882,20 @@ describe("SessionRuntime message preparation", () => {
 		const contextWindow = 65_536;
 		const compact = vi.fn((_context: CoreCompactionContext) => undefined);
 		const prepareTurn = createContextCompactionPrepareTurn({
-			providerId: "anthropic",
+			providerId: "openai-compatible",
 			modelId,
 			compaction: { enabled: true, compact },
 		});
 		const { deps, configs } = makeRecordingRuntimeFactory();
 		const session = new SessionRuntime(
 			makeAgentConfig({
+				providerId: "openai-compatible",
 				modelId,
 				// The discovered catalog entry has no limit; a selected-model
 				// override supplies the limit used by the gateway request.
 				knownModels: { [modelId]: { id: modelId, name: modelId } },
 				providerConfig: {
-					providerId: "anthropic",
+					providerId: "openai-compatible",
 					modelId,
 					maxInputTokens: 128_000,
 					modelInfo: { id: modelId, contextWindow },

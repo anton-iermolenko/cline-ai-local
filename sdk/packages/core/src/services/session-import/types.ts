@@ -79,7 +79,7 @@ export interface SessionImportOptions {
 	/**
 	 * Cline provider/model the imported sessions should resume with. Opening a
 	 * history session adopts the row's provider/model, so without this the
-	 * session would try to run on the source tool's provider (openai-native,
+	 * session would try to run on the source tool's provider (openai-compatible,
 	 * or an opencode provider id Cline doesn't know) which the user may never
 	 * have configured. Both must be set to take effect; the source tool's own
 	 * provider/model are always preserved in metadata.importedFrom and in

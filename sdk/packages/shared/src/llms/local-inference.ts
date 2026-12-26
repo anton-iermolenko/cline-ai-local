@@ -210,6 +210,9 @@ export function hasLocalInferenceTokenCounter(
 ): boolean {
 	const canonical = normalizeLocalProviderId(provider);
 	if (canonical === "litellm") return settings?.useServerTokenCounter === true;
+	if (canonical === "llama.cpp") {
+		return settings?.inputTokenCounting !== false;
+	}
 	return (
 		["vllm", "llamacpp", "qengine", "ninfer-all", "seppia", "omlx"].includes(
 			canonical,

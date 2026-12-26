@@ -206,30 +206,7 @@ describe("ProviderCatalog Phase 3.1 cache", () => {
 })
 
 describe("ProviderCatalog Phase 3.2 resolveModels happy path", () => {
-	it("keeps lowercase nousresearch in extension results while using SDK casing at the SDK boundary", async () => {
-		const { createProviderCatalog } = await import("./catalog")
-		mocks.resolveProviderConfig.mockResolvedValue({
-			modelId: "DeepHermes-3-Llama-3-3-70B-Preview",
-			knownModels: {
-				"DeepHermes-3-Llama-3-3-70B-Preview": { id: "DeepHermes-3-Llama-3-3-70B-Preview" },
-			},
-		})
-		const providerId = parseProviderId("nousResearch")
-		const result = await createProviderCatalog(makeReader({ providerId })).resolveModels(providerId)
-
-		expect(providerId).toBe("nousresearch")
-		expect(result.ok).toBe(true)
-		if (!result.ok) throw new Error("expected success")
-		expect(result.providerId).toBe("nousresearch")
-		expect(result.defaultModelId).toBe("DeepHermes-3-Llama-3-3-70B-Preview")
-		expect(mocks.resolveProviderConfig).toHaveBeenCalledWith(
-			"nousResearch",
-			expect.anything(),
-			expect.objectContaining({ providerId: "nousResearch" }),
-		)
-	})
-
-	it("resolves SDK knownModels, adapts model info, and uses SDK default when present", async () => {
+it("resolves SDK knownModels, adapts model info, and uses SDK default when present", async () => {
 		const { createProviderCatalog } = await import("./catalog")
 		mocks.resolveProviderConfig.mockResolvedValue({
 			modelId: "sdk-default",
@@ -551,34 +528,10 @@ describe("ProviderCatalog Phase 3.5 listProviders", () => {
 		})
 		expect(listings[0]).not.toHaveProperty("models")
 		expect(mocks.listLocalProviders).toHaveBeenCalledTimes(1)
-		expect(mocks.listLocalProviders).toHaveBeenCalledWith(expect.anything(), { isClinePassEnabled: true })
+		expect(mocks.listLocalProviders).toHaveBeenCalledWith(expect.objectContaining({ getProviderSettings: expect.any(Function) }))
 	})
 
-	it("passes the SDK's subscription usage-cost display through to listings", async () => {
-		const { createProviderCatalog } = await import("./catalog")
-		mocks.listLocalProviders.mockResolvedValue({
-			providers: [
-				{
-					id: "openai-codex",
-					name: "OpenAI ChatGPT Subscription",
-					authDescription: "OpenAI ChatGPT subscription access uses an OAuth device code flow.",
-					protocol: "openai-responses",
-					client: "openai-codex",
-					defaultModelId: "gpt-5.4",
-					source: "system",
-				},
-			],
-		})
-		const providerId = parseProviderId("openai-codex")
-		const catalog = createProviderCatalog(makeReader({ providerId }))
-
-		const listings = await catalog.listProviders()
-
-		expect(listings).toHaveLength(1)
-		expect(listings[0].usageCostDisplay).toBe("subscription")
-	})
-
-	it("caches provider listings per catalog instance without reading provider config", async () => {
+it("caches provider listings per catalog instance without reading provider config", async () => {
 		const { createProviderCatalog } = await import("./catalog")
 		mocks.listLocalProviders.mockResolvedValue({
 			providers: [

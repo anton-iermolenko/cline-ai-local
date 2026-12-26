@@ -6,7 +6,7 @@ export type StreamingAudioTranscriptionSession = {
 	expiresAt?: number;
 } & (
 	| {
-			transport: "vercel-ai-gateway" | "openai-native";
+			transport: "gateway" | "openai";
 			modelId: string;
 			baseUrl: string;
 	  }

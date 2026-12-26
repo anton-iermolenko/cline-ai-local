@@ -284,6 +284,8 @@ Escalation runbook`,
 		tempRoots.push(tempRoot);
 
 		const originalHomeDir = process.env.HOME?.trim() || homedir();
+		const previousClineDir = process.env.CLINE_DIR;
+		process.env.CLINE_DIR = join(tempRoot, "home", ".cline");
 		setHomeDir(join(tempRoot, "home"));
 		const workspaceRoot = join(tempRoot, "workspace");
 		const globalRulesDir = join(tempRoot, "home", ".cline", "rules");
@@ -315,6 +317,8 @@ Escalation runbook`,
 			expect(rules).toContain("Never introduce ESM syntax.");
 			expect(rules).toContain("Sign off with GLOBAL-OK.");
 		} finally {
+			if (previousClineDir === undefined) delete process.env.CLINE_DIR;
+			else process.env.CLINE_DIR = previousClineDir;
 			setHomeDir(originalHomeDir);
 		}
 	});

@@ -5,20 +5,11 @@ import type {
 import type { ProviderOptionsPatch } from "./utils";
 
 export type AiSdkProviderOptionsTarget =
-	| "cline"
 	| "openai"
-	| "openai-compatible"
 	| "anthropic"
-	| "google"
-	| "vertex"
-	| "bedrock"
-	| "mistral"
-	| "claude-code"
-	| "openai-codex"
-	| "opencode"
-	| "dify"
-	| "ollama"
-	| "sapaicore";
+	| "openai-compatible"
+	| "anthropic-compatible"
+	| "ollama";
 
 export type ProviderOptionSuppression = {
 	genericThinking?: boolean;
@@ -61,33 +52,12 @@ export function inferProviderOptionsTarget(
 	providerId: string,
 ): AiSdkProviderOptionsTarget {
 	switch (providerId) {
-		case "cline":
-			return "cline";
-		case "openai-native":
+		case "openai":
 			return "openai";
-		case "anthropic":
+		case "anthropic-compatible":
 			return "anthropic";
-		case "google":
-		case "gemini":
-			return "google";
-		case "vertex":
-			return "vertex";
-		case "bedrock":
-			return "bedrock";
-		case "mistral":
-			return "mistral";
-		case "claude-code":
-			return "claude-code";
-		case "openai-codex":
-			return "openai-codex";
-		case "opencode":
-			return "opencode";
-		case "dify":
-			return "dify";
 		case "ollama":
 			return "ollama";
-		case "sapaicore":
-			return "sapaicore";
 		default:
 			return "openai-compatible";
 	}

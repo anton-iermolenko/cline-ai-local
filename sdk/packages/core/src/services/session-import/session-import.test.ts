@@ -385,7 +385,7 @@ describe("CodexImportAdapter", () => {
 		expect(discovered[0].cwd).toBe("/workspace/api");
 
 		const converted = adapter.convert("cdx-1");
-		expect(converted.provider).toBe("openai-native");
+		expect(converted.provider).toBe("openai-compatible");
 		expect(converted.model).toBe("gpt-5.5");
 		expect(converted.gitBranch).toBe("feat/x");
 

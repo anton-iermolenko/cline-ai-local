@@ -62,7 +62,7 @@ export function buildCompatibleProviderOptions(options: {
 		...buildCompatibleThinkingOptions({ request, context, suppressions }),
 		...(reasoning ? { reasoning } : {}),
 		...promptCache,
-		...(["openai", "openai-native"].includes(request.providerId)
+		...(["openai", "openai-compatible"].includes(request.providerId)
 			? buildOpenAINativeProviderOptions()
 			: {}),
 	};
