@@ -7,27 +7,6 @@ import {
 } from "./model-tools";
 
 describe("supportsModelTool", () => {
-	it.each([
-		["cline", undefined],
-		["cline-pass", undefined],
-		["anthropic", undefined],
-		["openai-native", undefined],
-		["openai-codex", undefined],
-		["vertex", "gemini-3.1-pro-preview"],
-	])("supports native web search for %s / %s", (providerId, modelId) => {
-		expect(supportsModelTool({ providerId, modelId }, "web_search")).toBe(true);
-	});
-
-	it("does not offer native web search on the Gemini API", () => {
-		expect(
-			supportsModelTool(
-				{ providerId: "gemini", modelId: "gemini-3.5-flash-lite" },
-				"web_search",
-			),
-		).toBe(false);
-		expect(providerOffersModelTool("gemini", "web_search")).toBe(false);
-	});
-
 	it("normalizes aliases before resolving support", () => {
 		expect(
 			supportsModelTool(
@@ -41,39 +20,27 @@ describe("supportsModelTool", () => {
 		);
 	});
 
-	it("offers OpenAI image generation to language models, not dedicated image operations", () => {
+	it("does not advertise native model tools for kept local providers", () => {
+		for (const providerId of [
+			"ollama",
+			"lmstudio",
+			"litellm",
+			"vllm",
+			"llamacpp",
+			"ninfer-all",
+			"qengine",
+			"seppia",
+			"omlx",
+			"openai-compatible",
+			"anthropic-compatible",
+		]) {
+			expect(providerOffersModelTool(providerId, "web_search")).toBe(false);
+			expect(providerOffersModelTool(providerId, "image_generation")).toBe(
+				false,
+			);
+		}
 		expect(
-			supportsModelTool(
-				{ providerId: "openai-native", modelId: "gpt-5.4" },
-				"image_generation",
-			),
-		).toBe(true);
-		expect(
-			supportsModelTool(
-				{ providerId: "openai-native", modelId: "gpt-image-2" },
-				"image_generation",
-			),
-		).toBe(false);
-		expect(
-			supportsModelTool(
-				{ providerId: "openai", modelId: "gpt-5.4" },
-				"image_generation",
-			),
-		).toBe(false);
-	});
-
-	it("excludes known and unregistered Claude routes from Vertex", () => {
-		expect(
-			supportsModelTool(
-				{ providerId: "vertex", modelId: "claude-sonnet-4-6" },
-				"web_search",
-			),
-		).toBe(false);
-		expect(
-			supportsModelTool(
-				{ providerId: "vertex", modelId: "claude-custom" },
-				"web_search",
-			),
+			supportsModelTool({ providerId: "anthropic" }, "web_search"),
 		).toBe(false);
 	});
 
@@ -89,14 +56,6 @@ describe("supportsModelTool", () => {
 		expect(
 			providerManifestSupportsModelTool(manifest, "alpha", "web_search"),
 		).toBe(true);
-	});
-
-	it("reports provider-level availability independent of model routes", () => {
-		// Vertex excludes Claude routes per model but still offers web search.
-		expect(providerOffersModelTool("vertex", "web_search")).toBe(true);
-		expect(providerOffersModelTool("anthropic", "web_search")).toBe(true);
-		expect(providerOffersModelTool("openrouter", "web_search")).toBe(false);
-		expect(providerOffersModelTool("unknown-custom", "web_search")).toBe(false);
 	});
 
 	it("falls back to the manifest default model when no model id is given", () => {

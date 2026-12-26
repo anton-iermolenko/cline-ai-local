@@ -3,35 +3,29 @@ import {
 	resolveProviderUsageCostDisplay,
 	shouldShowProviderUsageCost,
 } from "./billing";
-import { getProviderCollectionSync } from "./model-registry";
 
 describe("provider usage cost display", () => {
-	it("hides usage cost for subscription-backed Codex providers", () => {
-		expect(resolveProviderUsageCostDisplay("openai-codex")).toBe(
-			"subscription",
-		);
-		expect(resolveProviderUsageCostDisplay("openai-codex-cli")).toBe(
-			"subscription",
-		);
-		expect(shouldShowProviderUsageCost("openai-codex")).toBe(false);
-		expect(shouldShowProviderUsageCost("openai-codex-cli")).toBe(false);
+	it("shows usage cost by default for kept local-first providers", () => {
+		for (const providerId of [
+			"ollama",
+			"lmstudio",
+			"litellm",
+			"vllm",
+			"llamacpp",
+			"ninfer-all",
+			"qengine",
+			"seppia",
+			"omlx",
+			"openai-compatible",
+			"anthropic-compatible",
+		]) {
+			expect(resolveProviderUsageCostDisplay(providerId)).toBe("show");
+			expect(shouldShowProviderUsageCost(providerId)).toBe(true);
+		}
 	});
 
-	it("hides usage cost for the Claude Code subscription provider", () => {
-		expect(resolveProviderUsageCostDisplay("claude-code")).toBe("subscription");
-		expect(shouldShowProviderUsageCost("claude-code")).toBe(false);
-	});
-
-	it("shows usage cost by default for usage-billed providers", () => {
-		expect(resolveProviderUsageCostDisplay("openai-native")).toBe("show");
-		expect(resolveProviderUsageCostDisplay("anthropic")).toBe("show");
-		expect(resolveProviderUsageCostDisplay("cline")).toBe("show");
-		expect(shouldShowProviderUsageCost("anthropic")).toBe(true);
-	});
-
-	it("stores the display policy on provider metadata", () => {
-		expect(
-			getProviderCollectionSync("openai-codex")?.provider.metadata,
-		).toMatchObject({ usageCostDisplay: "subscription" });
+	it("falls back to showing cost for unknown providers", () => {
+		expect(resolveProviderUsageCostDisplay("unknown-custom")).toBe("show");
+		expect(shouldShowProviderUsageCost("unknown-custom")).toBe(true);
 	});
 });

@@ -168,10 +168,8 @@ describe("gateway capability producers", () => {
 	});
 
 	it("leaves tool calling enabled for builtin models that declare no capabilities", () => {
-		// A handful of builtin language models (dify, sapaicore, opencode, and
-		// the Codex CLI) carry no capability list in the generated catalog.
-		// Emitting `["text"]` for them made `modelSupportsToolCalling` read an
-		// authoritative denial and strip every tool definition from the request.
+		// A model without a capability list must not read as an authoritative
+		// denial, otherwise tool definitions would be stripped from its requests.
 		const languageModelsWithoutCapabilities = Object.values(
 			BUILTIN_PROVIDER_COLLECTIONS_BY_ID,
 		).flatMap((collection) =>
@@ -183,14 +181,16 @@ describe("gateway capability producers", () => {
 				)
 				.map(([modelId]) => ({ collection, modelId })),
 		);
-		expect(languageModelsWithoutCapabilities.length).toBeGreaterThan(0);
-
 		for (const { collection, modelId } of languageModelsWithoutCapabilities) {
 			const manifest = BUILTIN_PROVIDER_MANIFESTS_BY_ID[collection.provider.id];
 			const model = manifest?.models.find((entry) => entry.id === modelId);
 			expect(model?.capabilities).toBeUndefined();
 			expect(modelSupportsToolCalling(model ?? {})).toBe(true);
 		}
+		// The builtin catalog currently declares capabilities on every kept model,
+		// so also assert the translator contract directly.
+		expect(modelSupportsToolCalling({ capabilities: undefined })).toBe(true);
+		expect(modelSupportsToolCalling({ capabilities: ["text"] })).toBe(false);
 	});
 
 	it("builtin provider manifests agree with the translator", () => {

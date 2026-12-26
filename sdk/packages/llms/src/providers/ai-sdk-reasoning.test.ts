@@ -15,8 +15,8 @@ function request(
 	reasoning?: GatewayStreamRequest["reasoning"],
 ): GatewayStreamRequest {
 	return {
-		providerId: "anthropic",
-		modelId: "claude-sonnet-4-6",
+		providerId: "openai-compatible",
+		modelId: "local-model",
 		messages: [],
 		reasoning,
 	};
@@ -80,15 +80,6 @@ describe("resolvePortableReasoning", () => {
 		).toBe("none");
 	});
 
-	it("leaves a disable alone for providers that own reasoning natively", () => {
-		expect(
-			resolvePortableReasoning({
-				...request({ enabled: false }),
-				providerId: "mistral",
-			}),
-		).toBeUndefined();
-	});
-
 	it("skips the disable for a model known not to reason", () => {
 		const context = {
 			model: { id: "llama", capabilities: ["text"] },
@@ -96,13 +87,25 @@ describe("resolvePortableReasoning", () => {
 		expect(
 			resolvePortableReasoning(
 				{ ...request({ enabled: false }), providerId: "custom-provider" },
-				{ context },
+				{ adapter: "openai-compatible", context },
 			),
 		).toBeUndefined();
 	});
 
+	it("drops portable effort from native provider-option requests", () => {
+		expect(
+			withoutPortableReasoning({ ...request({ effort: "high" }) }).reasoning,
+		).toBeUndefined();
+		// Exact budgets and explicit disables stay for provider rules.
+		expect(
+			withoutPortableReasoning({
+				...request({ enabled: true, budgetTokens: 4096 }),
+			}).reasoning,
+		).toEqual({ enabled: true, budgetTokens: 4096 });
+	});
+
 	it("keeps a disable for native provider rules", () => {
-		const disable = { ...request({ enabled: false }), providerId: "zai" };
+		const disable = { ...request({ enabled: false }), providerId: "ollama" };
 		expect(withoutPortableReasoning(disable).reasoning).toEqual({
 			enabled: false,
 		});
@@ -111,7 +114,7 @@ describe("resolvePortableReasoning", () => {
 	it("defers to a native provider control", () => {
 		expect(
 			reconcilePortableReasoning("none", {
-				zai: { thinking: { type: "disabled" } },
+				ollama: { think: false },
 			}),
 		).toBeUndefined();
 		expect(
@@ -121,7 +124,7 @@ describe("resolvePortableReasoning", () => {
 		).toBe("none");
 		expect(
 			reconcilePortableReasoning("high", {
-				google: { thinkingConfig: { thinkingBudget: 4096 } },
+				"openai-compatible": { reasoningEffort: "low" },
 			}),
 		).toBeUndefined();
 		expect(
@@ -154,7 +157,7 @@ describe("resolvePortableReasoning", () => {
 });
 
 function wire(
-	adapter: "cline" | "openai-compatible" | "anthropic",
+	adapter: "openai-compatible" | "anthropic",
 	reasoningOptions: readonly ModelReasoningOption[] | undefined,
 ) {
 	return {
@@ -168,9 +171,6 @@ function wire(
 describe("resolvePortableReasoning against an advertised effort ladder", () => {
 	const kimiK3: ModelReasoningOption[] = [
 		{ type: "effort", values: ["low", "high", "max"] },
-	];
-	const throughXhigh: ModelReasoningOption[] = [
-		{ type: "effort", values: ["low", "medium", "high", "xhigh"] },
 	];
 
 	it.each([
@@ -187,24 +187,6 @@ describe("resolvePortableReasoning against an advertised effort ladder", () => {
 				wire("openai-compatible", kimiK3),
 			),
 		).toBe(expected);
-	});
-
-	it("snaps for the Cline gateway adapter too", () => {
-		expect(
-			resolvePortableReasoning(
-				{ ...request({ effort: "minimal" }), providerId: "cline" },
-				wire("cline", throughXhigh),
-			),
-		).toBe("low");
-	});
-
-	it("sends a model without max its top advertised level for max", () => {
-		expect(
-			resolvePortableReasoning(
-				{ ...request({ effort: "max" }), providerId: "cline" },
-				wire("cline", throughXhigh),
-			),
-		).toBe("xhigh");
 	});
 
 	it("leaves the level to adapters that map effort per model themselves", () => {

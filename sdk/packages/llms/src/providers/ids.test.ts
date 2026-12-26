@@ -41,15 +41,15 @@ describe("provider-ids", () => {
 		await expect(getProvider("openai-compatible")).resolves.toMatchObject({
 			id: "openai-compatible",
 			name: "OpenAI Compatible",
-			baseUrl: "https://api.openai.com/v1",
-			defaultModelId: "gpt-4o",
+			baseUrl: "http://localhost:8000/v1",
+			defaultModelId: "local-model",
 			client: "openai-compatible",
 		});
 		await expect(
 			getModelsForProvider("openai-compatible"),
 		).resolves.toMatchObject({
-			"gpt-4o": {
-				id: "gpt-4o",
+			"local-model": {
+				id: "local-model",
 				contextWindow: 128_000,
 				maxInputTokens: 128_000,
 			},
