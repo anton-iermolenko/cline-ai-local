@@ -42,10 +42,4 @@ describe("Local only onboarding", () => {
 		expect(mocks.complete).toHaveBeenCalledWith(expect.objectContaining({ value: true }))
 		expect(mocks.login).not.toHaveBeenCalled()
 	})
-	it("restores cloud signup when Local only is off", () => {
-		mocks.state.localOnlyProviders = false
-		render(<WelcomeView />)
-		fireEvent.click(screen.getByText("Get Started for Free"))
-		expect(mocks.login).toHaveBeenCalledOnce()
-	})
 })

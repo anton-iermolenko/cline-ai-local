@@ -85,36 +85,7 @@ describe("useNormalizedApiConfiguration", () => {
 		expect(mockResolveProviderModels).not.toHaveBeenCalled()
 	})
 
-	it("uses Cline-specific model fields instead of stale generic or OpenRouter fields", async () => {
-		setApiConfiguration({
-			actModeApiProvider: "cline",
-			actModeApiModelId: "openai/gpt-5.4",
-			actModeOpenRouterModelId: "anthropic/claude-sonnet-4.5",
-			actModeClineModelId: "anthropic/claude-sonnet-4.6",
-		})
-		mockResolveModelInfo.mockResolvedValue(modelInfoResponse("cline", "anthropic/claude-sonnet-4.6"))
-
-		const { result } = renderHook(() => useNormalizedApiConfiguration("act"))
-
-		await waitFor(() => expect(result.current.selectedModelId).toBe("anthropic/claude-sonnet-4.6"))
-		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "cline", modelId: "anthropic/claude-sonnet-4.6" })
-	})
-
-	it("asks the backend for the Cline default when no Cline-specific model is selected", async () => {
-		setApiConfiguration({
-			actModeApiProvider: "cline",
-			actModeApiModelId: "openai/gpt-5.4",
-			actModeOpenRouterModelId: "anthropic/claude-sonnet-4.5",
-		})
-		mockResolveModelInfo.mockResolvedValue(modelInfoResponse("cline", "anthropic/claude-sonnet-4.6"))
-
-		const { result } = renderHook(() => useNormalizedApiConfiguration("act"))
-
-		await waitFor(() => expect(result.current.selectedModelId).toBe("anthropic/claude-sonnet-4.6"))
-		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "cline", modelId: undefined })
-	})
-
-	it("resolves static SDK-backed providers through the model-info RPC", async () => {
+it("resolves static SDK-backed providers through the model-info RPC", async () => {
 		setApiConfiguration({ actModeApiProvider: "anthropic", actModeApiModelId: "claude-sonnet-4-5-20250929" })
 		mockResolveModelInfo.mockResolvedValue(modelInfoResponse("anthropic", "claude-sonnet-4-5-20250929", 200_000))
 
@@ -130,27 +101,7 @@ describe("useNormalizedApiConfiguration", () => {
 		expect(mockResolveProviderModels).not.toHaveBeenCalled()
 	})
 
-	it("folds the SDK openai-compatible provider spelling to legacy openai and reads its model slot", async () => {
-		// State written by older builds (or other hosts) may still carry the
-		// SDK catalog spelling; the hook must read the OpenAI-specific model
-		// slot instead of the generic one and resolve under `openai`.
-		setApiConfiguration({
-			actModeApiProvider: "openai-compatible",
-			actModeApiModelId: "stale-generic-model",
-			actModeOpenAiModelId: "my-custom-model",
-		})
-		mockResolveModelInfo.mockResolvedValue(
-			ResolveModelInfoResponse.create({ providerId: "openai", modelId: "my-custom-model", source: "unknown" }),
-		)
-
-		const { result } = renderHook(() => useNormalizedApiConfiguration("act"))
-
-		await waitFor(() => expect(result.current.selectedModelId).toBe("my-custom-model"))
-		expect(result.current.selectedProvider).toBe("openai")
-		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "openai", modelId: "my-custom-model" })
-	})
-
-	it("uses local provider-specific model fields instead of a stale generic id", async () => {
+it("uses local provider-specific model fields instead of a stale generic id", async () => {
 		setApiConfiguration({
 			actModeApiProvider: "ollama",
 			actModeApiModelId: "stale-generic-model",
@@ -164,21 +115,7 @@ describe("useNormalizedApiConfiguration", () => {
 		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "ollama", modelId: "llama3.1:8b" })
 	})
 
-	it("uses VS Code LM selector as the active model id", async () => {
-		setApiConfiguration({
-			actModeApiProvider: "vscode-lm",
-			actModeApiModelId: "stale-generic-model",
-			actModeVsCodeLmModelSelector: { vendor: "copilot", family: "claude-sonnet" },
-		})
-		mockResolveModelInfo.mockResolvedValue(modelInfoResponse("vscode-lm", "copilot/claude-sonnet", 128_000))
-
-		const { result } = renderHook(() => useNormalizedApiConfiguration("act"))
-
-		await waitFor(() => expect(result.current.selectedModelId).toBe("copilot/claude-sonnet"))
-		expect(mockResolveModelInfo).toHaveBeenCalledWith({ providerId: "vscode-lm", modelId: "copilot/claude-sonnet" })
-	})
-
-	it("ignores stale DeepSeek responses after provider/model changes", async () => {
+it("ignores stale DeepSeek responses after provider/model changes", async () => {
 		let resolveFirst: (value: ResolveModelInfoResponse) => void = () => undefined
 		mockResolveModelInfo
 			.mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))

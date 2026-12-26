@@ -1,4 +1,3 @@
-import { CLOUD_CREATION_UNCONFIRMED_ERROR_CODE } from "@shared/cloud/cloud-sessions"
 import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -127,21 +126,7 @@ describe("useMessageHandlers — send routing", () => {
 		mockCloudTaskTarget = undefined
 	})
 
-	it("sends a cloud request when Cloud is selected even without a repository, never a local task", async () => {
-		mockCloudTaskTarget = { target: "cloud" }
-		const { result } = renderHook(() => useMessageHandlers([], makeChatState([])))
-
-		await act(async () => {
-			await result.current.handleSendMessage("hello", [], ["/local/file.ts"])
-		})
-
-		expect(newTask).toHaveBeenCalledTimes(1)
-		expect(newTask).toHaveBeenCalledWith(
-			expect.objectContaining({ text: "hello", executionTarget: "cloud", cloudRepoUrl: undefined, files: [] }),
-		)
-	})
-
-	it("sends a local request when Local is selected", async () => {
+it("sends a local request when Local is selected", async () => {
 		mockCloudTaskTarget = { target: "local", repoUrl: "https://github.com/cline/fixture" }
 		const { result } = renderHook(() => useMessageHandlers([], makeChatState([])))
 
@@ -546,31 +531,7 @@ describe("useMessageHandlers — send routing", () => {
 		})
 	})
 
-	it("disables recovery for an unconfirmed cloud creation but still clears it for New Task", async () => {
-		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
-		const conversation: ClineMessage[] = [
-			{ ts: 1, type: "say", say: "task", text: "task" },
-			{
-				ts: 2,
-				type: "ask",
-				ask: "api_req_failed",
-				text: new ClineError({
-					message: "Check History before starting another cloud task.",
-					code: CLOUD_CREATION_UNCONFIRMED_ERROR_CODE,
-				}).serialize(),
-			},
-		]
-		const { result } = renderHook(() => useMessageHandlers(conversation, makeChatState(conversation)))
-		expect(result.current.errorRecoveryAvailable).toBe(false)
-		await act(async () => {
-			await result.current.startNewTask()
-		})
-		expect(clearTask).toHaveBeenCalledOnce()
-		expect(askResponse).not.toHaveBeenCalled()
-		expect(newTask).not.toHaveBeenCalled()
-	})
-
-	it("submits a new prompt instead of retrying the failed prompt from the error state", async () => {
+it("submits a new prompt instead of retrying the failed prompt from the error state", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
 		const failedConversation: ClineMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },

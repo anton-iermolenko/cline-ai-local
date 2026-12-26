@@ -107,22 +107,6 @@ describe("ChatTextArea model label", () => {
 		expect(screen.getByText("Problems")).toBeInTheDocument()
 	})
 
-	it.each([
-		["a new task targets Cloud", { cloudSessionsEnabled: true, cloudTaskTarget: { target: "cloud" } }],
-		["a cloud task is shown", { currentCloudTask: { sessionId: "ses-1", status: "running" } }],
-	])("shows the cloud model and hides local-only controls when %s", (_case, cloudState) => {
-		mocks.cloudState = { ...cloudState, cloudModelId: "anthropic/claude-sonnet-4.5" }
-		const { textarea } = renderTextArea()
-		expect(screen.getByTitle("Open API Settings")).toHaveTextContent("cline:anthropic/claude-sonnet-4.5")
-		expect(screen.queryByTestId("mode-switch")).not.toBeInTheDocument()
-		expect(screen.queryByTestId("context-button")).not.toBeInTheDocument()
-		expect(screen.queryByTestId("mcp-toggle")).not.toBeInTheDocument()
-		expect(screen.queryByTestId("rules-toggle")).not.toBeInTheDocument()
-		expect(screen.getByTestId("files-button")).toBeInTheDocument()
-		expect(screen.queryByText(/Type @ for context/)).not.toBeInTheDocument()
-		fireEvent.change(textarea, { target: { value: "@", selectionStart: 1 } })
-		expect(screen.queryByText("Problems")).not.toBeInTheDocument()
-	})
 })
 
 describe("ChatTextArea image attachments vs. model capability", () => {

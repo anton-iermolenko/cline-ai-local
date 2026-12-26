@@ -973,6 +973,7 @@ function App() {
 	]);
 
 	return (
+		<>
 			<SidebarProvider>
 				<WindowTitleBarProvider
 					contentEnabled={!showOnboarding && view === "chat"}
@@ -1176,6 +1177,7 @@ function App() {
 					open
 				/>
 			) : null}
+		</>
 	);
 }
 
