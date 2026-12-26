@@ -265,9 +265,9 @@ export class E2ETestHelper {
 		// default OpenAI Compatible provider against a local endpoint.
 		const welcome = webview.getByText("Welcome to Klynt")
 		await expect(welcome).toBeVisible()
-		await webview.getByPlaceholder("Enter base URL...").fill("http://127.0.0.1:9/v1")
-		await webview.getByRole("textbox", { name: "OpenAI Compatible API Key" }).fill("test-api-key")
-		await webview.getByPlaceholder("Enter Model ID...").fill("local-model")
+		await webview.locator('input[placeholder="Enter base URL..."]').fill("http://127.0.0.1:9/v1")
+		await webview.locator('input[aria-label="OpenAI Compatible API Key"]').fill("test-api-key")
+		await webview.locator('input[placeholder="Enter Model ID..."]').fill("local-model")
 		const finishButton = webview.getByRole("button", { name: "Finish setup" })
 		await expect(finishButton).toBeEnabled()
 		await finishButton.click()
