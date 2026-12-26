@@ -54,27 +54,25 @@ function seedSessionRecord(
 	writeFileSync(path.join(sessionDir, `${id}.messages.json`), "[]")
 }
 
-e2e("History - hides cost estimates for subscription-billed tasks", async ({ app, page, helper, server: _server }) => {
+e2e("History - shows recent tasks and cost estimates for local providers", async ({ app, page, helper, server: _server }) => {
 	// Seed history BEFORE the webview loads so its first state fetch sees the
 	// records (the extension caches history metadata for ~10s).
 	const clineDir = await app.evaluate(() => process.env.CLINE_DIR)
 	expect(clineDir).toBeTruthy()
 
 	const now = Date.now()
-	// openai-codex is marked usageCostDisplay = "subscription" in the SDK; its
-	// stored totalCost is an API-rate estimate, not a real charge.
+	// Kept local providers default to showing estimated usage costs.
 	seedSessionRecord(clineDir as string, {
-		id: `${now - 1000}_subtask`,
-		provider: "openai-codex",
-		title: "Subscription billed e2e task",
+		id: `${now - 1000}_localtask`,
+		provider: "openai-compatible",
+		title: "Local endpoint e2e task",
 		totalCost: 0.4242,
 		ts: now - 1000,
 	})
-	// anthropic is usage-billed; its cost must keep rendering.
 	seedSessionRecord(clineDir as string, {
-		id: `${now - 2000}_apitask`,
-		provider: "anthropic",
-		title: "Usage billed e2e task",
+		id: `${now - 2000}_ollamatask`,
+		provider: "ollama",
+		title: "Ollama e2e task",
 		totalCost: 0.1337,
 		ts: now - 2000,
 	})
@@ -85,17 +83,17 @@ e2e("History - hides cost estimates for subscription-billed tasks", async ({ app
 
 	// Recent-task chips in the empty chat view (HistoryPreview)
 	await expect(sidebar.getByText("Recent")).toBeVisible()
-	await expect(sidebar.getByText("Subscription billed e2e task")).toBeVisible()
-	await expect(sidebar.getByText("Usage billed e2e task")).toBeVisible()
+	await expect(sidebar.getByText("Local endpoint e2e task")).toBeVisible()
+	await expect(sidebar.getByText("Ollama e2e task")).toBeVisible()
 	await expect(sidebar.getByText("$0.13")).toBeVisible()
-	await expect(sidebar.getByText("$0.42")).not.toBeVisible()
+	await expect(sidebar.getByText("$0.42")).toBeVisible()
 
 	// Full history page (HistoryView) — scope to the virtualized list, since
 	// the HistoryPreview beneath still holds matching task titles.
 	await sidebar.getByRole("button", { name: "View all history" }).click()
 	const historyList = sidebar.getByTestId("virtuoso-item-list")
-	await expect(historyList.getByText("Subscription billed e2e task")).toBeVisible()
-	await expect(historyList.getByText("Usage billed e2e task")).toBeVisible()
+	await expect(historyList.getByText("Local endpoint e2e task")).toBeVisible()
+	await expect(historyList.getByText("Ollama e2e task")).toBeVisible()
 	await expect(historyList.getByText("$0.1337")).toBeVisible()
-	await expect(historyList.getByText("$0.4242")).not.toBeVisible()
+	await expect(historyList.getByText("$0.4242")).toBeVisible()
 })

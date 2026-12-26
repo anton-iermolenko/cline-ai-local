@@ -5,7 +5,7 @@ import * as path from "node:path"
 import { type ElectronApplication, expect, type Frame, type Page, test } from "@playwright/test"
 import { downloadAndUnzipVSCode, SilentReporter } from "@vscode/test-electron"
 import { _electron } from "playwright"
-import { ClineApiServerMock } from "../fixtures/server"
+import { ClineApiServerMock, MOCK_CLINE_API_SERVER_URL } from "../fixtures/server"
 
 interface E2ETestDirectories {
 	workspaceDir: string
@@ -265,7 +265,7 @@ export class E2ETestHelper {
 		// default OpenAI Compatible provider against a local endpoint.
 		const welcome = webview.getByText("Welcome to Klynt")
 		await expect(welcome).toBeVisible()
-		await webview.locator('input[placeholder="Enter base URL..."]').fill("http://127.0.0.1:9/v1")
+		await webview.locator('input[placeholder="Enter base URL..."]').fill(`${MOCK_CLINE_API_SERVER_URL}/v1`)
 		await webview.locator('input[aria-label="OpenAI Compatible API Key"]').fill("test-api-key")
 		await webview.locator('input[placeholder="Enter Model ID..."]').fill("local-model")
 		const finishButton = webview.getByRole("button", { name: "Finish setup" })

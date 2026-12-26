@@ -190,6 +190,7 @@ export class ClineApiServerMock {
 			const authHeader = req.headers.authorization
 			const isAuthRequired =
 				!path.startsWith("/.test/") &&
+				!path.startsWith("/v1/") &&
 				path !== "/health" &&
 				path !== "/api/v1/auth/token" &&
 				path !== "/api/v1/auth/register"
@@ -241,7 +242,7 @@ export class ClineApiServerMock {
 				}
 
 				// API v1 endpoints
-				if (baseRoute === "/api/v1") {
+				if (baseRoute === "/api/v1" || baseRoute === "/v1") {
 					if (endpoint === "/ai/cline/recommended-models" && method === "GET") {
 						return sendJson(E2E_MOCK_CLINE_RECOMMENDED_MODELS)
 					}

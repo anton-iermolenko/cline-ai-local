@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test"
+import { MOCK_CLINE_API_SERVER_URL } from "./fixtures/server"
 import { e2e } from "./utils/helpers"
 
 // R7: fresh state reaches a configured local OpenAI-compatible provider from
@@ -9,7 +10,7 @@ e2e("Onboarding - connects a local provider and reaches chat", async ({ sidebar 
 	await expect(sidebar.getByText(/Cline account|Sign in to Cline|Cline Pass|Cline Credits/i)).toHaveCount(0)
 
 	// Fresh state defaults to OpenAI Compatible; point it at a local endpoint.
-	await sidebar.locator('input[placeholder="Enter base URL..."]').fill("http://127.0.0.1:9/v1")
+	await sidebar.locator('input[placeholder="Enter base URL..."]').fill(`${MOCK_CLINE_API_SERVER_URL}/v1`)
 	await sidebar.locator('input[aria-label="OpenAI Compatible API Key"]').fill("local-test-key")
 	await sidebar.locator('input[placeholder="Enter Model ID..."]').fill("local-model")
 
