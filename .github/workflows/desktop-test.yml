@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   dmg-background:
-    if: github.repository == 'cline/cline' || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' || github.event_name == 'workflow_dispatch'
     environment:
       name: ci-quiet-period
       deployment: false
@@ -68,7 +68,7 @@ jobs:
         run: bun run test:dmg-background
 
   windows-installer:
-    if: github.repository == 'cline/cline' || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'anton-iermolenko/klynt-ai-local' || github.event_name == 'workflow_dispatch'
     environment:
       name: ci-quiet-period
       deployment: false

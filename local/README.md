@@ -20,11 +20,13 @@ The **Klynt GitHub Release** workflow is the normal release packager. After sour
 
 ## Optional workstation packaging
 
-Requirements: Linux, Bun 1.4.2, Node >=22, Python 3 and Git. Inspect the planned identity without building:
+Requirements: Linux, Bun 1.4.2, Node >=22, Python 3 and Git. Inspect and validate the planned identity without building:
 
 ```sh
 python3 local/release.py check
 ```
+
+`check` prints the provenance record plus an `identity` block (Klynt display name, version, repository URL, `aiermolenko.klynt` extension ID, CLI command `klynt`, expected `klynt-ai-local-*`/`klynt-searxng-*` artifact names) and a `packaging` block that verifies the kept workflows, absence of retired upstream workflows/paths, bun-only lockfile policy, and the `protobufjs` 7.6.6 pins. `build` runs the same checks before compiling.
 
 Build from a clean, committed primary `local-main`:
 
@@ -94,6 +96,38 @@ sudo bash local/deploy-wsl.sh
 Deployment checks the source commit and matching fork release in provenance, copies the CLI package into `/opt/klynt-local/releases/`, selects it atomically through `/opt/klynt-local/current`, and installs a launcher with automatic updates disabled. Previous releases are retained. It does not restart active clients or the shared Hub. Activate a new Hub after active work has finished; select the prior release to roll back.
 
 Install the matching VSIX into the intended editor host, keep marketplace updates disabled for this local build, and reload the editor after active work has finished. Model profiles, provider endpoints, notification settings and saved transcripts belong in user state, not source commits.
+
+## Retired upstream packaging (R12)
+
+The Klynt fork is local-only and no longer publishes to npm, the VS Code
+Marketplace, Open VSX, JetBrains or desktop app stores. The following upstream
+publish/test build steps were retired in R12 and are checked absent by
+`python3 local/release.py check`:
+
+- Workflows: `cli-publish.yml`, `sdk-publish.yml`, `desktop-publish.yml`,
+  `ext-jb-test-integration.yml`, `ext-vscode-ab-package.yml`,
+  `ext-vscode-publish*.yml` and the upstream repo janitors (`repo-*.yml`). Kept
+  workflows are `klynt-github-release.yml`, `sdk-test.yml`,
+  `ext-vscode-test.yml`, `ext-vscode-test-e2e.yml` and `desktop-test.yml`; their
+  repository guards point at `anton-iermolenko/klynt-ai-local` and the upstream
+  `cline/cline` guard conditions were removed.
+- Build scripts: VS Code marketplace publish/nightly/report-issue scripts and
+  `README.marketplace.md`, the cloud-session repro script and cloud vitest
+  config (`test:cloud`), CLI `publish:npm` (`publish-npm.ts`), SDK
+  `scripts/release.ts`/`scripts/version.ts` (root `release`/`version` scripts),
+  the Windows CLI signing composite action, the upstream PR coverage/qlty
+  upload scripts and the obsolete `CLINE_ROLLOUT_VARIANT` esbuild define.
+- `apps/vscode-rollout` (upstream A/B extension loader) was removed; no runtime
+  or release path referenced it.
+
+**D9 standalone runtime lockfile decision: bun-only, lockfile dropped.**
+`apps/vscode/standalone/runtime-files/package-lock.json` was removed in R14 and
+is not reintroduced. `apps/vscode/scripts/package-standalone.mjs` resolves the
+standalone runtime from `apps/vscode/standalone/runtime-files/package.json` with
+`bun install` into `dist-standalone`, and `protobufjs` is pinned to `7.6.6` in
+the root overrides and the standalone manifest. Evidence: the standalone build
+and core startup were verified with no npm lockfile present, and `release.py
+check` fails if any `package-lock.json`/`npm-shrinkwrap.json` is tracked.
 
 ## Local improvements
 

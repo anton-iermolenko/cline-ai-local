@@ -5,26 +5,24 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Important:** All bug reports must be reproducible using Claude Sonnet 4.5. Cline uses complex prompts so less capable models may not work as expected.
+        **Important:** All bug reports must be reproducible with a supported local-first Klynt provider. Include your configured endpoint/model.
   - type: dropdown
-    id: cline-surface
+    id: klynt-surface
     attributes:
-      label: Cline Surface
-      description: Which Cline surface are you reporting a bug for?
+      label: Klynt Surface
+      description: Which Klynt surface are you reporting a bug for?
       options:
         - VSCode Extension
-        - JetBrains Plugin
         - CLI
         - Desktop App
-        - Cloud Platform
       default: 0
     validations:
       required: true
   - type: input
-    id: cline-version
+    id: klynt-version
     attributes:
-      label: Cline Version
-      description: What version of Cline are you using? (You can find this at the bottom of the Settings view)
+      label: Klynt Version
+      description: What version of Klynt are you using? (You can find this at the bottom of the Settings view)
       placeholder: 'e.g., 1.2.3'
     validations:
       required: true
@@ -33,7 +31,7 @@ body:
     attributes:
       label: Beta version
       options:
-        - label: I am using a beta version of Cline
+        - label: I am using a pre-release version of Klynt
   - type: textarea
     id: what-happened
     attributes:
@@ -58,7 +56,7 @@ body:
     attributes:
       label: Provider/Model
       description: What provider and model were you using when the issue occurred?
-      placeholder: 'e.g., cline:anthropic/claude-sonnet-4.5, gemini:gemini-2.5-pro-exp-03-25'
+      placeholder: 'e.g., openai-compatible:qwen3-coder, ollama:llama3.2'
     validations:
       required: false
   - type: textarea
@@ -66,13 +64,11 @@ body:
     attributes:
       label: Diagnostics
       description: |
-        Paste the diagnostics for your Cline surface. This captures the build, runtime, and host details we need.
+        Paste the diagnostics for your Klynt surface. This captures the build, runtime, and host details we need.
         - VSCode Extension: open `Help → About` (Windows/Linux) or `Code → About Visual Studio Code` (macOS), then copy the info.
-        - JetBrains Plugin: open `Help → About` (Windows/Linux) or `<IDE name> → About` (macOS), then click `Copy` to grab build, runtime, OS, memory, and cores.
-        - CLI: there is no About dialog. Run `cline --version` and paste the output.
+        - CLI: there is no About dialog. Run `klynt --version` and paste the output.
         - Desktop App: paste the app version from the Settings view.
-        - Cloud Platform: paste your browser name and version, plus the page URL where the issue occurred.
-      placeholder: Paste the copied About info, `cline --version` output, or browser/app details here.
+      placeholder: Paste the copied About info or `klynt --version` output here.
     validations:
       required: false
   - type: textarea

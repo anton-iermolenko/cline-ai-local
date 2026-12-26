@@ -199,13 +199,10 @@ desktop integration notes.
 
 ## Releases & Auto-Updates
 
-Releases are built, signed, notarized, and published by the `desktop-publish`
-GitHub workflow as a single universal macOS DMG — one download that runs
-natively on both Apple Silicon and Intel (macOS picks the matching slice at
-launch, so users never choose an architecture) — plus a Windows x64 NSIS
-installer and Linux x64 and arm64 `.deb` and `.rpm` packages. The step-by-step flow
-(version bumps, changelog, tag, repo secrets) lives in the `publish-desktop`
-skill (`.cline/skills/publish-desktop/SKILL.md`).
+The desktop example is retained for local development only. Klynt does not
+publish desktop app releases: the upstream `desktop-publish` workflow and
+`publish-desktop` skill were retired in R12. Build it locally with the commands
+above; CLI and VS Code releases use [`local/README.md`](../../../local/README.md).
 
 Individual releases are not announced in-app; Settings → About lists the
 bundled release notes. Every so often a one-time "What's new" dialog catches

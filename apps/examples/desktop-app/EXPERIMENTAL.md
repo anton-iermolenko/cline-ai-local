@@ -2,11 +2,9 @@
 
 How experimental desktop features are developed on the `desktop-experimental`
 branch, shipped to users as **Cline Beta**, and graduated into `main`.
-The release mechanics (workflow internals, secrets) live in
-[`.github/workflows/desktop-publish.yml`](../../../.github/workflows/desktop-publish.yml)
-and the `publish-desktop` skill
-([`.cline/skills/publish-desktop/SKILL.md`](../../../.cline/skills/publish-desktop/SKILL.md));
-this doc is the process.
+Klynt does not publish desktop app releases: the upstream `desktop-publish`
+workflow and `publish-desktop` skill were retired in R12, so the publishing
+sections below document the retained upstream process for reference only.
 
 ## What the beta channel is
 

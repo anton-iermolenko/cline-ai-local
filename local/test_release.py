@@ -27,6 +27,46 @@ class ReleaseTests(unittest.TestCase):
             if relative != "assets/branding/klynt-banner.png":
                 self.assertTrue((root / relative).with_suffix(".svg").exists())
 
+    def test_current_tree_release_identity_and_packaging_surface(self):
+        root = Path(__file__).resolve().parent.parent
+        config = release.read_release(root)
+        identity = release.verify_release_identity(root, config)
+        self.assertEqual(identity["displayName"], "Klynt")
+        self.assertEqual(identity["version"], config["version"])
+        self.assertEqual(identity["repository"], "https://github.com/anton-iermolenko/klynt-ai-local")
+        self.assertEqual(identity["extensionId"], "aiermolenko.klynt")
+        self.assertEqual(identity["cliCommand"], "klynt")
+        self.assertEqual(identity["artifacts"]["vsix"], f"klynt-ai-local-{config['version']}.vsix")
+        self.assertEqual(identity["artifacts"]["cliArchiveAmd64"], f"klynt-ai-local-{config['version']}-linux-amd64.tar.gz")
+        surface = release.verify_packaging_surface(root)
+        self.assertEqual(surface["npmLockfiles"], [])
+        self.assertEqual(surface["protobufjsPin"], "7.6.6")
+        for retired in release.RETIRED_WORKFLOWS:
+            self.assertNotIn(retired, surface["workflows"])
+
+    def test_identity_rejects_stale_manifest_metadata(self):
+        root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            for relative in ["local/release.json", "local/package-extension.cjs", release.RELEASE_WORKFLOW,
+                             *release.MANIFESTS.values()]:
+                target = copy / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((root / relative).read_bytes())
+            config = release.read_release(copy)
+            extension_path = copy / release.MANIFESTS["extension"]
+            extension = json.loads(extension_path.read_text())
+            extension["displayName"] = "Cline / AI Local"
+            extension_path.write_text(json.dumps(extension))
+            with self.assertRaisesRegex(ValueError, "displayName"):
+                release.verify_release_identity(copy, config)
+
+    def test_packaging_surface_detects_reintroduced_upstream_lock_and_workflow(self):
+        root = Path(__file__).resolve().parent.parent
+        tracked = release.git(root, "ls-files").splitlines() + ["package-lock.json"]
+        with self.assertRaisesRegex(ValueError, "npm lockfiles"):
+            release.verify_packaging_surface(root, tracked=tracked)
+
     def test_fork_identity_namespaces_real_commands_views_settings_and_conditions(self):
         root = Path(__file__).resolve().parent.parent
         original = json.loads((root / release.MANIFESTS["extension"]).read_text())

@@ -53,8 +53,6 @@
 		"build:platforms:single": "bun script/build.ts --single",
 		"prepack": "bun script/guard-direct-publish.ts",
 		"prepublishOnly": "bun script/guard-direct-publish.ts",
-		"publish:npm": "bun script/publish-npm.ts",
-		"publish:npm:dry": "bun script/publish-npm.ts --dry-run",
 		"dev": "CLINE_BUILD_ENV=development bun --conditions=development ./src/index.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "bun run test:unit",

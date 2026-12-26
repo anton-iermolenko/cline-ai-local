@@ -60,10 +60,6 @@ secrets.json
 tui-traces
 tests/**/cache
 
-# Backup created by scripts/marketplace-readme.mjs while publishing.
-# Should never be committed: only exists if a publish aborts mid-swap.
-.README.github.bak
-
 # Tauri generated code
 apps/*/src-tauri/gen
 apps/*/src-tauri/bin

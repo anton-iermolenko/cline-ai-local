@@ -345,10 +345,9 @@ ownership model settle.
 
 ## Releases
 
-`@cline/ui` is released with the SDK packages and shares their version. The
-`sdk-publish.yml` workflow (or `bun release sdk` locally) publishes it after
-`@cline/sdk`: production releases use the npm `latest` tag and nightly builds
-use `nightly`. See [Publishing](../../CONTRIBUTING.md#publishing).
+`@cline/ui` shares the SDK packages' version line but is not published to npm
+by Klynt. The upstream `sdk-publish.yml` workflow was retired in R12; see
+[Publishing](../../CONTRIBUTING.md#publishing).
 
 Earlier standalone releases used `0.1.0` and `0.2.0-next.N`. The SDK moved to
 `0.2.0` when the UI joined it, so SDK releases continue that version line.

@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.19",
+  "version": "2026.12.20",
   "displayName": "Klynt",
   "repository": "https://github.com/anton-iermolenko/klynt-ai-local",
   "description": "Local-first coding agent for the CLI and VS Code. Bring your own model endpoint — no account required."

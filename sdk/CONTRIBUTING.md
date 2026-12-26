@@ -77,89 +77,15 @@ If you touch hub/bootstrap/session flows, prefer both unit coverage and an end-t
 
 ## Publishing
 
-### SDK Release
+Klynt does not publish the SDK packages or the CLI to npm. The upstream npm
+publish workflows (`sdk-publish.yml`, `cli-publish.yml`) and their helper
+scripts were retired in R12. Releases are built from a clean `local-main`
+checkout by `local/release.py` and published to GitHub Releases; see
+[`local/README.md`](../local/README.md).
 
-The `bun release sdk` script automates the SDK publish flow: versioning, lockfile regeneration, verification, and publishing.
-
-```sh
-bun release sdk              # auto-increment patch version
-bun release sdk 0.1.0        # explicit version
-bun release sdk --tag next   # publish with a custom npm dist-tag
-bun release sdk --dry-run    # preview without side effects
-```
-
-Additional SDK flags: `--skip-tests`, `--skip-git-tags`.
-
-The script checks out `main` (and pulls latest) before starting. If the working tree is dirty it aborts.
-
-The SDK flow runs: tests → version bump → lockfile regeneration → tarball verification → publish (shared → llms → agents → core → sdk → ui) → optional `sdk-v{VERSION}` tag creation.
-
-### CLI Release
-
-The CLI is published through npm. Start releases from `apps/cli` with the `publish-cli` skill. The skill should guide the release prep, then offer the GitHub Actions publish path and the local publish path.
-
-Under the hood, every release starts the same way: prepare one release commit, then choose how to publish it.
-
-Prepare the release commit from the code you want to release:
-
-1. Draft user-facing release notes from the commits since the last `cli-vX.Y.Z` tag.
-2. Choose the release version.
-3. Update `apps/cli/package.json`.
-4. Add the approved notes to `apps/cli/CHANGELOG.md`.
-5. Run the requested checks.
-6. Commit the version and changelog changes.
-
-Then publish that release commit with one of these paths.
-
-Path A: publish from GitHub Actions.
-
-Use this for normal releases. Merge the release commit to `main`, create and push the matching release tag, then run:
-
-```sh
-git tag -a cli-vX.Y.Z -m "CLI vX.Y.Z"
-git push origin refs/tags/cli-vX.Y.Z
-gh workflow run cli-publish.yml -f publish_target=main -f git_tag=cli-vX.Y.Z -f confirm_publish=publish
-```
-
-The workflow checks out the provided `cli-vX.Y.Z` tag, verifies it matches `apps/cli/package.json`, builds the platform packages, publishes to npm with the `latest` dist-tag, creates the GitHub release, and posts to Slack.
-
-Path B: publish locally.
-
-Use this when publishing from an authenticated local machine. Start from a clean checkout at the release commit:
-
-```sh
-gh auth status
-npm whoami
-git tag -a cli-vX.Y.Z -m "CLI vX.Y.Z"
-git push origin refs/tags/cli-vX.Y.Z
-bun release cli
-gh release create cli-vX.Y.Z --verify-tag --title "CLI vX.Y.Z" --notes "Paste the approved release notes here."
-```
-
-The local helper verifies the working tree is clean, verifies `cli-vX.Y.Z` points at `HEAD` locally and on `origin`, runs tests, builds platform packages, and publishes to npm.
-
-Nightly release:
-
-```sh
-gh workflow run cli-publish.yml -f publish_target=nightly
-```
-
-Nightly is manual only (no schedule). It publishes `X.Y.Z-nightly.TIMESTAMP` to npm with the `nightly` dist-tag and skips if there were no commits in the last 24 hours unless forced.
-
-### Manual SDK Publish
-
-If you need fine-grained control over individual steps:
-
-1. `bun run test`
-2. `bun version <version>` — updates all workspace package versions, regenerates models, formats, and builds.
-3. `rm bun.lock && bun install --lockfile-only` — regenerate the lockfile so `bun pm pack` resolves `workspace:*` to the new versions.
-4. `bun scripts/check-publish.ts` — pack tarballs, verify dependency alignment, test isolated install and module resolution.
-5. `npm login` — ensure you're authenticated with the npm registry.
-6. Publish in dependency order:
-   ```sh
-   cd packages/shared && bun publish && cd ../llms && bun publish && cd ../agents && bun publish && cd ../core && bun publish && cd ../ui && bun publish && cd ../../
-   ```
-7. For tagged production releases, create and push a git tag: `git tag -a sdk-v{VERSION} -m "SDK v{VERSION}" && git push origin sdk-v{VERSION}`.
+`bun run check` still runs `sdk/scripts/check-publish.ts` as a package-shape
+check: it packs tarballs and verifies workspace dependency alignment and export
+maps for the workspace packages.
 
 ### Workspace Dependency Rules
 
@@ -184,14 +110,10 @@ Check installed versions in a consuming project:
 bun pm ls @cline/core @cline/agents @cline/llms
 ```
 
-### CI
-
-The CI publish workflow (`.github/workflows/sdk-publish.yml`) follows the same order: build → version → check-publish → publish (shared → llms → agents → core → sdk → ui). It supports `nightly` and `latest` channels and is triggered by manual dispatch only. Every CLI and SDK publish job waits for a reviewer to approve the run in the `PublishNPM` GitHub environment.
-
 ### Root Automation Scope
 
 Root scripts are intentionally narrower than the full workspace:
 
-- Root SDK build/test/version/publish flows target the publishable SDK packages only.
+- Root SDK build/test flows target the publishable SDK packages only.
 - Internal packages can still be built/tested directly, but should not be swept into release automation by accident.
 - If you add a new internal package, keep it out of root publish/version/build sweeps unless you explicitly intend to publish it.

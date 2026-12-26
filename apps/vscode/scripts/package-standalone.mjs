@@ -61,7 +61,7 @@ async function installNodeDependencies() {
 }
 
 /**
- * Downloads prebuilt binaries for each platform for the modules that include binaries. It uses `npx prebuild-install`
+ * Downloads prebuilt binaries for each platform for the modules that include binaries. It uses `bunx prebuild-install`
  * to download the binary.
  *
  * The modules are downloaded to dist-standalone/binaries/{os}-{platform}/.
@@ -102,7 +102,7 @@ async function packageAllBinaryDeps() {
 			// standalone runtime (NOT the bun/build tooling) so the prebuilt native
 			// `.node` binaries load in the Node that runs cline-core.
 			const v = IS_VERBOSE ? "--verbose" : ""
-			const cmd = `npx prebuild-install --platform=${platform} --arch=${arch} --target=${TARGET_NODE_VERSION} ${v}`
+			const cmd = `bunx prebuild-install --platform=${platform} --arch=${arch} --target=${TARGET_NODE_VERSION} ${v}`
 			log_verbose(`${module}: ${cmd}`)
 			execSync(cmd, { cwd: dest, stdio: "inherit" })
 			log_verbose("")

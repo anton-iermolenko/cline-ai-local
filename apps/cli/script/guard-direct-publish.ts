@@ -2,9 +2,8 @@
 
 export const DIRECT_PUBLISH_GUARD_MESSAGE = [
 	"Direct packaging or publishing from apps/cli is disabled.",
-	"The source package points its development bin at src/index.ts, while the npm package is generated under dist/cli.",
-	"Run `bun run build:platforms` first, then `bun run publish:npm:dry` to preview the generated npm packages.",
-	"Use `bun run publish:npm` to publish those generated packages.",
+	"Klynt releases are built by `local/release.py` (see local/README.md), not published from apps/cli.",
+	"Use `bun run build:platforms` only for local native CLI binaries.",
 ].join("\n");
 
 export function shouldAllowDirectPublish(env: NodeJS.ProcessEnv): boolean {

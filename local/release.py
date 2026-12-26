@@ -25,7 +25,51 @@ THIRD_PARTY_NOTICES = "THIRD_PARTY_NOTICES.txt"
 EXTENSION_NAME = "klynt"
 EXTENSION_PUBLISHER = "aiermolenko"
 EXTENSION_ID = f"{EXTENSION_PUBLISHER}.{EXTENSION_NAME}"
+PRODUCT_NAME = "Klynt"
+REPOSITORY = "https://github.com/anton-iermolenko/klynt-ai-local"
 README_IMAGES = ("assets/branding/klynt-banner.png",)
+EXTENSION_PACKAGER = "local/package-extension.cjs"
+RELEASE_WORKFLOW = ".github/workflows/klynt-github-release.yml"
+KEPT_WORKFLOWS = (
+    "desktop-test.yml",
+    "ext-vscode-test-e2e.yml",
+    "ext-vscode-test.yml",
+    "klynt-github-release.yml",
+    "sdk-test.yml",
+)
+RETIRED_WORKFLOWS = (
+    "cli-publish.yml",
+    "desktop-publish.yml",
+    "ext-jb-test-integration.yml",
+    "ext-vscode-ab-package.yml",
+    "ext-vscode-publish-legacy.yml",
+    "ext-vscode-publish-nightly.yml",
+    "ext-vscode-publish-stable.yml",
+    "ext-vscode-publish.yml",
+    "repo-delete-agent-promo-comments.yml",
+    "repo-label-issues.yml",
+    "repo-stale-issues.yml",
+    "repo-strip-agent-badges.yml",
+    "sdk-publish.yml",
+)
+RETIRED_PATHS = (
+    ".github/actions/sign-windows-cli",
+    ".github/scripts/coverage_check",
+    "apps/vscode-rollout",
+    "apps/vscode/scripts/publish-marketplace.mjs",
+    "apps/vscode/scripts/publish-nightly.mjs",
+    "apps/vscode/scripts/report-issue.js",
+    "apps/vscode/scripts/marketplace-readme.mjs",
+    "apps/vscode/scripts/repro-cloud-session.mjs",
+    "apps/vscode/scripts/api-secrets-parser.mjs",
+    "apps/vscode/README.marketplace.md",
+    "apps/vscode/vitest.cloud.config.ts",
+    "apps/cli/script/publish-npm.ts",
+    "sdk/scripts/release.ts",
+    "sdk/scripts/version.ts",
+)
+PINNED_PROTOBUFJS = "7.6.6"
+STANDALONE_MANIFEST = "apps/vscode/standalone/runtime-files/package.json"
 
 
 def run(root, *args, env=None):
@@ -44,6 +88,111 @@ def read_release(root):
         if not isinstance(release[field], str) or not release[field].strip():
             raise ValueError(f"Missing release {field}")
     return release
+
+
+def artifact_names(version):
+    return {
+        "cliArchiveAmd64": f"klynt-ai-local-{version}-linux-amd64.tar.gz",
+        "cliArchiveArm64": f"klynt-ai-local-{version}-linux-arm64.tar.gz",
+        "vsix": f"klynt-ai-local-{version}.vsix",
+        "searxng": f"klynt-searxng-{version}.tar.gz",
+        "checksums": "SHA256SUMS",
+    }
+
+
+def verify_release_identity(root, release):
+    """Verify Klynt release identity in source manifests, packagers and workflow."""
+    version = release["version"]
+    if release.get("displayName") != PRODUCT_NAME:
+        raise ValueError(f"Release displayName must be {PRODUCT_NAME}")
+    if release.get("repository") != REPOSITORY:
+        raise ValueError(f"Release repository must be {REPOSITORY}")
+    if not release.get("description", "").strip():
+        raise ValueError("Missing release description")
+    for name, relative in MANIFESTS.items():
+        manifest = json.loads((root / relative).read_text())
+        if manifest.get("displayName") != release["displayName"]:
+            raise ValueError(f"{relative} displayName does not match local/release.json")
+        description = manifest.get("description", "")
+        if not description.strip() or "Klynt" not in manifest.get("displayName", ""):
+            raise ValueError(f"{relative} description must be Klynt product metadata")
+        for stale in ("Cline / AI Local", "cline-ai-local", "Cline"):
+            if stale in description:
+                raise ValueError(f"{relative} description still contains {stale}")
+        url = manifest.get("repository", {}).get("url", "")
+        if url.removeprefix("git+").removesuffix(".git") != REPOSITORY:
+            raise ValueError(f"{relative} repository.url must be {REPOSITORY}")
+        if manifest.get("homepage") != REPOSITORY:
+            raise ValueError(f"{relative} homepage must be {REPOSITORY}")
+    extension = fork_extension_manifest(json.loads((root / MANIFESTS["extension"]).read_text()), release)
+    verify_extension_identity(extension)
+    if extension["displayName"] != release["displayName"]:
+        raise ValueError("Stamped extension displayName does not match the release")
+    packager = (root / EXTENSION_PACKAGER).read_text()
+    if "klynt-ai-local-${version}.vsix" not in packager or "cline-ai-local" in packager:
+        raise ValueError(f"{EXTENSION_PACKAGER} must package {artifact_names(version)['vsix']}")
+    workflow = (root / RELEASE_WORKFLOW).read_text()
+    repo_slug = REPOSITORY.removeprefix("https://github.com/")
+    for expected in (
+        f"github.repository == '{repo_slug}'",
+        "klynt-ai-local-$VERSION-linux-amd64.tar.gz",
+        "klynt-ai-local-$VERSION.vsix",
+        "klynt-searxng-$VERSION.tar.gz",
+    ):
+        if expected not in workflow:
+            raise ValueError(f"{RELEASE_WORKFLOW} is missing {expected}")
+    return {
+        "displayName": release["displayName"],
+        "version": version,
+        "repository": REPOSITORY,
+        "extensionId": EXTENSION_ID,
+        "extensionPackage": EXTENSION_NAME,
+        "extensionPublisher": EXTENSION_PUBLISHER,
+        "cliCommand": "klynt",
+        "artifacts": artifact_names(version),
+    }
+
+
+def verify_packaging_surface(root, tracked=None):
+    """Verify retired upstream packaging is gone and D9 pins are applied."""
+    if tracked is None:
+        tracked = git(root, "ls-files").splitlines()
+    workflows = sorted(path.name for path in (root / ".github/workflows").glob("*.yml"))
+    problems = []
+    for name in RETIRED_WORKFLOWS:
+        if name in workflows:
+            problems.append(f"retired workflow still present: {name}")
+    for name in KEPT_WORKFLOWS:
+        if name not in workflows:
+            problems.append(f"required workflow missing: {name}")
+    for workflow in (root / ".github/workflows").glob("*.yml"):
+        if "github.repository == 'cline/cline'" in workflow.read_text():
+            problems.append(f"workflow still guards the upstream cline/cline repository: {workflow.name}")
+    for relative in RETIRED_PATHS:
+        if (root / relative).exists():
+            problems.append(f"obsolete packaging path still present: {relative}")
+    npm_locks = [path for path in tracked if path.endswith("package-lock.json") or path.endswith("npm-shrinkwrap.json")]
+    if npm_locks:
+        problems.append("npm lockfiles tracked; D9 requires bun-only workspace resolution: " + ", ".join(npm_locks))
+    if "bun.lock" not in tracked:
+        problems.append("root bun.lock is not tracked")
+    root_overrides = json.loads((root / "package.json").read_text()).get("overrides", {})
+    if root_overrides.get("protobufjs") != PINNED_PROTOBUFJS:
+        problems.append(f"root protobufjs override must be {PINNED_PROTOBUFJS}")
+    standalone = json.loads((root / STANDALONE_MANIFEST).read_text())
+    if standalone.get("overrides", {}).get("protobufjs") != PINNED_PROTOBUFJS:
+        problems.append(f"{STANDALONE_MANIFEST} protobufjs override must be {PINNED_PROTOBUFJS}")
+    if problems:
+        raise ValueError("; ".join(problems))
+    return {
+        "workflows": workflows,
+        "retiredWorkflows": list(RETIRED_WORKFLOWS),
+        "retiredPathsAbsent": list(RETIRED_PATHS),
+        "npmLockfiles": [],
+        "bunLockfile": "bun.lock",
+        "protobufjsPin": PINNED_PROTOBUFJS,
+        "standaloneRuntimeLockfile": "none (bun-only resolution from runtime-files/package.json)",
+    }
 
 
 def resolve_upstream_ref(root):
@@ -236,7 +385,7 @@ def package_release(root, record, package, vsix, arch):
     platform_name = {"x64": "amd64", "arm64": "arm64"}[arch]
     output = root / "dist/klynt-release" / version
     output.mkdir(parents=True, exist_ok=True)
-    cli_name = f"klynt-ai-local-{version}-linux-{platform_name}"
+    cli_name = artifact_names(version)["cliArchiveAmd64" if platform_name == "amd64" else "cliArchiveArm64"].removesuffix(".tar.gz")
     cli_archive = output / (cli_name + ".tar.gz")
     with tarfile.open(cli_archive, "w:gz") as archive:
         for relative in ("bin/klynt", "package.json", "source-provenance.json", THIRD_PARTY_NOTICES):
@@ -254,7 +403,10 @@ def package_release(root, record, package, vsix, arch):
 
 
 def build(root, *, development=False):
+    release = read_release(root)
     record = provenance(root, development=development)
+    verify_release_identity(root, release)
+    verify_packaging_surface(root)
     if development:
         record["developmentBuild"] = True
     if record["sourceBranch"] != "local-main" or git(root, "status", "--porcelain"):
@@ -282,7 +434,7 @@ def build(root, *, development=False):
         write_provenance(root, record, package)
         # Provenance must exist before packaging so the archive includes it.
         run(root, "node", "local/package-extension.cjs")
-        vsix = extension / "dist" / ("klynt-ai-local-" + record["forkVersion"] + ".vsix")
+        vsix = extension / "dist" / artifact_names(record["forkVersion"])["vsix"]
         receipt = verify_artifacts(root, record, package, vsix)
     if git(root, "status", "--porcelain"):
         raise ValueError("Build changed tracked source; review before deployment")
@@ -301,7 +453,11 @@ def main():
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.command == "check":
-            print(json.dumps(provenance(ROOT, development=True), indent=2))
+            release = read_release(ROOT)
+            report = provenance(ROOT, development=True)
+            report["identity"] = verify_release_identity(ROOT, release)
+            report["packaging"] = verify_packaging_surface(ROOT)
+            print(json.dumps(report, indent=2))
         elif args.command == "searxng":
             cli_version = read_release(ROOT)["version"]
             if not args.plugin_version or not re.fullmatch(re.escape(cli_version) + r"\.[1-9]\d*", args.plugin_version):
