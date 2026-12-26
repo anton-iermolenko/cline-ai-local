@@ -312,9 +312,7 @@ export const OpenAICompatibleProvider = ({
 					<div className="mb-2.5">
 						<div className="flex items-center gap-2 mb-1">
 							<span style={{ fontWeight: 500 }}>Base URL</span>
-							{false && (
-								<i className="codicon codicon-lock text-description text-sm" />
-							)}
+							{false && <i className="codicon codicon-lock text-description text-sm" />}
 						</div>
 						<DebouncedTextField
 							disabled={false}
@@ -334,9 +332,7 @@ export const OpenAICompatibleProvider = ({
 						/>
 					</div>
 				</TooltipTrigger>
-				<TooltipContent hidden={true}>
-					This setting is managed by your organization's remote configuration
-				</TooltipContent>
+				<TooltipContent hidden={true}>This setting is managed by your organization's remote configuration</TooltipContent>
 			</Tooltip>
 
 			<ApiKeyField initialValue={savedApiKeyMask} onChange={handleApiKeyChange} providerName="OpenAI Compatible" />
@@ -424,9 +420,7 @@ export const OpenAICompatibleProvider = ({
 								<TooltipTrigger>
 									<div className="flex items-center gap-2">
 										<span style={{ fontWeight: 500 }}>Custom Headers</span>
-										{false && (
-											<i className="codicon codicon-lock text-description text-sm" />
-										)}
+										{false && <i className="codicon codicon-lock text-description text-sm" />}
 									</div>
 								</TooltipTrigger>
 								<TooltipContent hidden={true}>
@@ -501,28 +495,12 @@ export const OpenAICompatibleProvider = ({
 				)
 			})()}
 
-			{false ? (
-				<Tooltip>
-					<TooltipTrigger>
-						<BaseUrlField
-							disabled={true}
-							initialValue={apiConfiguration?.azureApiVersion}
-							label="Set Azure API version"
-							onChange={(value) => handleFieldChange("azureApiVersion", value)}
-							placeholder={`Default: 2024-08-01-preview`}
-							showLockIcon={true}
-						/>
-					</TooltipTrigger>
-					<TooltipContent>This setting is managed by your organization's remote configuration</TooltipContent>
-				</Tooltip>
-			) : (
-				<BaseUrlField
-					initialValue={apiConfiguration?.azureApiVersion}
-					label="Set Azure API version"
-					onChange={(value) => handleFieldChange("azureApiVersion", value)}
-					placeholder={`Default: 2024-08-01-preview`}
-				/>
-			)}
+			<BaseUrlField
+				initialValue={apiConfiguration?.azureApiVersion}
+				label="Set Azure API version"
+				onChange={(value) => handleFieldChange("azureApiVersion", value)}
+				placeholder={`Default: 2024-08-01-preview`}
+			/>
 
 			<VSCodeCheckbox
 				checked={apiConfiguration?.azureIdentity || false}

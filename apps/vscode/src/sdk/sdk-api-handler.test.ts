@@ -1,7 +1,5 @@
-import { CORE_BUILD_VERSION } from "@cline/core"
 import { createHandler } from "@cline/llms"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { version as extensionVersion } from "../../package.json"
 import { buildSdkProviderConfig } from "./sdk-api-handler"
 
 const mocks = vi.hoisted(() => {
@@ -211,7 +209,7 @@ describe("buildSdkProviderConfig", () => {
 		expect(config.timeoutMs).toBe(45000)
 	})
 
-it("does not attach Cline surface headers to other providers, but keeps their stored headers", () => {
+	it("does not attach Cline surface headers to other providers, but keeps their stored headers", () => {
 		mocks.providerSettingsManager.getProviderSettings.mockReturnValue({
 			provider: "anthropic",
 			apiKey: "sk-ant",

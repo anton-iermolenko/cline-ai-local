@@ -1,11 +1,6 @@
 import type { ProviderListing } from "@shared/proto/cline/models"
 import { describe, expect, it } from "vitest"
-import {
-	getFallbackGenericProviderSettings,
-	getGenericProviderSettings,
-	hasCustomProviderSettings,
-	isGenericProviderListing,
-} from "./providerSettingsRegistry"
+import { getGenericProviderSettings, isGenericProviderListing } from "./providerSettingsRegistry"
 
 function listing(overrides: Partial<ProviderListing>): ProviderListing {
 	return {
@@ -18,7 +13,7 @@ function listing(overrides: Partial<ProviderListing>): ProviderListing {
 }
 
 describe("providerSettingsRegistry", () => {
-it("allows future simple SDK providers to use the generic fallback", () => {
+	it("allows future simple SDK providers to use the generic fallback", () => {
 		const futureProvider = listing({
 			allowsCustomModelIds: true,
 			id: "future-simple-provider",
@@ -45,5 +40,4 @@ it("allows future simple SDK providers to use the generic fallback", () => {
 			getGenericProviderSettings("other", listing({ id: "unknown", name: "Unknown", protocol: "openai-chat" })),
 		).toBeUndefined()
 	})
-
 })

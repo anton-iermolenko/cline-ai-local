@@ -2,7 +2,6 @@ import { DEFAULT_AUTO_APPROVAL_SETTINGS } from "@shared/AutoApprovalSettings"
 import { DEFAULT_BROWSER_SETTINGS } from "@shared/BrowserSettings"
 import { DEFAULT_PLATFORM, type ExtensionState } from "@shared/ExtensionMessage"
 import { DEFAULT_MCP_DISPLAY_MODE } from "@shared/McpDisplayMode"
-import type { UserInfo } from "@shared/UserInfo"
 import { EmptyRequest } from "@shared/proto/cline/common"
 import type { OpenRouterCompatibleModelInfo, ProviderModelsResponse } from "@shared/proto/cline/models"
 import { OnboardingModelGroup, type TerminalProfile } from "@shared/proto/cline/state"
@@ -155,7 +154,7 @@ export const ExtensionStateContextProvider: React.FC<{
 		(tab?: McpViewTab) => {
 			setShowSettings(false)
 			setShowHistory(false)
-				setShowWorktrees(false)
+			setShowWorktrees(false)
 			closeMcpView()
 			if (tab) {
 				setMcpTab(tab)
@@ -178,7 +177,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			closeMarketplaceView()
 			setShowHistory(false)
 			closeMcpView()
-				setShowWorktrees(false)
+			setShowWorktrees(false)
 			setSettingsNavigationRequest(targetSection ? createSettingsNavigationRequest(targetSection) : undefined)
 			setSettingsInitialModelTab(undefined)
 			setShowSettings(true)
@@ -191,7 +190,7 @@ export const ExtensionStateContextProvider: React.FC<{
 			closeMarketplaceView()
 			setShowHistory(false)
 			closeMcpView()
-				setShowWorktrees(false)
+			setShowWorktrees(false)
 			setSettingsNavigationRequest(opts.targetSection ? createSettingsNavigationRequest(opts.targetSection) : undefined)
 			setSettingsInitialModelTab(opts.initialModelTab)
 			setShowSettings(true)

@@ -24,13 +24,12 @@ import { formatDisplayUserInput, isLocalHostingProvider } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import type { ChatContent } from "@shared/ChatContent"
 import { mentionRegexGlobal } from "@shared/context-mentions"
-import type { ClineMessage, ExtensionState } from "@shared/ExtensionMessage"
+import type { ExtensionState } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
 import { DeleteAllTaskHistoryCount, type GetTaskHistoryRequest, TaskHistoryArray, TaskResponse } from "@shared/proto/cline/task"
 import type { Settings } from "@shared/storage/state-keys"
 import type { Mode } from "@shared/storage/types"
 import type { ClineCheckpointRestore } from "@shared/WebviewMessage"
-import { ClineEnv } from "@/config"
 import { parseMentions } from "@/core/mentions"
 import { ensureMcpServersDirectoryExists } from "@/core/storage/disk"
 import { StateManager } from "@/core/storage/StateManager"
@@ -42,7 +41,6 @@ import { UrlContentFetcher } from "@/services/browser/UrlContentFetcher"
 import { McpHub } from "@/services/mcp/McpHub"
 import type { ClineExtensionContext } from "@/shared/cline"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
-import { fetch } from "@/shared/net"
 import { ShowMessageRequest, ShowMessageType } from "@/shared/proto/host/window"
 import { Logger } from "@/shared/services/Logger"
 import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
@@ -96,7 +94,7 @@ import { createWorkspaceFileReadExecutor } from "./vscode-file-read-executor"
 import { VscodeSessionHost } from "./vscode-session-host"
 import type { VscodeTerminalExecutionMode } from "./vscode-terminal-execution-mode"
 import { WebviewGrpcBridge } from "./webview-grpc-bridge"
-import { resolveWorkspaceManagerPaths, resolveWorkspaceRootPath } from "./workspace-root"
+import { resolveWorkspaceManagerPaths } from "./workspace-root"
 
 /**
  * Log a stub warning and return undefined.
@@ -161,7 +159,6 @@ interface StartRetry {
 	 */
 	hasConversation: boolean
 }
-
 
 // ---------------------------------------------------------------------------
 // Controller
@@ -595,7 +592,6 @@ export class Controller {
 		// Register the bridge as a session event listener
 		this.onSessionEvent(this.grpcBridge.createListener())
 
-
 		Logger.log("[SdkController] Initialized with SDK adapter layer + gRPC bridge + auth services")
 	}
 
@@ -979,7 +975,6 @@ export class Controller {
 		return modelId && modelId !== "unknown" ? modelId : undefined
 	}
 
-
 	// ---- Task lifecycle ----
 
 	async initTask(
@@ -1100,30 +1095,17 @@ export class Controller {
 			if (askResponse === "yesButtonClicked") {
 				// A Retry click carries no attachments of its own (protobuf decodes the
 				// omitted field as an empty list), so the failed start's attachments stand.
-				await this.initTask(
-					retry.prompt,
-					images?.length ? images : retry.images,
-					files,
-					undefined,
-					undefined,
-				)
+				await this.initTask(retry.prompt, images?.length ? images : retry.images, files, undefined, undefined)
 				return
 			}
 			// A task that failed before it had a session has nothing to
 			// continue, so a prompt typed in the composer starts it again. With
 			// attachments but no text, the original prompt is kept.
 			if (askResponse === "messageResponse" && !retry.hasConversation) {
-				await this.initTask(
-					prompt?.trim() ? prompt : retry.prompt,
-					images,
-					files,
-					undefined,
-					undefined,
-				)
+				await this.initTask(prompt?.trim() ? prompt : retry.prompt, images, files, undefined, undefined)
 				return
 			}
 		}
-
 
 		const turnStateBefore = this.turnStateTracker.get()
 
@@ -1591,7 +1573,6 @@ export class Controller {
 
 	// ---- Auth callbacks ----
 
-
 	// ---- Provider auth callbacks ----
 
 	private persistProviderApiKeyFromState(provider: string): void {
@@ -1605,9 +1586,6 @@ export class Controller {
 
 		this.providerConfigStore.write(providerId, { apiKey })
 	}
-
-
-
 
 	async getTaskHistory(request: GetTaskHistoryRequest): Promise<TaskHistoryArray> {
 		const { favoritesOnly, currentWorkspaceOnly, searchQuery, sortBy } = request
@@ -1636,7 +1614,6 @@ export class Controller {
 			if (favoritesOnly && !isFavorited) {
 				return false
 			}
-
 
 			if (currentWorkspaceOnly && workspacePath) {
 				const sessionWorkspacePath = item.cwd ?? item.workspaceRoot
@@ -1735,7 +1712,6 @@ export class Controller {
 
 		return TaskHistoryArray.create({ tasks: tasks.slice(0, limit), hasMore })
 	}
-
 
 	invalidateTaskHistoryCache(): void {
 		this.taskHistory.invalidateCache()
@@ -1885,7 +1861,7 @@ export class Controller {
 			const snapshotTask = this.task
 			const snapshotSession = this.sessions.getActiveSession()
 			const snapshotEpoch = this.messageTranslatorState.getMinter().epoch
-				const { getStateToPostToWebview: buildBaseState } = await import("@core/controller/state/getStateToPostToWebview")
+			const { getStateToPostToWebview: buildBaseState } = await import("@core/controller/state/getStateToPostToWebview")
 			const state = await buildBaseState({
 				task: snapshotTask,
 				stateManager: this.stateManager,
@@ -1924,7 +1900,7 @@ export class Controller {
 					.getClineMessages()
 					.find((message) => message.type === "say" && message.say === "task" && message.text)
 				if (taskMessage?.text) {
-							mergedTaskHistoryById.set(snapshotTask.taskId, {
+					mergedTaskHistoryById.set(snapshotTask.taskId, {
 						id: snapshotTask.taskId,
 						ts: taskMessage.ts || Date.now(),
 						task: taskMessage.text,

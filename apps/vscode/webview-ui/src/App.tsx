@@ -1,5 +1,3 @@
-import type { Boolean, EmptyRequest } from "@shared/proto/cline/common"
-import { useCallback, useEffect } from "react"
 import ChatView from "./components/chat/ChatView"
 import HistoryView from "./components/history/HistoryView"
 import MarketplaceView from "./components/marketplace/MarketplaceView"
@@ -9,7 +7,6 @@ import SettingsView from "./components/settings/SettingsView"
 import WorktreesView from "./components/worktrees/WorktreesView"
 import { useExtensionState } from "./context/ExtensionStateContext"
 import { Providers } from "./Providers"
-import { UiServiceClient } from "./services/grpc-client"
 
 const AppContent = () => {
 	const {
@@ -47,14 +44,7 @@ const AppContent = () => {
 			{showWorktrees && <WorktreesView onDone={hideWorktrees} />}
 			{/* Do not conditionally load ChatView, it's expensive and there's state we don't want to lose (user input, disableInput, askResponse promise, etc.) */}
 			<ChatView
-				isHidden={
-					showSettings ||
-					showHistory ||
-					showMarketplace ||
-					showMcp ||
-					
-					showWorktrees
-				}
+				isHidden={showSettings || showHistory || showMarketplace || showMcp || showWorktrees}
 				showHistoryView={navigateToHistory}
 			/>
 		</div>

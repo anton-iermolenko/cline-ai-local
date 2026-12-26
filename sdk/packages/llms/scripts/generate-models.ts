@@ -3,8 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ModelInfo } from "@cline/shared";
-import { LOCAL_FIRST_PROVIDER_IDS } from "../../shared/src/llms/local-inference";
+import { LOCAL_FIRST_PROVIDER_IDS, type ModelInfo } from "@cline/shared";
 import type { ModelsDevGeneratedProviderSpec } from "../src/catalog/catalog-live";
 import { loadModelsDevCatalog } from "./models/generate-models-dev";
 

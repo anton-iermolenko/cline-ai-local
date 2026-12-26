@@ -1864,7 +1864,6 @@ const ModelSelector = memo(function ModelSelector({
 			""
 		);
 	}, [
-		autoCorrectModel,
 		lastSelection.lastModelByProvider,
 		model,
 		modelsForProvider,
@@ -1872,7 +1871,6 @@ const ModelSelector = memo(function ModelSelector({
 		pickerModelIds,
 		rememberedLastProvider,
 		resolvedProvider,
-		visibleProviderModels,
 	]);
 	// The picker can intentionally hide catalog models (the offer
 	// is exactly its subscribed/free tiers), but the active model must stay

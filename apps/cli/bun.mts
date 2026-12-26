@@ -104,8 +104,8 @@ if (result.logs.length > 0) {
 // user-facing copy survive the bundled CLI unchanged.
 const bundlePath = join(rootDir, "dist/index.js");
 const bundleSource = readFileSync(bundlePath, "utf8");
-if (/[^\x00-\x7f]/.test(bundleSource)) {
-	const asciiBundle = bundleSource.replace(/[^\x00-\x7f]/gu, (char) => {
+if (new RegExp("[^\\x00-\\x7f]", "u").test(bundleSource)) {
+	const asciiBundle = bundleSource.replace(new RegExp("[^\\x00-\\x7f]", "gu"), (char) => {
 		const codePoint = char.codePointAt(0);
 		if (codePoint === undefined) return char;
 		if (codePoint <= 0xffff) {

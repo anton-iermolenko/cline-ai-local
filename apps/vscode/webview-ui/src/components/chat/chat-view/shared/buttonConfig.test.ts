@@ -1,6 +1,5 @@
 import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { describe, expect, it } from "vitest"
-import { ClineError } from "../../../../../../src/shared/ClineError"
 import {
 	BUTTON_CONFIGS,
 	buttonsForPhase,
@@ -223,7 +222,6 @@ describe("buttonsForPhase (TurnState-driven)", () => {
 		const mistake: ClineMessage = { ts: 8, type: "ask", ask: "mistake_limit_reached", text: "" }
 		expect(buttonsForPhase(ts("error", 8), mistake)).toEqual(BUTTON_CONFIGS.mistake_limit_reached)
 	})
-
 })
 
 describe("getButtonConfigFromState (dispatch + legacy fallback)", () => {

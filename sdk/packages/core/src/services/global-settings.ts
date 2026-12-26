@@ -180,8 +180,7 @@ export const GlobalSettingsSchema = z
 
 export type GlobalSettings = z.infer<typeof GlobalSettingsSchema>;
 
-export interface WriteGlobalSettingsOptions {
-}
+export type WriteGlobalSettingsOptions = Record<string, never>;
 
 function defaultGlobalSettings(): GlobalSettings {
 	return GlobalSettingsSchema.parse({});

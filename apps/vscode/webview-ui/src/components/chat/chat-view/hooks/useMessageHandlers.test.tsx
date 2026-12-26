@@ -1,7 +1,6 @@
 import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ClineError } from "../../../../../../src/shared/ClineError"
 
 // --- Mocks -------------------------------------------------------------------
 // gRPC clients: record which RPC the send path chose.
@@ -126,7 +125,7 @@ describe("useMessageHandlers — send routing", () => {
 		mockCloudTaskTarget = undefined
 	})
 
-it("sends a local request when Local is selected", async () => {
+	it("sends a local request when Local is selected", async () => {
 		mockCloudTaskTarget = { target: "local", repoUrl: "https://github.com/cline/fixture" }
 		const { result } = renderHook(() => useMessageHandlers([], makeChatState([])))
 
@@ -531,7 +530,7 @@ it("sends a local request when Local is selected", async () => {
 		})
 	})
 
-it("submits a new prompt instead of retrying the failed prompt from the error state", async () => {
+	it("submits a new prompt instead of retrying the failed prompt from the error state", async () => {
 		mockTurnState = { phase: "error", anchorTs: 2, seq: 4 }
 		const failedConversation: ClineMessage[] = [
 			{ ts: 1, type: "say", say: "task", text: "task" },

@@ -1,6 +1,5 @@
-import type { AgentEvent, CoreSessionEvent } from "@cline/core"
+import type { CoreSessionEvent } from "@cline/core"
 import type { StateManager } from "@/core/storage/StateManager"
-import { CLINE_RECOMMENDED_MODELS_FALLBACK } from "@/shared/cline/recommended-models"
 import type { ClineApiReqInfo, TurnPhase } from "@/shared/ExtensionMessage"
 import { Logger } from "@/shared/services/Logger"
 import type { MessageTranslatorState, TranslationResult } from "./message-translator"

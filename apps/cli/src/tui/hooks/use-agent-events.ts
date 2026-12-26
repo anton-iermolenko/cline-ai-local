@@ -50,7 +50,6 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 		setPreparedInputTokens,
 		onTurnErrorReported,
 		verbose,
-		modelId,
 	} = deps;
 
 	const reasoningBuffer = useMemo(
@@ -363,7 +362,6 @@ export function useAgentEventHandlers(deps: AgentEventDeps) {
 			addUsageDelta,
 			onTurnErrorReported,
 			verbose,
-			modelId,
 			reasoningBuffer,
 			closeToolEntry,
 			finalizeDanglingCompactionEntry,

@@ -1945,7 +1945,6 @@ function ChatThreadPane({
 			onThreadStarted,
 			pendingAttachments,
 			sendPrompt,
-			sessionId,
 			setPendingAttachments,
 			threadId,
 			workIn,

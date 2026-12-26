@@ -55,7 +55,7 @@ import { isDeniedToolApprovalMistake, isKnownToolApprovalDenial } from "./tool-a
 // Translation result
 // ---------------------------------------------------------------------------
 
-import { ClineError, MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
+import { MODEL_NOT_FOUND_GUIDANCE } from "@shared/ClineError"
 /**
  * Result of translating a single SDK event into ClineMessages.
  * May produce zero or more messages.

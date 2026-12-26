@@ -174,36 +174,32 @@ const HistoryViewItem = ({
 								<div className="flex items-center gap-1 flex-wrap w-full">
 									<div className="flex justify-between items-center w-full gap-1 text-xs">
 										<span className="font-medium text-description">Tokens:</span>
-										{false ? (
-											<span className="text-description">Not available</span>
-										) : (
-											<div className="flex items-center gap-1 text-description text-xs">
-												<span className="flex items-center gap-1 text-description">
-													<ArrowUpIcon className="text-description !size-1" />
-													{formatLargeNumber(item.tokensIn || 0)}
-												</span>
-												<span className="flex items-center gap-1 text-description">
-													<ArrowDownIcon className="text-description !size-1" />
-													{formatLargeNumber(item.tokensOut || 0)}
-												</span>
-												{item.cacheWrites
-													? item.cacheWrites > 0 && (
-															<span className="flex items-center gap-1 text-description">
-																<ArrowRightIcon className="text-description !size-1" />
-																{formatLargeNumber(item.cacheWrites)}
-															</span>
-														)
-													: null}
-												{item.cacheReads
-													? item.cacheReads > 0 && (
-															<span className="flex items-center gap-1 text-description">
-																<ArrowLeftIcon className="text-description !size-1" />
-																{formatLargeNumber(item.cacheReads)}
-															</span>
-														)
-													: null}
-											</div>
-										)}
+										<div className="flex items-center gap-1 text-description text-xs">
+											<span className="flex items-center gap-1 text-description">
+												<ArrowUpIcon className="text-description !size-1" />
+												{formatLargeNumber(item.tokensIn || 0)}
+											</span>
+											<span className="flex items-center gap-1 text-description">
+												<ArrowDownIcon className="text-description !size-1" />
+												{formatLargeNumber(item.tokensOut || 0)}
+											</span>
+											{item.cacheWrites
+												? item.cacheWrites > 0 && (
+														<span className="flex items-center gap-1 text-description">
+															<ArrowRightIcon className="text-description !size-1" />
+															{formatLargeNumber(item.cacheWrites)}
+														</span>
+													)
+												: null}
+											{item.cacheReads
+												? item.cacheReads > 0 && (
+														<span className="flex items-center gap-1 text-description">
+															<ArrowLeftIcon className="text-description !size-1" />
+															{formatLargeNumber(item.cacheReads)}
+														</span>
+													)
+												: null}
+										</div>
 									</div>
 
 									{item.modelId && (
@@ -212,7 +208,6 @@ const HistoryViewItem = ({
 											<span className="text-description">{item.modelId}</span>
 										</div>
 									)}
-
 
 									{!isCloud && (
 										<div className="flex justify-between items-center w-full gap-1 text-xs">

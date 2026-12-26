@@ -1,12 +1,10 @@
 import { createSessionCompactionState, projectSessionCompactionState, type SessionCompactionState } from "@cline/core"
+
 const CLOUD_CREATION_UNCONFIRMED_ERROR_CODE = "cloud_creation_unconfirmed"
-import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
-import { GetTaskHistoryRequest } from "@shared/proto/cline/task"
+
 import { describe, expect, it, vi } from "vitest"
-import { ClineError } from "@shared/ClineError"
 import { Controller as SdkController } from "./SdkController"
 import type { SdkInitialMessages } from "./session-host"
-import { createTaskProxy, type TaskProxy } from "./task-proxy"
 import type { VscodeSessionHost } from "./vscode-session-host"
 import { resolveWorkspaceManagerPaths, resolveWorkspaceRootPath } from "./workspace-root"
 
@@ -427,4 +425,3 @@ describe("resolveWorkspaceManagerPaths", () => {
 		expect(resolveWorkspaceManagerPaths([], "  ")).toEqual([])
 	})
 })
-

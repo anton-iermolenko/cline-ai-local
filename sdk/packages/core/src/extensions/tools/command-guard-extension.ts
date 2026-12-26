@@ -30,8 +30,7 @@ import { normalizeRunCommandsInput } from "./helpers";
 export const PLAN_MODE_COMMAND_GUARD_EXTENSION_NAME =
 	"core.plan-mode-command-guard";
 
-export interface PlanModeCommandGuardOptions {
-}
+export type PlanModeCommandGuardOptions = Record<string, never>;
 
 export function createPlanModeCommandGuardExtension(
 	_options: PlanModeCommandGuardOptions = {},

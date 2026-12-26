@@ -1,11 +1,5 @@
 import { AutoApprovalSettings, DEFAULT_AUTO_APPROVAL_SETTINGS } from "@shared/AutoApprovalSettings"
-import {
-	ApiProvider,
-	DEFAULT_API_PROVIDER,
-	LiteLLMModelInfo,
-	ModelInfo,
-	OpenAiCompatibleModelInfo,
-} from "@shared/api"
+import { ApiProvider, DEFAULT_API_PROVIDER, LiteLLMModelInfo, OpenAiCompatibleModelInfo } from "@shared/api"
 import { BrowserSettings, DEFAULT_BROWSER_SETTINGS } from "@shared/BrowserSettings"
 import { ClineRulesToggles } from "@shared/cline-rules"
 import { HistoryItem } from "@shared/HistoryItem"
@@ -146,7 +140,6 @@ const USER_SETTINGS_FIELDS = {
 	mode: { default: "act" as Mode },
 	backgroundEditEnabled: { default: false as boolean },
 	showFeatureTips: { default: false as boolean },
-
 } satisfies FieldDefinitions
 
 const SETTINGS_FIELDS = { ...API_HANDLER_SETTINGS_FIELDS, ...USER_SETTINGS_FIELDS }

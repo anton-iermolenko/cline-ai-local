@@ -75,11 +75,7 @@ export const GenericProviderSettings = ({
 	}
 
 	const writeConnection = async (patch: Pick<ProviderConfigWritePatch, "apiKey" | "baseUrl">) => {
-		if (
-			providerId === "litellm" &&
-			((patch.baseUrl !== undefined && false) ||
-				(patch.apiKey !== undefined && false))
-		)
+		if (providerId === "litellm" && ((patch.baseUrl !== undefined && false) || (patch.apiKey !== undefined && false)))
 			throw new Error("This LiteLLM connection is managed by your organization")
 		await write(patch)
 		if (isLocalInference) void refresh()
@@ -104,21 +100,16 @@ export const GenericProviderSettings = ({
 
 	return (
 		<div>
-			{providerId === "litellm" && false ? (
-				<p>API key managed by your organization</p>
-			) : (
-				<ApiKeyField
-					initialValue={savedApiKeyMask}
-					onChange={handleApiKeyChange}
-					placeholder="Enter API Key..."
-					providerName={providerName}
-					signupUrl={signupUrl}
-				/>
-			)}
+			<ApiKeyField
+				initialValue={savedApiKeyMask}
+				onChange={handleApiKeyChange}
+				placeholder="Enter API Key..."
+				providerName={providerName}
+				signupUrl={signupUrl}
+			/>
 
 			{baseUrlField && (
 				<BaseUrlField
-					disabled={providerId === "litellm" && false}
 					initialValue={config?.baseUrl}
 					label={baseUrlField.label}
 					onChange={handleBaseUrlChange}

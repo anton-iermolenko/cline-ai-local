@@ -471,7 +471,11 @@ describe("migrateLegacyProviderSettings", () => {
 
 /** Builds a realistic LegacyClineUserInfo JSON string. */
 function makeClineAccountJson(
-	overrides: Partial<LegacyClineUserInfo> & { userId?: string } = {},
+	overrides: Partial<LegacyClineUserInfo> & {
+		userId?: string;
+		provider?: string;
+		startedAt?: number;
+	} = {},
 ): string {
 	return JSON.stringify({
 		idToken: overrides.idToken ?? "id-token-abc",
@@ -488,7 +492,7 @@ function makeClineAccountJson(
 		},
 		provider: overrides.provider ?? "google",
 		startedAt: overrides.startedAt ?? Date.now(),
-	} satisfies LegacyClineUserInfo);
+	});
 }
 
 describe("resolveLegacyClineAuth", () => {

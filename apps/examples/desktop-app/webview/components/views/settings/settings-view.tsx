@@ -387,7 +387,7 @@ export function SettingsView({
 				}
 			});
 		},
-		[persistProviderSettings, providers, setProvidersWithCache],
+		[persistProviderSettings, setProvidersWithCache],
 	);
 
 	const loadProviderModels = useCallback(

@@ -1,6 +1,6 @@
 import { HeroUIProvider } from "@heroui/react"
 import { DEFAULT_AUTO_APPROVAL_SETTINGS } from "@shared/AutoApprovalSettings"
-import type { ApiConfiguration, ModelInfo } from "@shared/api"
+import type { ApiConfiguration } from "@shared/api"
 import type { ClineMessage, ClineSayTool } from "@shared/ExtensionMessage"
 import type { HistoryItem } from "@shared/HistoryItem"
 import type { Meta, StoryObj } from "@storybook/react-vite"
@@ -16,14 +16,7 @@ const MockApp = () => {
 
 	return (
 		<HeroUIProvider>
-			{showWelcome ? (
-				<OnboardingView />
-			) : (
-				<ChatView
-					isHidden={false}
-					showHistoryView={() => {}}
-				/>
-			)}
+			{showWelcome ? <OnboardingView /> : <ChatView isHidden={false} showHistoryView={() => {}} />}
 		</HeroUIProvider>
 	)
 }
@@ -310,9 +303,7 @@ export const EmptyState: Story = {
 }
 
 export const ReturnUser: Story = {
-	decorators: [
-		createStoryDecorator({ clineMessages: [], taskHistory: mockTaskHistory, isNewUser: true }),
-	],
+	decorators: [createStoryDecorator({ clineMessages: [], taskHistory: mockTaskHistory, isNewUser: true })],
 	parameters: {
 		docs: {
 			description: {

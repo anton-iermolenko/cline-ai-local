@@ -330,10 +330,6 @@ async function main(): Promise<void> {
 			const closing = server.beginClose();
 			await Promise.allSettled([closing.transportStopped]);
 			try {
-			} catch (error) {
-				errors.push(error);
-			}
-			try {
 				await closing.closed;
 			} catch (error) {
 				errors.push(error);

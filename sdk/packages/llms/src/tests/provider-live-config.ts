@@ -1,21 +1,6 @@
 
 type ProviderConfig = import("../providers").ProviderConfig;
 
-type StoredProviderSettingsLike = {
-	providers?: Record<
-		string,
-		{
-			settings?: {
-				auth?: {
-					accessToken?: string;
-					accountId?: string;
-				};
-				apiKey?: string;
-			};
-		}
-	>;
-};
-
 function readObject(input: unknown): Record<string, unknown> {
 	return input && typeof input === "object" && !Array.isArray(input)
 		? (input as Record<string, unknown>)
