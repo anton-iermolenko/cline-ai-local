@@ -21,15 +21,14 @@ import {
 	resolveProviderApiKeyFromSettings,
 	type StartSessionResult,
 } from "@cline/core"
-import type { ProviderApiLine, ModelInfo as SdkModelInfo } from "@cline/llms"
+import type { ModelInfo as SdkModelInfo } from "@cline/llms"
 import {
 	getGeneratedModelsForProvider,
 	getModelsForProvider,
-	isProviderApiLine,
 	MODEL_COLLECTIONS_BY_PROVIDER_ID,
 	OLLAMA_DEFAULT_CONTEXT_WINDOW,
 } from "@cline/llms"
-import { buildClineSystemPrompt, isClineProvider } from "@cline/shared"
+import { buildClineSystemPrompt } from "@cline/shared"
 import type { ApiConfiguration } from "@shared/api"
 import { ClineClient } from "@shared/cline"
 import type { HistoryItem } from "@shared/HistoryItem"
@@ -45,7 +44,6 @@ import { HostProvider } from "@/hosts/host-provider"
 import { ExtensionRegistryInfo } from "@/registry"
 import { getDistinctId } from "@/services/logging/distinctId"
 import { fetch, fetchWithoutIdleTimeouts } from "@/shared/net"
-import { type BedrockProviderConfig, buildBedrockProviderConfig } from "./bedrock-config"
 import { buildAgentHooks } from "./hooks-adapter"
 import { readTaskHistory, resolveDataDir } from "./legacy-state-reader"
 import type { ResolvedModelSelection } from "./model-catalog/contracts"
@@ -54,7 +52,6 @@ import { parseProviderId } from "./model-catalog/provider-id"
 import { toSdkProviderId } from "./model-catalog/sdk-provider-id"
 import { createProviderConfigStore, resolveRuntimeModelSelection } from "./model-catalog/store"
 import { getProviderSettingsManager } from "./provider-migration"
-import { buildSapProviderConfig, type SapProviderConfig } from "./sap-config"
 import type { SdkSessionHost } from "./session-host"
 
 // ---------------------------------------------------------------------------
@@ -267,20 +264,6 @@ function resolveProviderReasoningConfig(providerId: string): SessionReasoningCon
 	}
 }
 
-function resolveOcaReasoningConfig(mode: Mode, apiConfig: ApiConfiguration | undefined): SessionReasoningConfig | undefined {
-	const rawEffort = mode === "plan" ? apiConfig?.planModeOcaReasoningEffort : apiConfig?.actModeOcaReasoningEffort
-	const effort = rawEffort?.trim().toLowerCase()
-	if (!effort) {
-		return undefined
-	}
-
-	if (effort === "none") {
-		return { thinking: false }
-	}
-
-	return isReasoningEffort(effort) ? { thinking: true, reasoningEffort: effort } : undefined
-}
-
 function resolveOpenAiCompatibleMaxTokens(config: ApiConfiguration | undefined, mode: Mode): number | undefined {
 	const modelInfo = mode === "plan" ? config?.planModeOpenAiModelInfo : config?.actModeOpenAiModelInfo
 	return positiveFiniteNumber(modelInfo?.maxTokens)
@@ -391,45 +374,12 @@ function resolveCommittedRuntimeModel(
  * This covers all 30+ providers supported by the classic extension.
  */
 const PROVIDER_API_KEY_MAP: Record<string, keyof ApiConfiguration> = {
-	anthropic: "apiKey",
-	openrouter: "openRouterApiKey",
+	"openai-compatible": "openAiApiKey",
 	openai: "openAiApiKey",
-	"openai-native": "openAiNativeApiKey",
-	bedrock: "awsBedrockApiKey",
-	vertex: "geminiApiKey",
-	gemini: "geminiApiKey",
-	deepseek: "deepSeekApiKey",
-	cline: "clineApiKey",
 	ollama: "ollamaApiKey",
-	lmstudio: "apiKey", // LM Studio doesn't need a key but uses the generic field
-	requesty: "requestyApiKey",
-	together: "togetherApiKey",
-	fireworks: "fireworksApiKey",
-	qwen: "qwenApiKey",
-	doubao: "doubaoApiKey",
-	mistral: "mistralApiKey",
+	lmstudio: "apiKey",
 	litellm: "liteLlmApiKey",
-	asksage: "asksageApiKey",
-	xai: "xaiApiKey",
-	moonshot: "moonshotApiKey",
-	zai: "zaiApiKey",
-	huggingface: "huggingFaceApiKey",
-	nebius: "nebiusApiKey",
-	sambanova: "sambanovaApiKey",
-	cerebras: "cerebrasApiKey",
-	groq: "groqApiKey",
-	baseten: "basetenApiKey",
-	"huawei-cloud-maas": "huaweiCloudMaasApiKey",
-	dify: "difyApiKey",
-	minimax: "minimaxApiKey",
-	hicap: "hicapApiKey",
-	aihubmix: "aihubmixApiKey",
-	nousResearch: "nousResearchApiKey",
-	"vercel-ai-gateway": "vercelAiGatewayApiKey",
-	claude_code: "apiKey", // Claude Code uses anthropic key
-	wandb: "wandbApiKey",
-	"qwen-code": "qwenApiKey",
-	oca: "ocaApiKey",
+	"anthropic-compatible": "apiKey",
 }
 
 /**
@@ -437,38 +387,18 @@ const PROVIDER_API_KEY_MAP: Record<string, keyof ApiConfiguration> = {
  * For providers that have dedicated model ID fields per mode.
  */
 const PROVIDER_MODEL_ID_MAP: Record<string, { plan: keyof ApiConfiguration; act: keyof ApiConfiguration }> = {
-	anthropic: { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	openrouter: { plan: "planModeOpenRouterModelId", act: "actModeOpenRouterModelId" },
+	"openai-compatible": { plan: "planModeOpenAiModelId", act: "actModeOpenAiModelId" },
 	openai: { plan: "planModeOpenAiModelId", act: "actModeOpenAiModelId" },
-	"openai-native": { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	"openai-codex": { plan: "planModeApiModelId", act: "actModeApiModelId" },
 	ollama: { plan: "planModeOllamaModelId", act: "actModeOllamaModelId" },
 	lmstudio: { plan: "planModeLmStudioModelId", act: "actModeLmStudioModelId" },
-	gemini: { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	bedrock: { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	vertex: { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	deepseek: { plan: "planModeApiModelId", act: "actModeApiModelId" },
-	cline: { plan: "planModeClineModelId", act: "actModeClineModelId" },
 	litellm: { plan: "planModeLiteLlmModelId", act: "actModeLiteLlmModelId" },
-	requesty: { plan: "planModeRequestyModelId", act: "actModeRequestyModelId" },
-	together: { plan: "planModeTogetherModelId", act: "actModeTogetherModelId" },
-	fireworks: { plan: "planModeFireworksModelId", act: "actModeFireworksModelId" },
-	groq: { plan: "planModeGroqModelId", act: "actModeGroqModelId" },
-	baseten: { plan: "planModeBasetenModelId", act: "actModeBasetenModelId" },
-	huggingface: { plan: "planModeHuggingFaceModelId", act: "actModeHuggingFaceModelId" },
-	"huawei-cloud-maas": { plan: "planModeHuaweiCloudMaasModelId", act: "actModeHuaweiCloudMaasModelId" },
-	oca: { plan: "planModeOcaModelId", act: "actModeOcaModelId" },
-	aihubmix: { plan: "planModeAihubmixModelId", act: "actModeAihubmixModelId" },
-	hicap: { plan: "planModeHicapModelId", act: "actModeHicapModelId" },
-	nousResearch: { plan: "planModeNousResearchModelId", act: "actModeNousResearchModelId" },
-	"vercel-ai-gateway": { plan: "planModeVercelAiGatewayModelId", act: "actModeVercelAiGatewayModelId" },
 }
 
 // ---------------------------------------------------------------------------
 // Provider/model defaults
 // ---------------------------------------------------------------------------
 
-const DEFAULT_PROVIDER_ID = "cline"
+const DEFAULT_PROVIDER_ID = "openai-compatible"
 
 /**
  * Providers whose model list comes from a live local endpoint (Ollama's
@@ -566,26 +496,6 @@ export function resolveApiKey(providerId: string, config: ApiConfiguration): str
  * Uses mode-specific model ID fields when available, falls back to generic fields.
  */
 export function resolveModelId(providerId: string, mode: Mode, config: ApiConfiguration): string | undefined {
-	// VS Code LM has no plain model-id field: the selected model is stored as a
-	// structured LanguageModelChatSelector ({vendor, family, ...}) in
-	// plan/actModeVsCodeLmModelSelector. The SDK ProviderConfig only carries a
-	// string modelId, so we stringify the selector to "vendor/family[/version/id]"
-	// and the VS Code LM handler parses it back. See sdk/vscode-lm/vscode-lm-handler.ts.
-	if (providerId === "vscode-lm") {
-		const selector = mode === "plan" ? config.planModeVsCodeLmModelSelector : config.actModeVsCodeLmModelSelector
-		return selector ? stringifyVsCodeLmModelSelector(selector) || undefined : undefined
-	}
-
-	if (providerId === "sapaicore") {
-		const genericField = mode === "plan" ? "planModeApiModelId" : "actModeApiModelId"
-		const legacyField = mode === "plan" ? "planModeSapAiCoreModelId" : "actModeSapAiCoreModelId"
-		return (
-			(config[genericField] as string | undefined)?.trim() ||
-			(config[legacyField] as string | undefined)?.trim() ||
-			undefined
-		)
-	}
-
 	// Check provider-specific mode model ID fields.
 	// If the provider has a dedicated field, do not fall back to generic
 	// *ModeApiModelId. Those generic slots may contain a stale model from a
@@ -643,27 +553,6 @@ export function normalizeSdkBaseUrl(providerId: string, baseUrl: unknown): strin
 	}
 
 	return trimmed
-}
-
-export function resolveVertexProviderConfig(config: ApiConfiguration): Pick<ProviderSettings, "gcp" | "region"> {
-	let providerSettingsProjectId: string | undefined
-	let providerSettingsRegion: string | undefined
-	try {
-		const settings = getProviderSettingsManager().getProviderSettings("vertex")
-		providerSettingsProjectId = settings?.gcp?.projectId?.trim() || undefined
-		providerSettingsRegion = settings?.gcp?.region?.trim() || settings?.region?.trim() || undefined
-	} catch {
-		Logger.warn("[SessionFactory] Failed to read Vertex settings from providers.json")
-	}
-
-	const region = (providerSettingsRegion ?? config.vertexRegion?.trim()) || undefined
-	return {
-		region,
-		gcp: {
-			projectId: (providerSettingsProjectId ?? config.vertexProjectId?.trim()) || undefined,
-			region,
-		},
-	}
 }
 
 /**
@@ -815,21 +704,11 @@ export function resolveProviderFetch(sdkProviderId: string, baseUrl: string | un
 
 export function resolveBaseUrl(providerId: string, config: ApiConfiguration): string | undefined {
 	const baseUrlMap: Record<string, keyof ApiConfiguration> = {
-		anthropic: "anthropicBaseUrl",
 		openai: "openAiBaseUrl",
-		// The OpenAI Compatible provider may be stored under its SDK spelling
-		// (settings written through the SDK settings store) instead of the
-		// extension's legacy "openai" id; both use the same legacy state field.
 		"openai-compatible": "openAiBaseUrl",
 		ollama: "ollamaBaseUrl",
 		lmstudio: "lmStudioBaseUrl",
-		gemini: "geminiBaseUrl",
-		requesty: "requestyBaseUrl",
 		litellm: "liteLlmBaseUrl",
-		asksage: "asksageApiUrl",
-		oca: "ocaBaseUrl",
-		aihubmix: "aihubmixBaseUrl",
-		dify: "difyBaseUrl",
 	}
 
 	const field = baseUrlMap[providerId]
@@ -874,43 +753,7 @@ export function resolveBaseUrl(providerId: string, config: ApiConfiguration): st
  * The SDK gateway maps the line to the provider's regional base URL when no
  * explicit base URL is configured.
  */
-export function resolveApiLine(providerId: string, config: ApiConfiguration): ProviderApiLine | undefined {
-	const apiLineMap: Record<string, keyof ApiConfiguration> = {
-		qwen: "qwenApiLine",
-		moonshot: "moonshotApiLine",
-		zai: "zaiApiLine",
-		minimax: "minimaxApiLine",
-	}
-	const sharedApiLineMap: Record<string, keyof ApiConfiguration> = {
-		"qwen-code": "qwenApiLine",
-		"zai-coding-plan": "zaiApiLine",
-	}
-
-	const field = apiLineMap[providerId]
-	if (field) {
-		const fromState = config[field]
-		if (isProviderApiLine(fromState)) {
-			return fromState
-		}
-	}
-
-	try {
-		const settingsApiLine = getProviderSettingsManager().getProviderSettings(providerSettingsProviderId(providerId))?.apiLine
-		if (isProviderApiLine(settingsApiLine)) {
-			return settingsApiLine
-		}
-	} catch {
-		Logger.warn(`[SessionFactory] Failed to read ${providerId} API line from providers.json`)
-	}
-
-	const sharedField = sharedApiLineMap[providerId]
-	if (sharedField) {
-		const fromSharedState = config[sharedField]
-		if (isProviderApiLine(fromSharedState)) {
-			return fromSharedState
-		}
-	}
-
+export function resolveApiLine(_providerId: string, _config: ApiConfiguration): undefined {
 	return undefined
 }
 
@@ -942,14 +785,7 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	let modelId: string | undefined
 	let apiKey: string | undefined
 	let baseUrl: string | undefined
-	let apiLine: ProviderApiLine | undefined
 	let apiConfig: ApiConfiguration | undefined
-	// Cloud-provider structured options. The core runtime reads these from
-	// CoreSessionConfig.providerConfig; without them the SDK gateway never receives
-	// region/project/auth fields for inference calls.
-	let bedrockProviderConfig: BedrockProviderConfig | undefined
-	let vertexProviderConfig: Pick<ProviderSettings, "gcp" | "region"> | undefined
-	let sapProviderConfig: SapProviderConfig | undefined
 	let ollamaProviderConfig: ReturnType<typeof resolveOllamaProviderConfig> | undefined
 	let azureProviderConfig: Pick<ProviderSettings, "azure"> | undefined
 
@@ -975,27 +811,6 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 
 			// Resolve base URL
 			baseUrl = resolveBaseUrl(providerId, apiConfig)
-
-			// Resolve the regional API line (Qwen/Moonshot/Z AI/MiniMax). The
-			// SDK gateway routes to the line's regional endpoint when no
-			// explicit base URL is set.
-			apiLine = resolveApiLine(providerId, apiConfig)
-
-			// Resolve Bedrock region + AWS authentication options from the legacy
-			// ApiConfiguration (StateManager is the VSCode source of truth, not
-			// providers.json).
-			if (providerId === "bedrock") {
-				bedrockProviderConfig = buildBedrockProviderConfig(apiConfig, mode)
-			}
-
-			if (providerId === "vertex") {
-				vertexProviderConfig = resolveVertexProviderConfig(apiConfig)
-			}
-
-			if (providerId === "sapaicore") {
-				sapProviderConfig = buildSapProviderConfig(apiConfig, mode)
-				baseUrl = sapProviderConfig.baseUrl
-			}
 
 			if (providerId === "ollama") {
 				ollamaProviderConfig = resolveOllamaProviderConfig(apiConfig, modelId)
@@ -1032,7 +847,6 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 				modelId = lastUsed.model
 				apiKey = lastUsed.apiKey
 				baseUrl = lastUsed.baseUrl
-				apiLine = isProviderApiLine(lastUsed.apiLine) ? lastUsed.apiLine : undefined
 				Logger.log(`[SessionFactory] Using SDK provider fallback: ${providerId}/${modelId}`)
 			}
 		} catch (error) {
@@ -1068,21 +882,9 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		positiveFiniteNumber(overriddenMaxTokens) ??
 		(providerId === "openai" ? resolveOpenAiCompatibleMaxTokens(apiConfig, mode) : undefined)
 	const temperature = nonNegativeFiniteNumber(committedRuntimeModel?.overrides?.temperature)
-	const reasoningConfig =
-		providerId === "oca"
-			? (resolveOcaReasoningConfig(mode, apiConfig) ?? resolveProviderReasoningConfig(providerId))
-			: resolveProviderReasoningConfig(providerId)
+	const reasoningConfig = resolveProviderReasoningConfig(providerId)
 
-	// Include rich workspace metadata so Cline API observability can extract
-	// git remotes and the latest commit hash from the system message.
-	let workspaceMetadata: string | undefined
-	if (isClineProvider(providerId)) {
-		try {
-			workspaceMetadata = await buildWorkspaceMetadata(workspaceRoot)
-		} catch (error) {
-			Logger.warn("[SessionFactory] Failed to build workspace metadata:", error)
-		}
-	}
+	const workspaceMetadata: string | undefined = undefined
 
 	let systemPrompt = ""
 	try {
@@ -1165,12 +967,9 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 	const nativeSettings = nativeProviderConfig
 		? getProviderSettingsManager(resolveDataDir()).getLocalModelSettings(sdkProviderId, modelId)
 		: undefined
-	const cloudProviderConfig =
-		nativeProviderConfig ?? bedrockProviderConfig ?? vertexProviderConfig ?? sapProviderConfig ?? ollamaProviderConfig
-	// Spread the cloud config first so the explicit fields below — notably the
-	// proxy/CA-aware fetch — can never be clobbered if those types gain matching keys.
+	const localProviderConfig = nativeProviderConfig ?? ollamaProviderConfig
 	const providerConfig = {
-		...(cloudProviderConfig ?? {}),
+		...(localProviderConfig ?? {}),
 		// Only spread when defined: an explicit `azure: undefined` key would
 		// clobber the providers.json azure block core merges in downstream
 		// (buildProviderConfig spreads this session config over stored settings).
@@ -1179,7 +978,6 @@ export async function buildSessionConfig(input: SessionConfigInput): Promise<Cor
 		modelId,
 		...(apiKey ? { apiKey } : {}),
 		...(baseUrl !== undefined ? { baseUrl } : {}),
-		...(apiLine !== undefined ? { apiLine } : {}),
 		...(knownModels && Object.keys(knownModels).length > 0 ? { knownModels } : {}),
 		// Mirror the user's Max Output Tokens for consumers that build handlers
 		// straight from providerConfig — notably the compaction summarizer, which

@@ -1,6 +1,6 @@
 import { OpenAiModelsRequest } from "@shared/proto/cline/models"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { refreshOpenAiModels } from "../refreshOpenAiModels"
+import { refreshOpenAiCompatibleModels } from "../refreshOpenAiCompatibleModels"
 
 const mocks = vi.hoisted(() => ({
 	axiosGet: vi.fn(),
@@ -30,10 +30,10 @@ function makeController() {
 		getProviderConfigStore: () => ({
 			read: mocks.readProviderConfig,
 		}),
-	} as unknown as Parameters<typeof refreshOpenAiModels>[0]
+	} as unknown as Parameters<typeof refreshOpenAiCompatibleModels>[0]
 }
 
-describe("refreshOpenAiModels", () => {
+describe("refreshOpenAiCompatibleModels", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
 		mocks.axiosGet.mockResolvedValue({
@@ -50,7 +50,10 @@ describe("refreshOpenAiModels", () => {
 			headers: { "x-custom": "yes" },
 		})
 
-		const response = await refreshOpenAiModels(makeController(), OpenAiModelsRequest.create({ providerId: "openai" }))
+		const response = await refreshOpenAiCompatibleModels(
+			makeController(),
+			OpenAiModelsRequest.create({ providerId: "openai-compatible" }),
+		)
 
 		expect(response.values).toEqual(["model-alpha", "model-beta"])
 		expect(mocks.axiosGet).toHaveBeenCalledWith(
@@ -67,7 +70,7 @@ describe("refreshOpenAiModels", () => {
 	it("strips trailing slashes from the base URL before appending /models", async () => {
 		mocks.readProviderConfig.mockReturnValue({ baseUrl: "http://localhost:1234/v1/" })
 
-		await refreshOpenAiModels(makeController(), OpenAiModelsRequest.create({ providerId: "openai" }))
+		await refreshOpenAiCompatibleModels(makeController(), OpenAiModelsRequest.create({ providerId: "openai-compatible" }))
 
 		expect(mocks.axiosGet).toHaveBeenCalledWith("http://localhost:1234/v1/models", expect.anything())
 	})
@@ -75,7 +78,10 @@ describe("refreshOpenAiModels", () => {
 	it("returns an empty list when no base URL is configured", async () => {
 		mocks.readProviderConfig.mockReturnValue({})
 
-		const response = await refreshOpenAiModels(makeController(), OpenAiModelsRequest.create({ providerId: "openai" }))
+		const response = await refreshOpenAiCompatibleModels(
+			makeController(),
+			OpenAiModelsRequest.create({ providerId: "openai-compatible" }),
+		)
 
 		expect(response.values).toEqual([])
 		expect(mocks.axiosGet).not.toHaveBeenCalled()
@@ -85,7 +91,10 @@ describe("refreshOpenAiModels", () => {
 		mocks.readProviderConfig.mockReturnValue({ baseUrl: "http://localhost:1234/v1" })
 		mocks.axiosGet.mockRejectedValue(new Error("boom"))
 
-		const response = await refreshOpenAiModels(makeController(), OpenAiModelsRequest.create({ providerId: "openai" }))
+		const response = await refreshOpenAiCompatibleModels(
+			makeController(),
+			OpenAiModelsRequest.create({ providerId: "openai-compatible" }),
+		)
 
 		expect(response.values).toEqual([])
 	})

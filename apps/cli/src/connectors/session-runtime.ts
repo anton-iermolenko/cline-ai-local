@@ -12,8 +12,9 @@ import {
 	ensureOAuthProviderApiKey,
 	getPersistedProviderApiKey,
 	isOAuthProvider,
-	normalizeProviderId,
 } from "../commands/auth";
+import { resolveCliProvider } from "../utils/provider-auth";
+import { writeWarn } from "../utils/output";
 import type { CliLoggerAdapter } from "../logging/adapter";
 import { resolveSystemPrompt } from "../runtime/prompt";
 import { resolveWorkspaceRoot } from "../utils/helpers";
@@ -63,13 +64,18 @@ export async function buildConnectorStartRequest(input: {
 	const providerSettingsManager = new ProviderSettingsManager();
 	const lastUsedProviderSettings =
 		providerSettingsManager.getLastUsedProviderSettings();
-	const provider = normalizeProviderId(
-		input.options.provider?.trim() ||
-			lastUsedProviderSettings?.provider ||
-			"cline",
+	const resolvedProvider = resolveCliProvider(
+		input.options.provider?.trim() || lastUsedProviderSettings?.provider,
 	);
-	let selectedProviderSettings =
-		providerSettingsManager.getProviderSettings(provider);
+	const provider = resolvedProvider.provider;
+	if (resolvedProvider.removedProvider) {
+		writeWarn(
+			`provider "${resolvedProvider.removedProvider}" is no longer available; ignoring its saved configuration.`,
+		);
+	}
+	let selectedProviderSettings = resolvedProvider.removedProvider
+		? undefined
+		: providerSettingsManager.getProviderSettings(provider);
 	const persistedApiKey = getPersistedProviderApiKey(
 		provider,
 		selectedProviderSettings,

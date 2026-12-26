@@ -4,7 +4,8 @@ import { writeFileSync } from "node:fs"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react-swc"
 import { resolve } from "path"
-import { defineConfig, loadEnv, type Plugin, ViteDevServer } from "vite"
+import { loadEnv, type Plugin, ViteDevServer } from "vite"
+import { defineConfig } from "vitest/config"
 import { recordBundleInputs } from "../../../scripts/third-party-notices/vite"
 
 // Custom plugin to write the server port to a file
@@ -105,16 +106,6 @@ export default defineConfig({
 				entryFileNames: `assets/[name].js`,
 				chunkFileNames: `assets/[name].js`,
 				assetFileNames: `assets/[name].[ext]`,
-				// Disable compact output for dev build
-				compact: !isDevBuild,
-				// Add generous formatting for dev build
-				...(isDevBuild && {
-					generatedCode: {
-						constBindings: false,
-						objectShorthand: false,
-						arrowFunctions: false,
-					},
-				}),
 			},
 		},
 		chunkSizeWarningLimit: 100000,
@@ -159,4 +150,4 @@ export default defineConfig({
 			"@utils": resolve(__dirname, "./src/utils"),
 		},
 	},
-} as any)
+})

@@ -8,14 +8,16 @@ import { Logger } from "@/shared/services/Logger"
 import { Controller } from ".."
 
 /**
- * Fetches available models from the OpenAI API
+ * Fetches available models from a configured OpenAI-compatible endpoint
  * @param controller The controller instance
  * @param request Request containing the base URL and API key
  * @returns Array of model names
  */
-export async function refreshOpenAiModels(controller: Controller, request: OpenAiModelsRequest): Promise<StringArray> {
+export async function refreshOpenAiCompatibleModels(controller: Controller, request: OpenAiModelsRequest): Promise<StringArray> {
 	try {
-		const providerConfig = controller.getProviderConfigStore().read(parseProviderId(request.providerId || "openai"))
+		const providerConfig = controller
+			.getProviderConfigStore()
+			.read(parseProviderId(request.providerId || "openai-compatible"))
 		// Trailing slashes would produce "<baseUrl>//models", which many
 		// servers reject even though chat completions still work (the AI SDK
 		// normalizes the base URL for those).

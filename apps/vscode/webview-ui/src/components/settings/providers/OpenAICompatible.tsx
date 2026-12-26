@@ -1,5 +1,5 @@
 import { TooltipContent, TooltipTrigger } from "@radix-ui/react-tooltip"
-import { azureOpenAiDefaultApiVersion, type OpenAiCompatibleModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
+import { type OpenAiCompatibleModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
 import { OpenAiModelsRequest } from "@shared/proto/cline/models"
 import { fromProtobufModelInfo } from "@shared/proto-conversions/models/typeConversion"
 import type { Mode } from "@shared/storage/types"
@@ -213,7 +213,7 @@ export const OpenAICompatibleProvider = ({
 		}
 	}, [])
 
-	const refreshOpenAiModels = useCallback(
+	const refreshOpenAiCompatibleModels = useCallback(
 		async (baseUrl?: string, apiKey?: string) => {
 			const trimmedBaseUrl = baseUrl?.trim()
 			const requestId = openAiModelsRequestRef.current + 1
@@ -233,7 +233,7 @@ export const OpenAICompatibleProvider = ({
 				// providerId lets the host back the request with this provider's
 				// stored API key and headers — the webview only sees a masked key
 				// for custom providers, so it can't send the credential itself.
-				const response = await ModelsServiceClient.refreshOpenAiModels(
+				const response = await ModelsServiceClient.refreshOpenAiCompatibleModels(
 					OpenAiModelsRequest.create({
 						providerId,
 						baseUrl: trimmedBaseUrl,
@@ -266,15 +266,15 @@ export const OpenAICompatibleProvider = ({
 			}
 
 			debounceTimerRef.current = setTimeout(() => {
-				void refreshOpenAiModels(baseUrl, apiKey)
+				void refreshOpenAiCompatibleModels(baseUrl, apiKey)
 			}, 500)
 		},
-		[refreshOpenAiModels],
+		[refreshOpenAiCompatibleModels],
 	)
 
 	useEffect(() => {
-		void refreshOpenAiModels(config?.baseUrl, latestOpenAiApiKeyRef.current)
-	}, [config?.baseUrl, refreshOpenAiModels])
+		void refreshOpenAiCompatibleModels(config?.baseUrl, latestOpenAiApiKeyRef.current)
+	}, [config?.baseUrl, refreshOpenAiCompatibleModels])
 
 	const handleOpenAiModelSelection = useCallback(
 		(modelId: string) => {
@@ -509,7 +509,7 @@ export const OpenAICompatibleProvider = ({
 							initialValue={apiConfiguration?.azureApiVersion}
 							label="Set Azure API version"
 							onChange={(value) => handleFieldChange("azureApiVersion", value)}
-							placeholder={`Default: ${azureOpenAiDefaultApiVersion}`}
+							placeholder={`Default: 2024-08-01-preview`}
 							showLockIcon={true}
 						/>
 					</TooltipTrigger>
@@ -520,7 +520,7 @@ export const OpenAICompatibleProvider = ({
 					initialValue={apiConfiguration?.azureApiVersion}
 					label="Set Azure API version"
 					onChange={(value) => handleFieldChange("azureApiVersion", value)}
-					placeholder={`Default: ${azureOpenAiDefaultApiVersion}`}
+					placeholder={`Default: 2024-08-01-preview`}
 				/>
 			)}
 

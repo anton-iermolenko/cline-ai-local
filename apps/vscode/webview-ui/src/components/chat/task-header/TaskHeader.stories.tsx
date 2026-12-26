@@ -83,7 +83,7 @@ export const Collapsed: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: false,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -113,7 +113,7 @@ export const Expanded: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -147,7 +147,7 @@ export const WithImages: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -181,7 +181,7 @@ export const WithFiles: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -213,7 +213,7 @@ export const LongTaskText: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -244,7 +244,7 @@ export const HighTokenUsage: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 				actModeOpenRouterModelInfo: {
 					contextWindow: 200000,
@@ -306,7 +306,7 @@ export const LocalEnvironment: Story = {
 			expandTaskHeader: true,
 			environment: Environment.local,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -335,7 +335,7 @@ export const StagingEnvironment: Story = {
 			expandTaskHeader: true,
 			environment: Environment.staging,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -364,7 +364,7 @@ export const ProductionEnvironment: Story = {
 			expandTaskHeader: true,
 			environment: Environment.production,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: createMessages(),
@@ -392,7 +392,7 @@ export const MinimalTask: Story = {
 		createStorybookDecorator({
 			expandTaskHeader: true,
 			apiConfiguration: {
-				actModeApiProvider: "anthropic",
+				actModeApiProvider: "openai-compatible",
 				actModeApiModelId: "claude-3-5-sonnet-20241022",
 			},
 			clineMessages: [

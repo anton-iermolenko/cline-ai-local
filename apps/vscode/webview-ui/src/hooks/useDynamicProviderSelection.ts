@@ -1,4 +1,4 @@
-import { type ApiConfiguration, type ModelInfo, openAiModelInfoSafeDefaults, openRouterDefaultModelInfo } from "@shared/api"
+import { type ApiConfiguration, type ModelInfo, openAiModelInfoSafeDefaults } from "@shared/api"
 import type { Mode } from "@shared/storage/types"
 import { useMemo } from "react"
 import { getModeSpecificFields } from "@/components/settings/utils/providerUtils"
@@ -30,11 +30,7 @@ export interface DynamicProviderSelection {
 	hideUsageCost: boolean
 }
 
-const FALLBACK_INFO_BY_PROVIDER: Partial<Record<string, ModelInfo>> = {
-	openrouter: openRouterDefaultModelInfo,
-	cline: openRouterDefaultModelInfo,
-	"vercel-ai-gateway": openRouterDefaultModelInfo,
-}
+const FALLBACK_INFO_BY_PROVIDER: Partial<Record<string, ModelInfo>> = {}
 
 function readFields(apiConfiguration: ApiConfiguration | undefined, mode: Mode) {
 	return getModeSpecificFields(apiConfiguration, mode)
@@ -57,54 +53,15 @@ export function useDynamicProviderSelection(
 		})
 
 		switch (providerId) {
-			case "openrouter":
-				return resolve(fields.openRouterModelId, fields.openRouterModelInfo)
-			case "cline":
-				return resolve(fields.clineModelId, fields.clineModelInfo)
-			case "vercel-ai-gateway":
-				return resolve(fields.vercelAiGatewayModelId, fields.vercelAiGatewayModelInfo)
 			case "openai":
+			case "openai-compatible":
 				return resolve(fields.openAiModelId, fields.openAiModelInfo)
-			case "requesty":
-				return resolve(fields.requestyModelId, fields.requestyModelInfo)
 			case "litellm":
 				return resolve(fields.liteLlmModelId, fields.liteLlmModelInfo)
-			case "groq":
-				return resolve(fields.groqModelId, fields.groqModelInfo)
-			case "baseten":
-				return resolve(fields.basetenModelId, fields.basetenModelInfo)
-			case "huggingface":
-				return resolve(fields.huggingFaceModelId, fields.huggingFaceModelInfo)
-			case "aihubmix":
-				return resolve(fields.aihubmixModelId, fields.aihubmixModelInfo)
-			case "oca":
-				return resolve(fields.ocaModelId, fields.ocaModelInfo)
-			case "huawei-cloud-maas":
-				return resolve(fields.huaweiCloudMaasModelId, fields.huaweiCloudMaasModelInfo)
-			case "hicap":
-				return resolve(fields.hicapModelId, undefined)
 			case "ollama":
 				return resolve(fields.ollamaModelId, undefined)
 			case "lmstudio":
 				return resolve(fields.lmStudioModelId, undefined)
-			case "together":
-				return resolve(fields.togetherModelId, undefined)
-			case "fireworks":
-				return resolve(fields.fireworksModelId, undefined)
-			case "dify":
-				return {
-					selectedModelId: "dify-workflow",
-					selectedModelInfo: fallbackInfo,
-					hideUsageCost,
-				}
-			case "vscode-lm":
-				return {
-					selectedModelId: fields.vsCodeLmModelSelector
-						? `${fields.vsCodeLmModelSelector.vendor}/${fields.vsCodeLmModelSelector.family}`
-						: "",
-					selectedModelInfo: fallbackInfo,
-					hideUsageCost,
-				}
 			default:
 				return resolve(undefined, undefined)
 		}

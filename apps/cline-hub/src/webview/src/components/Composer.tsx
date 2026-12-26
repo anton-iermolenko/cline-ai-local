@@ -252,7 +252,7 @@ function ComposerSettings({
 
 function renderProviderLogo(providerId: string) {
 	return (
-		<ModelSelectorLogo className="size-3.5" provider={providerId || "openai"} />
+		<ModelSelectorLogo className="size-3.5" provider={providerId || "openai-compatible"} />
 	);
 }
 

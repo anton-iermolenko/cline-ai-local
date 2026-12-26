@@ -29,6 +29,17 @@ const authMocks = vi.hoisted(() => ({
 	getPersistedProviderApiKey: vi.fn(() => undefined),
 	isOAuthProvider: vi.fn(() => false),
 	normalizeProviderId: vi.fn((providerId?: string) => providerId ?? "cline"),
+	resolveCliProvider: vi.fn((rawProvider?: string) => {
+		const raw = rawProvider?.trim();
+		if (!raw) {
+			return { provider: "openai-compatible" };
+		}
+		const normalized = authMocks.normalizeProviderId(raw);
+		if (normalized === "anthropic" || normalized === "deepseek" || normalized === "cline") {
+			return { provider: "openai-compatible", removedProvider: normalized };
+		}
+		return { provider: normalized };
+	}),
 	parseAuthCommandArgs: vi.fn(),
 	runAuthCommand: vi.fn(),
 }));

@@ -2709,7 +2709,7 @@ describe("LocalRuntimeHost", () => {
 				},
 				model: {
 					id: "claude-sonnet-4-6",
-					provider: "anthropic",
+					provider: "openai-compatible",
 					info: {
 						id: "claude-sonnet-4-6",
 						family: "claude-sonnet-4",
@@ -2760,7 +2760,7 @@ describe("LocalRuntimeHost", () => {
 			role: "assistant",
 			modelInfo: {
 				id: "claude-sonnet-4-6",
-				provider: "anthropic",
+				provider: "openai-compatible",
 				family: "claude-sonnet-4",
 			},
 			metrics: {
@@ -4404,7 +4404,7 @@ describe("LocalRuntimeHost", () => {
 				},
 				model: {
 					id: "claude-sonnet-4-6",
-					provider: "anthropic",
+					provider: "openai-compatible",
 				},
 				endedAt: new Date("2026-01-01T00:00:02.000Z"),
 				messages: firstTurnMessages,
@@ -4421,7 +4421,7 @@ describe("LocalRuntimeHost", () => {
 				},
 				model: {
 					id: "claude-sonnet-4-6",
-					provider: "anthropic",
+					provider: "openai-compatible",
 				},
 				endedAt: new Date("2026-01-01T00:00:03.000Z"),
 				messages: secondTurnMessages,
@@ -4479,7 +4479,7 @@ describe("LocalRuntimeHost", () => {
 			role: "assistant",
 			modelInfo: {
 				id: "claude-sonnet-4-6",
-				provider: "anthropic",
+				provider: "openai-compatible",
 			},
 			metrics: {
 				inputTokens: 33,
@@ -6114,7 +6114,7 @@ describe("LocalRuntimeHost", () => {
 			normalizeStartInput({
 				config: createConfig({
 					sessionId,
-					providerId: "openai-codex",
+					providerId: "openai-compatible",
 					apiKey: "oauth-access-old",
 				}),
 				interactive: true,
@@ -6546,7 +6546,7 @@ describe("LocalRuntimeHost", () => {
 			apiMessages: followUpMessages,
 			model: {
 				id: "mock-model",
-				provider: "anthropic",
+				provider: "openai-compatible",
 				info: { id: "mock-model", maxInputTokens: 100_000 },
 			},
 		});
@@ -6677,7 +6677,7 @@ describe("LocalRuntimeHost", () => {
 					apiMessages: resumedMessages,
 					model: {
 						id: "mock-model",
-						provider: "anthropic",
+						provider: "openai-compatible",
 						info: { id: "mock-model", maxInputTokens: 100_000 },
 					},
 					emitStatusNotice,
@@ -7245,144 +7245,6 @@ describe("LocalRuntimeHost", () => {
 		} finally {
 			rmSync(tempCwd, { recursive: true, force: true });
 		}
-	});
-
-	it("force refreshes and retries once when turn fails with auth error", async () => {
-		const sessionId = "sess-oauth-retry";
-		const manifest = createManifest(sessionId);
-		const sessionService = {
-			ensureSessionsDir: vi.fn().mockReturnValue("/tmp/sessions"),
-			createRootSessionWithArtifacts: vi.fn().mockResolvedValue({
-				manifestPath: "/tmp/manifest-oauth-retry.json",
-				messagesPath: "/tmp/messages-oauth-retry.json",
-				manifest,
-			}),
-			persistSessionMessages: vi.fn(),
-			updateSessionStatus: vi.fn().mockResolvedValue({ updated: true }),
-			writeSessionManifest: vi.fn(),
-			listSessions: vi.fn().mockResolvedValue([]),
-			deleteSession: vi.fn().mockResolvedValue({ deleted: true }),
-		};
-		const updateConnectionDefaults = vi.fn();
-		const runtimeBuilder = {
-			build: vi.fn().mockReturnValue({
-				tools: [],
-				delegatedAgentConfigProvider: {
-					getRuntimeConfig: vi.fn(),
-					getConnectionConfig: vi.fn(),
-					updateConnectionDefaults,
-				},
-				shutdown: vi.fn(),
-			}),
-		};
-		const run = vi
-			.fn()
-			.mockRejectedValueOnce(new Error("401 Unauthorized"))
-			.mockResolvedValueOnce(
-				createResult({
-					text: "retried",
-					usage: {
-						inputTokens: 9,
-						outputTokens: 4,
-						cacheReadTokens: 2,
-						cacheWriteTokens: 1,
-						totalCost: 0.11,
-					},
-					model: {
-						id: "claude-sonnet-4-6",
-						provider: "anthropic",
-						info: {
-							id: "claude-sonnet-4-6",
-							family: "claude-sonnet-4",
-						},
-					},
-					messages: [
-						{ role: "user", content: [{ type: "text", text: "hello" }] },
-						{ role: "assistant", content: [{ type: "text", text: "retried" }] },
-					],
-				}),
-			);
-		const restore = vi.fn();
-		const updateConnection = vi.fn();
-		const resolveProviderApiKey = vi
-			.fn()
-			.mockResolvedValueOnce(null)
-			.mockResolvedValueOnce({
-				apiKey: "oauth-access-new",
-				refreshed: true,
-			});
-		const manager = new RuntimeHostUnderTest({
-			distinctId,
-			sessionService: sessionService as never,
-			runtimeBuilder,
-			oauthTokenManager: {
-				resolveProviderApiKey,
-			} as never,
-			createAgent: () =>
-				({
-					run,
-					continue: vi.fn(),
-					abort: vi.fn(),
-					subscribeEvents: vi.fn().mockReturnValue(() => {}),
-					canStartRun: vi.fn().mockReturnValue(true),
-					getAgentId: vi.fn().mockReturnValue("agent-root-1"),
-					getConversationId: vi.fn().mockReturnValue("conv-root-1"),
-					restore,
-					updateConnection,
-					shutdown: vi.fn().mockResolvedValue(undefined),
-					getMessages: vi.fn().mockReturnValue([]),
-					messages: [],
-				}) as never,
-		});
-
-		await manager.startSession(
-			normalizeStartInput({
-				config: createConfig({
-					sessionId,
-					providerId: "openai-codex",
-					apiKey: "oauth-access-old",
-				}),
-				interactive: true,
-			}),
-		);
-		const result = await manager.runTurn({ sessionId, prompt: "hello" });
-
-		expect(result?.text).toBe("retried");
-		expect(run).toHaveBeenCalledTimes(2);
-		expect(restore).toHaveBeenCalledTimes(1);
-		expect(resolveProviderApiKey).toHaveBeenNthCalledWith(1, {
-			providerId: "openai-codex",
-			forceRefresh: undefined,
-		});
-		expect(resolveProviderApiKey).toHaveBeenNthCalledWith(2, {
-			providerId: "openai-codex",
-			forceRefresh: true,
-		});
-		expect(updateConnection).toHaveBeenCalledWith({
-			apiKey: "oauth-access-new",
-		});
-		expect(updateConnectionDefaults).toHaveBeenCalledWith({
-			apiKey: "oauth-access-new",
-		});
-		expect(sessionService.persistSessionMessages).toHaveBeenCalledTimes(1);
-		const persisted = (
-			sessionService.persistSessionMessages as ReturnType<typeof vi.fn>
-		).mock.calls[0]?.[1] as Array<Record<string, unknown>> | undefined;
-		expect(persisted?.[1]).toMatchObject({
-			role: "assistant",
-			modelInfo: {
-				id: "claude-sonnet-4-6",
-				provider: "anthropic",
-				family: "claude-sonnet-4",
-			},
-			metrics: {
-				inputTokens: 9,
-				outputTokens: 4,
-				cacheReadTokens: 2,
-				cacheWriteTokens: 1,
-				cost: 0.11,
-			},
-		});
 	});
 
 	it("auto-continues when async teammate runs complete after lead turn", async () => {

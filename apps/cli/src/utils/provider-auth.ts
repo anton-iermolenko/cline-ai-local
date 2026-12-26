@@ -7,6 +7,28 @@ import {
 	type ProviderOAuthCredentials,
 	type ProviderSettings,
 } from "@cline/core";
+import { LOCAL_FIRST_PROVIDER_IDS } from "@cline/shared";
+
+const LOCAL_PROVIDER_ID_SET = new Set<string>(LOCAL_FIRST_PROVIDER_IDS);
+
+export const LOCAL_PROVIDER_IDS = LOCAL_PROVIDER_ID_SET;
+
+/**
+ * Resolve the CLI provider id, ignoring saved configs for providers that are
+ * no longer part of the local-first provider set. The caller decides whether
+ * to surface a notice and whether a non-interactive run should stop.
+ */
+export function resolveCliProvider(rawProvider: string | undefined): {
+	provider: string;
+	removedProvider?: string;
+} {
+	const raw = rawProvider?.trim();
+	const normalized = normalizeProviderId(raw || "openai-compatible");
+	if (raw && !LOCAL_PROVIDER_ID_SET.has(normalized)) {
+		return { provider: "openai-compatible", removedProvider: normalized };
+	}
+	return { provider: normalized };
+}
 
 export type OAuthCredentials = ProviderOAuthCredentials;
 

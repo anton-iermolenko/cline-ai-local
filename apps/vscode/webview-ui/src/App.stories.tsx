@@ -84,7 +84,7 @@ type Story = StoryObj<typeof MockApp>
 
 // Mock data factories
 const createApiConfig = (overrides: Partial<ApiConfiguration> = {}): ApiConfiguration => ({
-	actModeApiProvider: "anthropic",
+	actModeApiProvider: "openai-compatible",
 	actModeApiModelId: "claude-3-5-sonnet-20241022",
 	actModeOpenRouterModelInfo: {
 		maxTokens: 8000,
@@ -97,7 +97,7 @@ const createApiConfig = (overrides: Partial<ApiConfiguration> = {}): ApiConfigur
 
 const mockApiConfiguration = createApiConfig()
 const mockApiConfigurationPlan = createApiConfig({
-	planModeApiProvider: "anthropic",
+	planModeApiProvider: "openai-compatible",
 	planModeApiModelId: "claude-3-5-sonnet-20241022",
 })
 
@@ -229,19 +229,6 @@ const mockStreamingMessages: ClineMessage[] = [
 ]
 
 // Reusable state and decorator factories
-// Minimal fixture for the `openRouterModels` storybook prop — the story
-// only needs a non-empty record to exercise the picker code paths.
-const STORYBOOK_OPENROUTER_MODELS: Record<string, ModelInfo> = {
-	"anthropic/claude-sonnet-4.6": {
-		maxTokens: 8192,
-		contextWindow: 200_000,
-		supportsImages: true,
-		supportsPromptCache: true,
-		inputPrice: 3,
-		outputPrice: 15,
-	},
-}
-
 const createMockState = (overrides: any = {}) => ({
 	...useExtensionState(),
 	useAutoCondense: true,
@@ -252,7 +239,6 @@ const createMockState = (overrides: any = {}) => ({
 	taskHistory: mockTaskHistory,
 	apiConfiguration: mockApiConfiguration,
 	onboardingModels: undefined,
-	openRouterModels: STORYBOOK_OPENROUTER_MODELS,
 	backgroundEditEnabled: false,
 	...overrides,
 })

@@ -50,41 +50,35 @@ describe("provider model catalog backend smoke", () => {
 		await fs.rm(clineDir, { recursive: true, force: true })
 	})
 
-	it("lists providers, resolves DeepSeek models, and round-trips committed selection", async () => {
+	it("lists local providers and round-trips committed selection", async () => {
 		const providers = await listProviders(controller, Empty.create())
 		expect(providers.providers.length).toBeGreaterThanOrEqual(4)
-		expect(providers.providers.some((provider) => provider.id === "deepseek")).toBe(true)
+		expect(providers.providers.some((provider) => provider.id === "openai-compatible")).toBe(true)
 
 		const models = await resolveProviderModels(controller, {
-			providerId: "deepseek",
+			providerId: "openai-compatible",
 			forceRefresh: false,
 			requestId: "smoke-request",
 		})
 		expect(models.ok).toBe(true)
 		expect(models.requestId).toBe("smoke-request")
-		// Don't pin an exact count: the generated catalog is refreshed regularly
-		// and DeepSeek's lineup changes (e.g. the v4 refresh shrank it to 3).
-		expect(Object.keys(models.models).length).toBeGreaterThan(0)
 
-		const modelId = models.defaultModelId || Object.keys(models.models)[0]
+		const modelId = models.defaultModelId || Object.keys(models.models)[0] || "local-model"
 		expect(modelId).toBeTruthy()
-		const modelInfo = models.models[modelId]
-		expect(modelInfo).toBeDefined()
 
 		await commitModelSelection(
 			controller,
 			CommitModelSelectionRequest.create({
-				providerId: "deepseek",
+				providerId: "openai-compatible",
 				mode: "act",
 				modelId,
 			}),
 		)
 
-		const config = await readProviderConfig(controller, StringRequest.create({ value: "deepseek" }))
-		expect(config.providerId).toBe("deepseek")
-		expect(config.actSelection?.providerId).toBe("deepseek")
+		const config = await readProviderConfig(controller, StringRequest.create({ value: "openai-compatible" }))
+		expect(config.providerId).toBe("openai-compatible")
+		expect(config.actSelection?.providerId).toBe("openai-compatible")
 		expect(config.actSelection?.modelId).toBe(modelId)
-		expect(config.actSelection?.modelInfo).toEqual(modelInfo)
 		expect(JSON.stringify(config)).not.toContain("SECRET")
 	})
 })

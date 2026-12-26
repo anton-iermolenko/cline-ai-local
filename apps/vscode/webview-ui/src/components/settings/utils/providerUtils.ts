@@ -193,30 +193,8 @@ export async function syncModeConfigurations(
 		actModeReasoningEffort: sourceFields.reasoningEffort,
 	}
 
-	// Handle provider-specific fields
+	// Handle provider-specific fields for the local-first provider set.
 	switch (apiProvider) {
-		case "openrouter":
-			updates.planModeOpenRouterModelId = sourceFields.openRouterModelId
-			updates.actModeOpenRouterModelId = sourceFields.openRouterModelId
-			updates.planModeOpenRouterModelInfo = sourceFields.openRouterModelInfo
-			updates.actModeOpenRouterModelInfo = sourceFields.openRouterModelInfo
-			break
-
-		case "cline":
-			updates.planModeClineModelId = sourceFields.clineModelId
-			updates.actModeClineModelId = sourceFields.clineModelId
-			updates.planModeClineModelInfo = sourceFields.clineModelInfo
-			updates.actModeClineModelInfo = sourceFields.clineModelInfo
-			break
-
-
-		case "requesty":
-			updates.planModeRequestyModelId = sourceFields.requestyModelId
-			updates.actModeRequestyModelId = sourceFields.requestyModelId
-			updates.planModeRequestyModelInfo = sourceFields.requestyModelInfo
-			updates.actModeRequestyModelInfo = sourceFields.requestyModelInfo
-			break
-
 		case "openai-compatible":
 			updates.planModeOpenAiModelId = sourceFields.openAiModelId
 			updates.actModeOpenAiModelId = sourceFields.openAiModelId
@@ -234,11 +212,6 @@ export async function syncModeConfigurations(
 			updates.actModeLmStudioModelId = sourceFields.lmStudioModelId
 			break
 
-		case "vscode-lm":
-			updates.planModeVsCodeLmModelSelector = sourceFields.vsCodeLmModelSelector
-			updates.actModeVsCodeLmModelSelector = sourceFields.vsCodeLmModelSelector
-			break
-
 		case "litellm":
 			updates.planModeLiteLlmModelId = sourceFields.liteLlmModelId
 			updates.actModeLiteLlmModelId = sourceFields.liteLlmModelId
@@ -246,94 +219,6 @@ export async function syncModeConfigurations(
 			updates.actModeLiteLlmModelInfo = sourceFields.liteLlmModelInfo
 			break
 
-		case "groq":
-			updates.planModeGroqModelId = sourceFields.groqModelId
-			updates.actModeGroqModelId = sourceFields.groqModelId
-			updates.planModeGroqModelInfo = sourceFields.groqModelInfo
-			updates.actModeGroqModelInfo = sourceFields.groqModelInfo
-			break
-
-		case "huggingface":
-			updates.planModeHuggingFaceModelId = sourceFields.huggingFaceModelId
-			updates.actModeHuggingFaceModelId = sourceFields.huggingFaceModelId
-			updates.planModeHuggingFaceModelInfo = sourceFields.huggingFaceModelInfo
-			updates.actModeHuggingFaceModelInfo = sourceFields.huggingFaceModelInfo
-			break
-
-		case "baseten":
-			updates.planModeBasetenModelId = sourceFields.basetenModelId
-			updates.actModeBasetenModelId = sourceFields.basetenModelId
-			updates.planModeBasetenModelInfo = sourceFields.basetenModelInfo
-			updates.actModeBasetenModelInfo = sourceFields.basetenModelInfo
-			break
-
-		case "together":
-			updates.planModeTogetherModelId = sourceFields.togetherModelId
-			updates.actModeTogetherModelId = sourceFields.togetherModelId
-			break
-
-		case "fireworks":
-			updates.planModeFireworksModelId = sourceFields.fireworksModelId
-			updates.actModeFireworksModelId = sourceFields.fireworksModelId
-			break
-
-		case "bedrock":
-			updates.planModeApiModelId = sourceFields.apiModelId
-			updates.actModeApiModelId = sourceFields.apiModelId
-			updates.planModeAwsBedrockCustomSelected = sourceFields.awsBedrockCustomSelected
-			updates.actModeAwsBedrockCustomSelected = sourceFields.awsBedrockCustomSelected
-			updates.planModeAwsBedrockCustomModelBaseId = sourceFields.awsBedrockCustomModelBaseId
-			updates.actModeAwsBedrockCustomModelBaseId = sourceFields.awsBedrockCustomModelBaseId
-			break
-		case "huawei-cloud-maas":
-			updates.planModeHuaweiCloudMaasModelId = sourceFields.huaweiCloudMaasModelId
-			updates.actModeHuaweiCloudMaasModelId = sourceFields.huaweiCloudMaasModelId
-			updates.planModeHuaweiCloudMaasModelInfo = sourceFields.huaweiCloudMaasModelInfo
-			updates.actModeHuaweiCloudMaasModelInfo = sourceFields.huaweiCloudMaasModelInfo
-			break
-
-		case "dify":
-			// Dify doesn't have mode-specific model configurations
-			// The model is configured in the Dify application itself
-			break
-
-		case "hicap":
-			updates.planModeHicapModelId = sourceFields.hicapModelId
-			updates.actModeHicapModelId = sourceFields.hicapModelId
-			updates.planModeHicapModelInfo = sourceFields.hicapModelInfo
-			updates.actModeHicapModelInfo = sourceFields.hicapModelInfo
-			break
-
-		case "vercel-ai-gateway":
-			// Vercel AI Gateway uses its own model fields
-			updates.planModeVercelAiGatewayModelId = sourceFields.vercelAiGatewayModelId
-			updates.actModeVercelAiGatewayModelId = sourceFields.vercelAiGatewayModelId
-			updates.planModeVercelAiGatewayModelInfo = sourceFields.vercelAiGatewayModelInfo
-			updates.actModeVercelAiGatewayModelInfo = sourceFields.vercelAiGatewayModelInfo
-			break
-		case "oca":
-			updates.planModeOcaModelId = sourceFields.ocaModelId
-			updates.actModeOcaModelId = sourceFields.ocaModelId
-			updates.planModeOcaModelInfo = sourceFields.ocaModelInfo
-			updates.actModeOcaModelInfo = sourceFields.ocaModelInfo
-			break
-		case "nousResearch":
-			updates.planModeNousResearchModelId = sourceFields.nousResearchModelId
-			updates.actModeNousResearchModelId = sourceFields.nousResearchModelId
-			break
-
-		case "aihubmix":
-			updates.planModeAihubmixModelId = sourceFields.aihubmixModelId
-			updates.planModeAihubmixModelInfo = sourceFields.aihubmixModelInfo
-			updates.actModeAihubmixModelId = sourceFields.aihubmixModelId
-			updates.actModeAihubmixModelInfo = sourceFields.aihubmixModelInfo
-			break
-
-		// Default branch: providers that use the common `apiProvider` +
-		// `apiModelId` ApiConfiguration field pair (anthropic, claude-code,
-		// vertex, gemini, openai-native, openai-codex, deepseek, qwen,
-		// doubao, mistral, asksage, xai, nebius, wandb, sambanova,
-		// cerebras, sapaicore, zai, minimax).
 		default:
 			updates.planModeApiModelId = sourceFields.apiModelId
 			updates.actModeApiModelId = sourceFields.apiModelId

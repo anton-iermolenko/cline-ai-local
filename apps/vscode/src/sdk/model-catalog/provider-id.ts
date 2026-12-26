@@ -3,8 +3,7 @@ import { Logger } from "../../shared/services/Logger"
 import type { KnownProviderId, ProviderId } from "./contracts"
 
 /**
- * Extension-known provider ids. The object is typed against `ApiProvider`
- * so adding/removing an `ApiProvider` member forces this list to update.
+ * Extension-known local-first provider ids (D2).
  *
  * `parseProviderId` lowercases all ids so config/storage provider names stay
  * portable across extension versions and hosts. SDK calls that require a
@@ -72,9 +71,7 @@ export function parseProviderId(raw: string): ProviderId {
 /**
  * Type guard narrowing a {@link ProviderId} to {@link KnownProviderId}.
  *
- * Recognition is membership in the normalized `ApiProvider` set. Because
- * `parseProviderId` lowercases input, legacy `nousResearch` is recognized
- * after parsing as `nousresearch`.
+ * Recognition is membership in the normalized local-first provider set.
  */
 export function isKnownProviderId(id: ProviderId): id is KnownProviderId {
 	return knownProviderIds.has(id)

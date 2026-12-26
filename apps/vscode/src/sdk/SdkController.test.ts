@@ -4,20 +4,11 @@ import type { ClineMessage, TurnState } from "@shared/ExtensionMessage"
 import { GetTaskHistoryRequest } from "@shared/proto/cline/task"
 import { describe, expect, it, vi } from "vitest"
 import { ClineError } from "@shared/ClineError"
-import { isClineManagedProvider } from "@/shared/utils/cline"
 import { Controller as SdkController } from "./SdkController"
 import type { SdkInitialMessages } from "./session-host"
 import { createTaskProxy, type TaskProxy } from "./task-proxy"
 import type { VscodeSessionHost } from "./vscode-session-host"
 import { resolveWorkspaceManagerPaths, resolveWorkspaceRootPath } from "./workspace-root"
-
-describe("isClineManagedProvider", () => {
-	it("identifies the legacy Cline provider id", () => {
-		expect(isClineManagedProvider("cline")).toBe(true)
-		expect(isClineManagedProvider("anthropic")).toBe(false)
-		expect(isClineManagedProvider(undefined)).toBe(false)
-	})
-})
 
 describe("resolveWorkspaceRootPath", () => {
 	it("uses the first non-empty workspace path when available", () => {

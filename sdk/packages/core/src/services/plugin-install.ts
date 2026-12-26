@@ -1079,20 +1079,57 @@ export function collectPluginMcpOAuthCandidates(input: {
 	return candidates.sort((left, right) => left.name.localeCompare(right.name));
 }
 
+async function installOfficialPlugin(
+	parsed: Extract<ParsedPluginSource, { type: "official" }>,
+	stagingRoot: string,
+	npmCommand: string,
+	officialPluginsRepo: string,
+): Promise<string> {
+	const repoRoot = join(stagingRoot, "repo");
+	await runCommand("git", [
+		"clone",
+		"--filter=blob:none",
+		"--depth",
+		"1",
+		"--",
+		officialPluginsRepo,
+		repoRoot,
+	]);
+
+	const sourceRoot = join(repoRoot, "plugins", parsed.slug);
+	if (!existsSync(sourceRoot) || !statSync(sourceRoot).isDirectory()) {
+		throw new Error(
+			`Official plugin "${parsed.slug}" was not found at plugins/${parsed.slug} in ${officialPluginsRepo}`,
+		);
+	}
+
+	const packageRoot = join(stagingRoot, PACKAGE_DIRECTORY_NAME);
+	await cp(sourceRoot, packageRoot, {
+		recursive: true,
+		filter: (sourcePath) => {
+			const name = basename(sourcePath);
+			return name !== ".git" && name !== "node_modules";
+		},
+	});
+	rmSync(repoRoot, { recursive: true, force: true });
+	await installPackageDependencies(packageRoot, npmCommand);
+	return packageRoot;
+}
+
 export async function installPlugin(
 	options: PluginInstallOptions,
 ): Promise<PluginInstallResult> {
 	const source = options.source.trim();
 	const parsed = parsePluginSource(source, options.sourceType);
-	if (parsed.type === "official") {
+	const officialPluginsRepo = resolveOfficialPluginsRepo(
+		options.officialPluginsRepo,
+	);
+	if (parsed.type === "official" && !officialPluginsRepo) {
 		throw new Error("Official plugin installation is not available.");
 	}
 	const explicitCwd = options.cwd?.trim();
 	const cwd = explicitCwd ? resolve(explicitCwd) : process.cwd();
 	const pluginRoot = getPluginRoot(explicitCwd ? cwd : undefined);
-	const officialPluginsRepo = resolveOfficialPluginsRepo(
-		options.officialPluginsRepo,
-	);
 	const sourceKey = getInstallSourceKey(parsed, cwd, officialPluginsRepo);
 	const installPath = getInstallPath(pluginRoot, parsed, sourceKey);
 	const wrapperPackageName = getWrapperPackageName(parsed, cwd);
@@ -1110,7 +1147,9 @@ export async function installPlugin(
 
 	let packageRoot: string;
 	try {
-		if (parsed.type === "npm") {
+		if (parsed.type === "official") {
+			packageRoot = await installOfficialPlugin(parsed, stagingRoot, npmCommand, officialPluginsRepo);
+		} else if (parsed.type === "npm") {
 			packageRoot = await installNpmPackage(parsed, stagingRoot, npmCommand);
 		} else if (parsed.type === "git") {
 			packageRoot = await installGitPackage(parsed, stagingRoot, npmCommand);

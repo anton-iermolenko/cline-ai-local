@@ -316,7 +316,7 @@ const ApiOptions = ({
 				<OllamaProvider currentMode={currentMode} isPopup={isPopup} showModelOptions={showModelOptions} />
 			)}
 
-			{apiConfiguration && (selectedProvider === "openai-compatible" || selectedProvider === "openai" || isCustomProvider) && (
+			{apiConfiguration && (selectedProvider === "openai-compatible" || isCustomProvider) && (
 				<OpenAICompatibleProvider
 					currentMode={currentMode}
 					isPopup={isPopup}

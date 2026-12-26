@@ -38,12 +38,13 @@ import {
 	installStreamErrorGuards,
 	setCurrentOutputMode,
 	writeErr,
+	writeWarn,
 	writeln,
 } from "./utils/output";
 import {
 	getPersistedProviderApiKey,
 	isOAuthProvider,
-	normalizeProviderId,
+	resolveCliProvider,
 } from "./utils/provider-auth";
 import { resolveCliReasoning } from "./utils/reasoning";
 import {
@@ -53,20 +54,6 @@ import {
 } from "./utils/startup-settings";
 import { rewriteTeamPrompt, TEAM_COMMAND_USAGE } from "./utils/team-command";
 import type { Config } from "./utils/types";
-
-const LOCAL_PROVIDER_IDS = new Set([
-	"ninfer-all",
-	"qengine",
-	"seppia",
-	"omlx",
-	"vllm",
-	"llamacpp",
-	"ollama",
-	"lmstudio",
-	"litellm",
-	"openai-compatible",
-	"anthropic-compatible",
-]);
 
 export function stdinHasPipedInput(): boolean {
 	if (process.stdin.isTTY) return false;
@@ -190,7 +177,6 @@ export async function runCli(): Promise<void> {
 		.option("-k, --apikey <key>", "API key")
 		.option("-m, --modelid <id>", "Model ID")
 		.option("-b, --baseurl <url>", "Base URL")
-		.option("--azure-api-version <version>", "Azure API version")
 		.option("--config <dir>", "configuration directory")
 		.option("-c, --cwd <path>", "Working directory")
 		.option(
@@ -204,7 +190,6 @@ export async function runCli(): Promise<void> {
 				apikey?: string;
 				modelid?: string;
 				baseurl?: string;
-				azureApiVersion?: string;
 				config?: string;
 				cwd?: string;
 				dataDir?: string;
@@ -235,7 +220,6 @@ export async function runCli(): Promise<void> {
 				apikey: opts.apikey,
 				modelid: opts.modelid,
 				baseurl: opts.baseurl,
-				azureApiVersion: opts.azureApiVersion,
 				io,
 			});
 		});
@@ -945,19 +929,31 @@ export async function runCli(): Promise<void> {
 	try {
 		const lastUsedProviderSettings =
 			providerSettingsManager.getLastUsedProviderSettings();
-		const legacyProvider = args.provider?.trim() || lastUsedProviderSettings?.provider;
-		let provider = normalizeProviderId(legacyProvider || "openai-compatible");
-		if (!LOCAL_PROVIDER_IDS.has(provider)) {
-			writeln(
-				`saved provider "${provider}" is no longer available; using openai-compatible instead.`,
+		const rawProvider = args.provider?.trim() || lastUsedProviderSettings?.provider;
+		const resolvedProvider = resolveCliProvider(rawProvider);
+		const provider = resolvedProvider.provider;
+		if (resolvedProvider.removedProvider) {
+			writeWarn(
+				`provider "${resolvedProvider.removedProvider}" is no longer available; ignoring its saved configuration. Choose a local provider with --provider or run \`cline auth\`.`,
 			);
-			provider = "openai-compatible";
 		}
-		let selectedProviderSettings =
-			providerSettingsManager.getProviderSettings(provider) ??
-			(legacyProvider && legacyProvider !== provider
-				? providerSettingsManager.getProviderSettings(legacyProvider)
-				: undefined);
+		const isYoloMode = effectiveMode === "yolo";
+		const isZenMode = args.mode === "zen";
+		const isHeadless =
+			isYoloMode ||
+			isZenMode ||
+			args.outputMode === "json" ||
+			(!process.stdin.isTTY && !args.interactive);
+		if (resolvedProvider.removedProvider && isHeadless) {
+			writeErr(
+				`No provider is configured for this non-interactive run; configure a local provider with \`cline auth\` or pass --provider.`,
+			);
+			process.exitCode = 1;
+			return;
+		}
+		let selectedProviderSettings = resolvedProvider.removedProvider
+			? undefined
+			: providerSettingsManager.getProviderSettings(provider);
 
 		const persistedApiKey = getPersistedProviderApiKey(
 			provider,
@@ -966,32 +962,17 @@ export async function runCli(): Promise<void> {
 		const providedApiKey = args.key?.trim() || undefined;
 		let apiKey = providedApiKey || persistedApiKey || undefined;
 
-		const isYoloMode = effectiveMode === "yolo";
-		const isZenMode = args.mode === "zen";
-
-		// In headless mode (yolo / json / piped stdin without --tui),
-		// don't attempt browser-based OAuth. Authentication may still resolve at
-		// runtime from environment-based provider auth or persisted OAuth tokens.
-		const isHeadless =
-			isYoloMode ||
-			isZenMode ||
-			args.outputMode === "json" ||
-			(!process.stdin.isTTY && !args.interactive);
 		const isInteractive =
 			(args.interactive || (!args.prompt && !args.goal)) && !isHeadless;
 
 		let knownModels: Config["knownModels"];
 		let providerDefaultModelId: string | undefined;
 		try {
-			const persistedProviderConfig =
-				providerSettingsManager.getProviderConfig(provider, {
-					includeKnownModels: false,
-				}) ??
-				(legacyProvider && legacyProvider !== provider
-					? providerSettingsManager.getProviderConfig(legacyProvider, {
-							includeKnownModels: false,
-						})
-					: undefined);
+			const persistedProviderConfig = resolvedProvider.removedProvider
+				? undefined
+				: providerSettingsManager.getProviderConfig(provider, {
+						includeKnownModels: false,
+					});
 			const catalogOptions = isInteractive
 				? {
 						loadLatestOnInit: true,

@@ -394,7 +394,6 @@
 		"test:sca-server": "bun --watch scripts/test-standalone-core-api-server.ts",
 		"test:tp-orchestrator": "bun scripts/testing-platform-orchestrator.ts",
 		"dev:mcp-oauth-test-server": "bun src/dev/mcp-oauth-test-server/server.ts",
-		"dev:cloud-sessions": "bun src/dev/local-cloud-server.ts",
 		"e2e": "playwright test -c playwright.config.ts",
 		"test:e2e": "bun run build:production && node src/test/e2e/utils/build.mjs && playwright test",
 		"test:e2e:ui": "bun scripts/interactive-playwright.ts",

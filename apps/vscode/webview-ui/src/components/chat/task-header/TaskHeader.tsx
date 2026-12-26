@@ -126,12 +126,11 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
 		localCostAvailable:
 			!!(
 				totalCost &&
-				modeFields.apiProvider === "openai" &&
+				modeFields.apiProvider === "openai-compatible" &&
 				modeFields.openAiModelInfo?.inputPrice &&
 				modeFields.openAiModelInfo?.outputPrice
 			) ||
-			(modeFields.apiProvider !== "vscode-lm" &&
-				modeFields.apiProvider !== "ollama" &&
+			(modeFields.apiProvider !== "ollama" &&
 				modeFields.apiProvider !== "lmstudio" &&
 				usageCostDisplay === "show"),
 	})

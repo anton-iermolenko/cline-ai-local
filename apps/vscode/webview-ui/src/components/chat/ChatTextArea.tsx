@@ -223,7 +223,6 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 			mode: selectedMode,
 			showSettings,
 			apiConfiguration,
-			openRouterModels,
 			platform,
 			localWorkflowToggles,
 			globalWorkflowToggles,
@@ -1197,24 +1196,14 @@ const ChatTextArea = forwardRef<HTMLTextAreaElement, ChatTextAreaProps>(
 					const suffix = profile ? ` (${LOCAL_MODEL_PROFILE_SHORT_LABELS[profile]})` : ""
 					return `${selectedProvider}:${selectedModelId}${suffix}`
 				}
-				case "openai":
+				case "openai-compatible":
 					return `openai-compat:${selectedModelId}`
-				case "vscode-lm":
-					return `vscode-lm:${vsCodeLmModelSelector ? `${vsCodeLmModelSelector.vendor ?? ""}/${vsCodeLmModelSelector.family ?? ""}` : unknownModel}`
-				case "together":
-					return `${selectedProvider}:${togetherModelId}`
 				case "lmstudio":
 					return `${selectedProvider}:${lmStudioModelId}`
 				case "ollama":
 					return `${selectedProvider}:${ollamaModelId}`
 				case "litellm":
 					return `${selectedProvider}:${liteLlmModelId}`
-				case "requesty":
-					return `${selectedProvider}:${requestyModelId}`
-				case "vercel-ai-gateway":
-					return `${selectedProvider}:${vercelAiGatewayModelId || selectedModelId}`
-				case "anthropic":
-				case "openrouter":
 				default:
 					return `${selectedProvider}:${selectedModelId}`
 			}

@@ -9,8 +9,6 @@
 //   - `cline auth --help`
 // ---------------------------------------------------------------------------
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "@microsoft/tui-test";
 import {
 	CLINE_BIN,
@@ -25,16 +23,6 @@ import {
 	expectNotVisible,
 	expectVisible,
 } from "../helpers/terminal.js";
-
-/** Cloud sign-in tests explicitly opt out of the default Local-Only policy. */
-function cloudAuthEnv(): NodeJS.ProcessEnv {
-	const env = clineEnv("unauthenticated");
-	const settingsPath = env.CLINE_GLOBAL_SETTINGS_PATH;
-	if (!settingsPath) throw new Error("Missing isolated global settings path");
-	mkdirSync(path.dirname(settingsPath), { recursive: true });
-	writeFileSync(settingsPath, JSON.stringify({ localOnlyProviders: false }));
-	return env;
-}
 
 test.describe("cline auth (default Local-Only mode)", () => {
 	test.use({
@@ -58,7 +46,7 @@ test.describe("cline auth (interactive screen)", () => {
 	test.use({
 		program: { file: CLINE_BIN, args: ["auth"] },
 		...TERMINAL_WIDE,
-		env: cloudAuthEnv(),
+		env: clineEnv("unauthenticated"),
 	});
 
 	test("shows all auth options", async ({ terminal }) => {
@@ -69,7 +57,7 @@ test.describe("cline auth (interactive screen)", () => {
 		await waitForAuthScreen(terminal);
 		terminal.keyDown();
 		terminal.keyUp();
-		await expectVisible(terminal, "Sign in with Cline");
+		await expectVisible(terminal, "Bring your own provider");
 	});
 });
 
@@ -162,7 +150,7 @@ test.describe("cline auth --verbose only", () => {
 			args: ["auth", "--verbose"],
 		},
 		...TERMINAL_WIDE,
-		env: cloudAuthEnv(),
+		env: clineEnv("unauthenticated"),
 	});
 
 	test("accepts --verbose and shows interactive auth screen", async ({
@@ -179,7 +167,7 @@ test.describe("cline auth --cwd", () => {
 			args: ["auth", "--cwd", "/tmp"],
 		},
 		...TERMINAL_WIDE,
-		env: cloudAuthEnv(),
+		env: clineEnv("unauthenticated"),
 	});
 
 	test("accepts --cwd and shows interactive auth screen", async ({
@@ -196,7 +184,7 @@ test.describe("cline auth --config", () => {
 			args: ["auth", "--config", "configs/unauthenticated"],
 		},
 		...TERMINAL_WIDE,
-		env: cloudAuthEnv(),
+		env: clineEnv("unauthenticated"),
 	});
 
 	test("accepts --config and shows interactive auth screen", async ({

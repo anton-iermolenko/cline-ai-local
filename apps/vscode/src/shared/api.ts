@@ -3,64 +3,17 @@ import { ApiFormat } from "./proto/cline/models"
 import type { ApiHandlerSettings } from "./storage/state-keys"
 
 export type ApiProvider =
-	| "vllm"
-	| "llamacpp"
-	| "qengine"
-	| "ninfer"
 	| "ninfer-all"
+	| "qengine"
 	| "seppia"
 	| "omlx"
-	| "anthropic"
-	| "anthropic-compatible"
-	| "claude-code"
-	| "openrouter"
-	| "bedrock"
-	| "vertex"
-	| "openai"
-	| "openai-compatible"
+	| "vllm"
+	| "llamacpp"
 	| "ollama"
 	| "lmstudio"
-	| "gemini"
-	| "openai-native"
-	| "openai-codex"
-	| "requesty"
-	| "together"
-	| "deepseek"
-	| "qwen"
-	| "qwen-code"
-	| "doubao"
-	| "mistral"
-	| "vscode-lm"
-	| "cline"
 	| "litellm"
-	| "moonshot"
-	| "nebius"
-	| "fireworks"
-	| "asksage"
-	| "xai"
-	| "sambanova"
-	| "cerebras"
-	| "sapaicore"
-	| "groq"
-	| "poolside"
-	| "huggingface"
-	| "huawei-cloud-maas"
-	| "dify"
-	| "baseten"
-	| "vercel-ai-gateway"
-	| "v0"
-	| "zai"
-	| "zai-coding-plan"
-	| "oca"
-	| "aihubmix"
-	| "minimax"
-	| "hicap"
-	| "nousResearch"
-	| "wandb"
-	| "xiaomi"
-	| "tencent-tokenhub"
-	| "chutes"
-	| "aiand"
+	| "openai-compatible"
+	| "anthropic-compatible"
 
 export const DEFAULT_API_PROVIDER = "openai-compatible" as ApiProvider
 
@@ -141,49 +94,6 @@ export interface OcaModelInfo extends OpenAiCompatibleModelInfo {
 	reasoningEffortOptions: string[]
 }
 
-// Anthropic
-// https://docs.anthropic.com/en/docs/about-claude/models // prices updated 2025-01-02
-export type AnthropicModelId = string
-export const ANTHROPIC_MIN_THINKING_BUDGET = 1_024
-export const ANTHROPIC_MAX_THINKING_BUDGET = 6_000
-
-// AWS Bedrock
-// https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html
-export type BedrockModelId = string
-
-// OpenRouter
-// https://openrouter.ai/models?order=newest&supported_parameters=tools
-export const openRouterDefaultModelId = "anthropic/claude-sonnet-5.5" // will always exist in openRouterModels
-export const openRouterDefaultModelInfo: ModelInfo = {
-	maxTokens: 128_000,
-	// OpenRouter reports the full 1m extended context window for this model and we pass it
-	// through unchanged (the legacy 200k restriction was dropped). Keep in sync with the SDK
-	// model catalog and refreshOpenRouterModels.ts.
-	contextWindow: 1_000_000,
-	supportsImages: true,
-	supportsPromptCache: true,
-	inputPrice: 2.0,
-	outputPrice: 10.0,
-	cacheWritesPrice: 2.5,
-	cacheReadsPrice: 0.1,
-	description:
-		"Claude Sonnet 5.5 is an Anthropic model for coding, agentic search, and AI agent workflows. It supports planning and implementation tasks across the software development lifecycle.\n\nRead more in the [blog post here](https://www.anthropic.com/claude/sonnet)",
-}
-
-export function getModelSlug(modelId: string): string {
-	return modelId.split("/").at(-1) ?? modelId
-}
-
-export function buildModelInfoNameMap(models: Record<string, ModelInfo>): Record<string, ModelInfo> {
-	const nameMap: Record<string, ModelInfo> = {}
-
-	for (const [id, info] of Object.entries(models)) {
-		nameMap[getModelSlug(id)] = info
-	}
-
-	return nameMap
-}
-
 export const openAiModelInfoSafeDefaults: OpenAiCompatibleModelInfo = {
 	maxTokens: -1,
 	contextWindow: 128_000,
@@ -194,42 +104,7 @@ export const openAiModelInfoSafeDefaults: OpenAiCompatibleModelInfo = {
 	temperature: 0,
 }
 
-// OpenAI Codex (ChatGPT Plus/Pro subscription)
-// Uses OAuth authentication via ChatGPT, routes to chatgpt.com/backend-api/codex/responses
-// Subscription-based pricing (all costs are $0).
-//
-// The Codex catalog and default model id are sourced from the `@cline/llms`
-// SDK.
-// Azure OpenAI
-// https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-deprecation
-// https://learn.microsoft.com/en-us/azure/ai-services/openai/reference#api-specs
-export const azureOpenAiDefaultApiVersion = "2024-08-01-preview"
-
-// Qwen
-// https://bailian.console.aliyun.com/
-// The first model in the list is used as the default model for each region
-
-export enum QwenApiRegions {
-	CHINA = "china",
-	INTERNATIONAL = "international",
-}
-export const liteLlmDefaultModelId = "anthropic/claude-3-7-sonnet-20250219"
+export const liteLlmDefaultModelId = "local-model"
 export interface LiteLLMModelInfo extends ModelInfo {
 	temperature?: number
-}
-
-// Requesty
-// https://requesty.ai/models
-export const requestyDefaultModelId = "anthropic/claude-3-7-sonnet-latest"
-export const requestyDefaultModelInfo: ModelInfo = {
-	maxTokens: 8192,
-	contextWindow: 200_000,
-	supportsImages: true,
-
-	supportsPromptCache: true,
-	inputPrice: 3.0,
-	outputPrice: 15.0,
-	cacheWritesPrice: 3.75,
-	cacheReadsPrice: 0.3,
-	description: "Anthropic's most intelligent model. Highest level of intelligence and capability.",
 }

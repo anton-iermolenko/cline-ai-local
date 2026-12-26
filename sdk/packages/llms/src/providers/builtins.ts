@@ -327,9 +327,9 @@ const LOCAL_INFERENCE_SPECS: BuiltinSpecOverride[] = [
 		family: "openai-compatible",
 		popular: 35,
 		capabilities: ["tools"],
-		defaultModelId: "gpt-4o",
-		apiKeyEnv: ["OPENAI_API_KEY"],
-		defaults: { baseUrl: "https://api.openai.com/v1" },
+		defaultModelId: "local-model",
+		apiKeyEnv: [],
+		defaults: { baseUrl: "http://localhost:8000/v1" },
 		metadata: {
 			apiKeyOptional: true,
 			localInferenceEngine: "openai-compatible",

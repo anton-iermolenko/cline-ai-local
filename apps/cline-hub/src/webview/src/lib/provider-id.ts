@@ -1,6 +1,6 @@
 const PROVIDER_ID_ALIASES: Record<string, string> = {
-	openai: "openai-native",
-	google: "gemini",
+	openai: "openai-compatible",
+	ninfer: "ninfer-all",
 };
 
 export function normalizeProviderId(providerId: string): string {
@@ -8,5 +8,6 @@ export function normalizeProviderId(providerId: string): string {
 	if (!trimmed) {
 		return "";
 	}
-	return PROVIDER_ID_ALIASES[trimmed] ?? trimmed;
+	const lowered = trimmed.toLowerCase();
+	return PROVIDER_ID_ALIASES[lowered] ?? lowered;
 }

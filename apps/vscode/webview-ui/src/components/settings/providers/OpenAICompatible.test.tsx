@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 	commitSelection: vi.fn(),
 	handleFieldChange: vi.fn(),
 	handleModeFieldChange: vi.fn(),
-	refreshOpenAiModels: vi.fn(),
+	refreshOpenAiCompatibleModels: vi.fn(),
 	useDynamicProviderSelection: vi.fn(),
 	useExtensionState: vi.fn(),
 	useProviderConfig: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("@/hooks/useProviderConfig", () => ({
 
 vi.mock("@/services/grpc-client", () => ({
 	ModelsServiceClient: {
-		refreshOpenAiModels: mocks.refreshOpenAiModels,
+		refreshOpenAiCompatibleModels: mocks.refreshOpenAiCompatibleModels,
 	},
 }))
 
@@ -203,7 +203,7 @@ describe("OpenAICompatibleProvider", () => {
 		vi.clearAllMocks()
 		mocks.commitSelection.mockResolvedValue(undefined)
 		mocks.write.mockResolvedValue(undefined)
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: [] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: [] })
 		mocks.useExtensionState.mockReturnValue({
 			apiConfiguration: { azureApiVersion: "2025-04-01-preview", azureIdentity: false },
 			remoteConfigSettings: undefined,
@@ -267,7 +267,7 @@ describe("OpenAICompatibleProvider", () => {
 
 		await act(async () => {})
 
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledWith(
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledWith(
 			expect.objectContaining({ baseUrl: "http://localhost:1234/v1", apiKey: "" }),
 		)
 		expect(screen.getByLabelText("OpenAI Compatible API key")).toHaveValue("••••••••••••")
@@ -303,7 +303,7 @@ describe("OpenAICompatibleProvider", () => {
 	})
 
 	it("commits ordinary model selections by ID only", async () => {
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: ["listed-model"] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: ["listed-model"] })
 		renderProvider()
 		await act(async () => {})
 
@@ -316,7 +316,7 @@ describe("OpenAICompatibleProvider", () => {
 	})
 
 	it("carries the current user-authored overrides when only the model id changes", async () => {
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
 		setCommittedSelection({ contextWindow: 1_300_000, inputPrice: 3, outputPrice: 15 })
 		renderProvider()
 		await act(async () => {})
@@ -331,7 +331,7 @@ describe("OpenAICompatibleProvider", () => {
 	})
 
 	it("keeps carried overrides as the base for edits made right after a model-id change", async () => {
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
 		setCommittedSelection({ inputPrice: 3, outputPrice: 15 })
 		renderProvider()
 		await act(async () => {})
@@ -348,7 +348,7 @@ describe("OpenAICompatibleProvider", () => {
 	})
 
 	it("does not leak a pending Act model id into Plan edits after a mode switch", async () => {
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: ["custom-model", "listed-model"] })
 		// The Act model-id commit stays unresolved across the mode switch.
 		const actCommit = deferred<void>()
 		mocks.commitSelection.mockReturnValueOnce(actCommit.promise)
@@ -623,29 +623,29 @@ describe("OpenAICompatibleProvider", () => {
 		vi.useFakeTimers()
 		renderProvider()
 		await act(async () => {})
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(1)
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(1)
 
 		fireEvent.change(screen.getByDisplayValue("http://localhost:1234/v1"), {
 			target: { value: "http://localhost:5678/v1" },
 		})
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(1)
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(1)
 
 		await act(async () => {
 			vi.advanceTimersByTime(499)
 		})
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(1)
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(1)
 
 		await act(async () => {
 			vi.advanceTimersByTime(1)
 		})
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(2)
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(2)
 	})
 
 	it("ignores a stale model-list response", async () => {
 		vi.useFakeTimers()
 		const oldRequest = deferred<{ values: string[] }>()
 		const newRequest = deferred<{ values: string[] }>()
-		mocks.refreshOpenAiModels.mockReturnValueOnce(oldRequest.promise).mockReturnValueOnce(newRequest.promise)
+		mocks.refreshOpenAiCompatibleModels.mockReturnValueOnce(oldRequest.promise).mockReturnValueOnce(newRequest.promise)
 		renderProvider()
 
 		fireEvent.change(screen.getByDisplayValue("http://localhost:1234/v1"), {
@@ -680,7 +680,7 @@ describe("OpenAICompatibleProvider", () => {
 			vi.advanceTimersByTime(500)
 		})
 
-		expect(mocks.refreshOpenAiModels).toHaveBeenCalledTimes(1)
+		expect(mocks.refreshOpenAiCompatibleModels).toHaveBeenCalledTimes(1)
 	})
 
 	it("writes editable Azure settings through the legacy handlers", async () => {

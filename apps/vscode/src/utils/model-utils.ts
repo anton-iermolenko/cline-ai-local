@@ -1,6 +1,4 @@
-import { MODEL_COLLECTIONS_BY_PROVIDER_ID } from "@cline/llms"
 import { ApiHandlerModel } from "@core/api"
-import type { AnthropicModelId } from "@/shared/api"
 
 const CLAUDE_VERSION_MATCH_REGEX = /[-_ ]([\d](?:\.[05])?)[-_ ]?/
 export const GEMINI_FLASH_MAX_OUTPUT_TOKENS = 8_192
@@ -26,13 +24,9 @@ export function shouldSkipReasoningForModel(modelId?: string): boolean {
 	return modelId.includes("grok-4") || modelId.includes("devstral") || modelId.includes("glm")
 }
 
-function isAnthropicModelId(modelId: string): modelId is AnthropicModelId {
+function isAnthropicModelId(modelId: string): boolean {
 	const CLAUDE_MODELS = ["sonnet", "opus", "haiku"]
-	const anthropicCollection = MODEL_COLLECTIONS_BY_PROVIDER_ID["anthropic"]
-	return (
-		(anthropicCollection ? modelId in anthropicCollection.models : false) ||
-		CLAUDE_MODELS.some((substring) => modelId.includes(substring))
-	)
+	return CLAUDE_MODELS.some((substring) => modelId.includes(substring))
 }
 
 export function isClaude4PlusModelFamily(id: string): boolean {

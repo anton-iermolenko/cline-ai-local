@@ -6,7 +6,6 @@ import type { ProviderId } from "./contracts"
  * Extension config/storage keeps provider ids lowercased for cross-version
  * portability, while the SDK registry uses a few specific spellings:
  *
- * - `nousresearch` → `nousResearch`: same provider, case-sensitive SDK id.
  * - `openai` → `openai-compatible`: the extension stores the OpenAI Compatible
  *   provider (user-supplied base URL + arbitrary chat-completions model) under
  *   the id `openai`, but the SDK registers that built-in as `openai-compatible`
@@ -18,8 +17,8 @@ import type { ProviderId } from "./contracts"
  * Any id without an entry here is passed through unchanged.
  */
 const EXTENSION_TO_SDK_PROVIDER_ID: Readonly<Record<string, string>> = {
-	nousresearch: "nousResearch",
 	openai: "openai-compatible",
+	ninfer: "ninfer-all",
 }
 
 export function toSdkProviderId(providerId: ProviderId | string): string {

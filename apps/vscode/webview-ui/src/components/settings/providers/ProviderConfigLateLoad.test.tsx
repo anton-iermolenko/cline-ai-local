@@ -13,14 +13,14 @@ import { OpenAICompatibleProvider } from "./OpenAICompatible"
 
 const mocks = vi.hoisted(() => ({
 	readProviderConfig: vi.fn(),
-	refreshOpenAiModels: vi.fn(),
+	refreshOpenAiCompatibleModels: vi.fn(),
 	writeProviderConfig: vi.fn(),
 }))
 
 vi.mock("@/services/grpc-client", () => ({
 	ModelsServiceClient: {
 		readProviderConfig: mocks.readProviderConfig,
-		refreshOpenAiModels: mocks.refreshOpenAiModels,
+		refreshOpenAiCompatibleModels: mocks.refreshOpenAiCompatibleModels,
 		writeProviderConfig: mocks.writeProviderConfig,
 	},
 }))
@@ -147,7 +147,7 @@ function storedConfig(providerId: string) {
 describe("provider settings edits made before config loads", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-		mocks.refreshOpenAiModels.mockResolvedValue({ values: [] })
+		mocks.refreshOpenAiCompatibleModels.mockResolvedValue({ values: [] })
 		mocks.writeProviderConfig.mockImplementation(async (request: WriteRequest) => ({
 			providerId: request.providerId,
 			baseUrl: request.patch?.baseUrl || "",
